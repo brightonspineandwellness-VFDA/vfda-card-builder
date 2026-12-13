@@ -3,6 +3,7 @@ import "server-only";
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess } from "@/lib/access";
 import { cardPdf } from "@/lib/card-pdf";
+import { qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const SLUG = /^[a-z0-9-]{1,60}$/;
@@ -27,9 +28,10 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   const card = entry.interview?.card;
   if (!card) return fail(404, "Build the card first.");
 
-  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.name });
+  const draft = !qualityPassed(entry.interview);
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.name, draft });
   const base =
-    `VFDA ${entry.builder.name} - ${loaded.clinic.name}`
+    `VFDA ${entry.builder.name}${draft ? " DRAFT" : ""} - ${loaded.clinic.name}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Button, buttonClass, Field, Notice } from "@/components/ui";
-import type { CardDraft } from "@/lib/builders";
+import type { CardDraft, Quality } from "@/lib/builders";
 import { buildCardAction, completeCardAction, listTrelloLists, pushCardAction, saveCardAction } from "@/lib/interview-actions";
 
 type EditList = { name: string; items: string };
@@ -24,6 +24,9 @@ export function CardEditor({
   pushEnabled,
   done,
   pdfHref,
+  passed: passedInitially,
+  interviewHref,
+  isAdmin,
 }: {
   slug: string;
   clinicId?: string;
@@ -35,6 +38,9 @@ export function CardEditor({
   pushEnabled: boolean;
   done: boolean;
   pdfHref: string;
+  passed: boolean;
+  interviewHref: string;
+  isAdmin: boolean;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -49,7 +55,10 @@ export function CardEditor({
   const [trelloError, setTrelloError] = useState<string | null>(null);
   const [listId, setListId] = useState("");
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
-  const [finished, setFinished] = useState<{ unlocked: string | null } | null>(done ? { unlocked: null } : null);
+  const [passed, setPassed] = useState(passedInitially);
+  const [unlocked, setUnlocked] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Quality | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!pushEnabled) return;
@@ -62,7 +71,8 @@ export function CardEditor({
     });
   }, [slug, clinicId, defaultList, pushEnabled]);
 
-  const load = (c: CardDraft) => {
+  const load = (c: CardDraft, stillPassed = false) => {
+    setPassed(stillPassed);
     setCard(c);
     setTitle(c.title);
     setDescription(c.description);
@@ -72,6 +82,7 @@ export function CardEditor({
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setDirty(true);
+    setPassed(false);
   };
 
   function build() {
@@ -91,7 +102,7 @@ export function CardEditor({
       setMessage({ tone: "danger", text: r.error });
       return false;
     }
-    load(r.data);
+    load(r.data.card, r.data.passed);
     return true;
   }
 
@@ -102,13 +113,19 @@ export function CardEditor({
     });
   }
 
-  function finish() {
+  function finish(force = false) {
     setMessage(null);
+    setFailed(null);
+    setChecking(true);
     start(async () => {
-      if (dirty && !(await saveNow())) return;
-      const r = await completeCardAction(slug, clinicId);
-      if (r.ok) setFinished(r.data);
-      else setMessage({ tone: "danger", text: r.error });
+      if (dirty && !(await saveNow())) return setChecking(false);
+      const r = await completeCardAction(slug, clinicId, force);
+      setChecking(false);
+      if (!r.ok) return setMessage({ tone: "danger", text: r.error });
+      if (r.data.done) {
+        setPassed(true);
+        setUnlocked(r.data.unlocked);
+      } else setFailed(r.data.quality);
     });
   }
 
@@ -203,24 +220,14 @@ export function CardEditor({
 
       <aside className="flex w-full flex-col gap-4 lg:w-80">
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-          <h2>Download your card</h2>
-          <p className="text-sm text-muted">A PDF with the Virtual Front Desk Academy brand on every page, ready to save, print or share with your VA.</p>
-          {dirty ? (
-            <Button variant="primary" onClick={save} disabled={pending}>
-              Save changes, then download
-            </Button>
-          ) : (
-            <a href={pdfHref} className={buttonClass("primary")} download>
-              Download PDF
-            </a>
-          )}
-          {!pushEnabled &&
-            (finished ? (
-              <Notice tone="success" title="Card done" role="status">
+          <h2>Finish your card</h2>
+          {passed ? (
+            <>
+              <Notice tone="success" title="Card finished" role="status">
                 <p>
-                  {finished.unlocked ? (
+                  {unlocked ? (
                     <>
-                      <strong>Unlocked:</strong> {finished.unlocked}.{" "}
+                      <strong>Unlocked:</strong> {unlocked}.{" "}
                     </>
                   ) : null}
                   <a href={home} className="font-medium text-primary underline">
@@ -228,14 +235,69 @@ export function CardEditor({
                   </a>
                 </p>
               </Notice>
-            ) : (
-              <>
-                <Button onClick={finish} disabled={pending}>
-                  {pending ? "Working…" : "Mark card done"}
+              <a href={pdfHref} className={buttonClass("primary")} download>
+                Download PDF
+              </a>
+              <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
+            </>
+          ) : (
+            <>
+              {done && !failed && (
+                <Notice tone="info">
+                  <p>This card changed after it was finished. Check it again to get the final PDF.</p>
+                </Notice>
+              )}
+              <p className="text-sm text-muted">
+                VFDA checks that every part of the card has enough real detail for your VA. If anything is missing, you go back to the interview to add it.
+              </p>
+              <Button variant="primary" onClick={() => finish()} disabled={pending}>
+                {checking ? "Checking your card…" : "Check & finish card"}
+              </Button>
+              {failed && (
+                <Notice tone="warning" title="Not finished yet" role="alert">
+                  <p>{failed.summary}</p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {failed.issues.map((i, n) => (
+                      <li key={n}>
+                        <strong>{i.section}:</strong> {i.problem}
+                      </li>
+                    ))}
+                    {failed.invented.length > 0 && (
+                      <li>
+                        <strong>Not from your answers:</strong> {failed.invented.map((x) => `"${x}"`).join("; ")}
+                      </li>
+                    )}
+                  </ul>
+                  <p className="text-sm">
+                    The builder has these questions waiting for you. Answer them, then click <strong>Rebuild from my answers</strong> and check again.
+                  </p>
+                  <p>
+                    <a href={interviewHref} className={buttonClass("primary", "sm")}>
+                      Back to the interview
+                    </a>
+                  </p>
+                </Notice>
+              )}
+              {failed && isAdmin && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="self-start"
+                  disabled={pending}
+                  onClick={() => {
+                    if (confirm("Finish this card anyway, without passing the check? This unlocks the next card for the clinic.")) finish(true);
+                  }}
+                >
+                  Finish anyway (VFDA only)
                 </Button>
-                <p className="text-sm text-muted">Marks this card finished and opens your next one.</p>
-              </>
-            ))}
+              )}
+              {dirty ? null : (
+                <a href={pdfHref} className={buttonClass("ghost", "sm", "self-start")} download>
+                  Download draft PDF
+                </a>
+              )}
+            </>
+          )}
         </div>
 
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">

@@ -5,6 +5,7 @@ import "server-only";
 // empty check boxes the VA can tick on paper.
 
 import type { CardDraft } from "@/lib/builders";
+import { rgb } from "pdf-lib";
 import { muted, Pdf, SIDE } from "@/lib/pdf-kit";
 
 const REVIEW = {
@@ -48,15 +49,22 @@ function checklist(pdf: Pdf, name: string, items: string[]) {
   }
 }
 
-export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string }): Promise<Uint8Array> {
+export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string; draft: boolean }): Promise<Uint8Array> {
   const pdf = await Pdf.create({
     title: input.card.title,
-    headerTitle: "Virtual Front Desk Academy",
+    headerTitle: input.draft ? "Virtual Front Desk Academy  ·  DRAFT" : "Virtual Front Desk Academy",
     footer: `Virtual Front Desk Academy · ${input.clinicName} · Confidential`,
   });
   const date = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
   pdf.text(input.card.title, { font: "bold", size: 17, gap: 4 });
   pdf.text(`${input.clinicName} · ${input.builderName} · ${date}`, { size: 10, color: muted, gap: 8 });
+  if (input.draft)
+    pdf.text("DRAFT: this card hasn't passed VFDA's completeness check yet. Don't train your VA on it until it's finished.", {
+      font: "bold",
+      size: 10,
+      color: rgb(0.72, 0.11, 0.11),
+      gap: 8,
+    });
   if (input.card.description.trim()) description(pdf, input.card.description);
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
   for (const c of [...lists, REVIEW]) checklist(pdf, c.name, c.items);

@@ -138,6 +138,7 @@ create table public.interviews (
   card            jsonb,                        -- {title, description, checklists: [{name, items: []}]}
   trello_card_id  text,
   trello_card_url text,
+  quality         jsonb,                        -- last completeness check: {passed, card_hash, at, ...}
   pushed_at       timestamptz,
   pushed_by       uuid references public.profiles (id) on delete set null,
   started_by      uuid references public.profiles (id) on delete set null,

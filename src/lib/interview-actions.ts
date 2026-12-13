@@ -7,7 +7,8 @@
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, type BuilderAccess } from "@/lib/access";
 import { aiErrorMessage, buildCard, checkScope, cleanCard, interviewTurn } from "@/lib/ai";
-import { getKnowledge, type CardDraft, type Db, type Interview, type Message } from "@/lib/builders";
+import { getKnowledge, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
+import { qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, postToSlack } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -22,7 +23,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const fail = (error: string) => ({ ok: false, error }) as const;
 const now = () => new Date().toISOString();
 
-type Ctx = { db: Db; userId: string; userName: string; clinicId: string; clinicName: string; entry: BuilderAccess; others: BuilderAccess[] };
+type Ctx = { db: Db; userId: string; userName: string; isAdmin: boolean; clinicId: string; clinicName: string; entry: BuilderAccess; others: BuilderAccess[] };
 
 // The caller, their clinic and this builder's access entry. Doctors: their own
 // clinic only, and only if the builder isn't locked. Admins: any clinic.
@@ -42,6 +43,7 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
     db,
     userId: user.id,
     userName: user.fullName || user.email,
+    isAdmin: user.role === "vfda_admin",
     clinicId: cid,
     clinicName: loaded.clinic.name,
     entry,
@@ -165,7 +167,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   }
 }
 
-export async function saveCardAction(slug: string, card: CardDraft, clinicId?: string): Promise<ActionResult<CardDraft>> {
+export async function saveCardAction(slug: string, card: CardDraft, clinicId?: string): Promise<ActionResult<{ card: CardDraft; passed: boolean }>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
@@ -179,16 +181,68 @@ export async function saveCardAction(slug: string, card: CardDraft, clinicId?: s
   });
   if (!clean.title) return fail("The card needs a title.");
   await save(ctx.db, interview.id, { card: clean });
-  return { ok: true, data: clean };
+  return { ok: true, data: { card: clean, passed: qualityPassed({ card: clean, quality: interview.quality }) } };
 }
 
-// While Trello push is off: the doctor finishes the card here (and downloads
-// the PDF). Counts as done for auto-unlock, the same as a push.
-export async function completeCardAction(slug: string, clinicId?: string): Promise<ActionResult<{ unlocked: string | null }>> {
+// The completeness check, saved on the interview. Reuses a pass for the same card.
+async function check(ctx: Ctx, interview: Interview & { card: CardDraft }): Promise<Quality> {
+  if (qualityPassed(interview)) return interview.quality!;
+  const quality = await runQualityCheck({
+    builder: ctx.entry.builder,
+    version: ctx.entry.version!,
+    knowledge: await getKnowledge(ctx.db, ctx.entry.builder.id),
+    interview,
+  });
+  await save(ctx.db, interview.id, { quality });
+  return quality;
+}
+
+// A failed check goes back into the interview: the builder says what's missing,
+// reopens those sections and asks about the first one.
+async function sendBackToInterview(ctx: Ctx, interview: Interview, quality: Quality) {
+  const v = ctx.entry.version!;
+  const reopen = new Set(quality.issues.map((i) => i.key).filter((k): k is string => !!k));
+  const sectionsDone = interview.sections_done.filter((k) => !reopen.has(k));
+  const first = v.sections.find((s) => !sectionsDone.includes(s.key));
+  const lines = [
+    "Before this card is finished, your VA still needs more from you:",
+    ...quality.issues.map((i) => `**${i.section}:** ${i.problem}`),
+    ...(quality.invented.length ? [`**Lines I couldn't trace to your answers:** ${quality.invented.map((x) => `"${x}"`).join("; ")}. Tell me if they're right for your office, or what to use instead.`] : []),
+    first ? `Let's start with ${first.title.toLowerCase()}: ${first.question}` : 'Answer the points above here, then click "Build my card" again.',
+  ];
+  const messages: Message[] = [...interview.messages, { role: "assistant", text: lines.join("\n\n"), at: now(), kind: "check" }];
+  await save(ctx.db, interview.id, { messages, sections_done: sectionsDone });
+}
+
+export type FinishResult = { done: boolean; unlocked: string | null; quality: Quality };
+
+// "Check & finish": the card must pass the completeness check, then it counts as
+// done (auto-unlock), the same as a Trello push. VFDA admins may finish anyway.
+export async function completeCardAction(slug: string, clinicId?: string, force = false): Promise<ActionResult<FinishResult>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
+  const card = interview.card;
+  let quality: Quality;
+  try {
+    quality = await check(ctx, { ...interview, card });
+  } catch (e) {
+    console.error("checkCard:", aiErrorMessage(e));
+    return fail("The completeness check didn't run this time. Try again in a minute.");
+  }
+  const admin = `${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`;
+  if (!quality.passed) {
+    if (!(force && ctx.isAdmin)) {
+      await sendBackToInterview(ctx, interview, quality);
+      void postToSlack(
+        `Card check not passed (${quality.issues.length + quality.invented.length} to fix): *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\n${admin}`,
+      );
+      return { ok: true, data: { done: false, unlocked: null, quality } };
+    }
+    quality = { ...quality, passed: true, overridden_by: ctx.userName };
+    await save(ctx.db, interview.id, { quality });
+  }
   const first = interview.status !== "pushed";
   await save(ctx.db, interview.id, { status: "pushed", pushed_at: now(), pushed_by: ctx.userId });
   const loaded = await loadClinicAccess(ctx.db, ctx.clinicId);
@@ -198,9 +252,9 @@ export async function completeCardAction(slug: string, clinicId?: string): Promi
   const unlocked = first && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
   if (first)
     void postToSlack(
-      `Card finished (PDF): *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
+      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${admin}`,
     );
-  return { ok: true, data: { unlocked } };
+  return { ok: true, data: { done: true, unlocked, quality } };
 }
 
 export async function listTrelloLists(slug: string, clinicId?: string): Promise<ActionResult<{ id: string; name: string }[]>> {
@@ -227,6 +281,10 @@ export async function pushCardAction(
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
   if (!trelloPushEnabled()) return fail("Pushing to Trello is coming soon. Download your card as a PDF for now.");
+  if (!qualityPassed(interview)) {
+    const q = await check(ctx, { ...interview, card: interview.card }).catch(() => null);
+    if (!q?.passed) return fail('This card hasn\'t passed the completeness check yet. Click "Check & finish" to see what\'s missing.');
+  }
   if (!/^[a-f0-9]{24}$/i.test(listId)) return fail("Pick a list on your board.");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");

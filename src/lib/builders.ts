@@ -54,7 +54,7 @@ export type BuilderVersion = {
   created_at: string;
 };
 
-export type Message = { role: "assistant" | "user"; text: string; at: string; kind?: "redirect" | "upload" };
+export type Message = { role: "assistant" | "user"; text: string; at: string; kind?: "redirect" | "upload" | "check" };
 
 export type CardDraft = { title: string; description: string; checklists: { name: string; items: string[] }[] };
 
@@ -70,8 +70,21 @@ export type Interview = {
   card: CardDraft | null;
   trello_card_id: string | null;
   trello_card_url: string | null;
+  quality: Quality | null;
   pushed_at: string | null;
   updated_at: string;
+};
+
+// The last completeness check of the card. Only counts for the card it checked (card_hash).
+export type QualityIssue = { section: string; problem: string; key?: string };
+export type Quality = {
+  passed: boolean;
+  card_hash: string;
+  at: string;
+  issues: QualityIssue[];
+  invented: string[];
+  summary: string;
+  overridden_by?: string;
 };
 
 export type Clinic = {
@@ -87,7 +100,7 @@ export type Clinic = {
 const BUILDER_COLS = "id, slug, name, card_title, label_color, label_name, default_list, unlock_order, active, current_version_id";
 const VERSION_COLS = "id, builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source, created_at";
 const INTERVIEW_COLS =
-  "id, clinic_id, builder_id, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, pushed_at, updated_at";
+  "id, clinic_id, builder_id, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, quality, pushed_at, updated_at";
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);

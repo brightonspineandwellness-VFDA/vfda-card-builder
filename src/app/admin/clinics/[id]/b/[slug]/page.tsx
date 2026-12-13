@@ -4,6 +4,7 @@ import { LabelChip } from "@/components/builder/label-chip";
 import { RichText } from "@/components/rich-text";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { qualityPassed } from "@/lib/quality";
 import { loadClinicAccess, statusLabel } from "@/lib/access";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -93,6 +94,29 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
               <p className="text-muted">Not built yet.</p>
             )}
           </Card>
+          {i.quality && (
+            <Card title="Completeness check">
+              <p className="text-sm">
+                <strong>
+                  {qualityPassed(i) ? (i.quality.overridden_by ? `Finished by ${i.quality.overridden_by} without passing` : "Passed") : i.quality.passed ? "Passed an earlier version; card changed since" : "Not passed"}
+                </strong>{" "}
+                · {new Date(i.quality.at).toLocaleString("en-US", { timeZone: "America/New_York" })}
+              </p>
+              <p className="text-sm">{i.quality.summary}</p>
+              {(i.quality.issues.length > 0 || i.quality.invented.length > 0) && (
+                <ul className="list-disc pl-5 text-sm">
+                  {i.quality.issues.map((q, n) => (
+                    <li key={n}>
+                      <strong>{q.section}:</strong> {q.problem}
+                    </li>
+                  ))}
+                  {i.quality.invented.map((x, n) => (
+                    <li key={`inv${n}`}>Not from the doctor&apos;s answers: &quot;{x}&quot;</li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
         </div>
       )}
     </>
