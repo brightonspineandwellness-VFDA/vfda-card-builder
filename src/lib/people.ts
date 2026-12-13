@@ -93,3 +93,39 @@ export async function removeDoctor(db: Db, clinicId: string, doctorId: string): 
   const { error } = await db.auth.admin.deleteUser(doctorId);
   return error ? `Couldn't remove the login: ${error.message}` : null;
 }
+
+// Public login form: anyone with access (doctor or VFDA admin) gets a sign-in link by email.
+// Server-side so invited doctors who never clicked their invite can still sign in
+// (the browser's signInWithOtp treats them as a signup, which this project blocks).
+// The answer never says whether an email has access.
+export async function requestSignInLink(db: Db, rawEmail: string, origin: string | null): Promise<{ ok: boolean; message: string }> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!EMAIL.test(email) || email.length > 320) return { ok: false, message: "Enter a valid email address." };
+  const sent = { ok: true, message: `If ${email} has access, a sign-in link is on its way. Check your inbox and junk folder.` };
+
+  const { data: p } = await db
+    .from("profiles")
+    .select("id, email, full_name, role, deactivated_at")
+    .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
+    .maybeSingle();
+  if (!p?.role || p.deactivated_at) return sent;
+
+  // A new link replaces the last one, so don't let repeat clicks kill a link that's still in the inbox.
+  const { data: u } = await db.auth.admin.getUserById(p.id);
+  const last = Math.max(
+    ...[u.user?.recovery_sent_at, u.user?.confirmation_sent_at, u.user?.email_change_sent_at].map((t) => (t ? Date.parse(t) : 0)),
+  );
+  if (Date.now() - last < 60_000) return sent;
+
+  const link = await signInLink(db, p.email, "magiclink", p.full_name || "", origin);
+  if ("error" in link) return { ok: false, message: "We couldn't create a sign-in link. Try again in a minute, or text VFDA." };
+  if (!emailConfigured()) return { ok: false, message: "Sign-in email isn't available right now. Text VFDA for a link." };
+
+  const name = p.full_name || "there";
+  const text = [`Hi ${name},`, "", `Sign in to the VFDA Card Builder: ${link.url}`, "", "The link works once and expires soon. It works in any browser."].join("\n");
+  const html = `<p>Hi ${escapeHtml(name)},</p>
+<p><a href="${escapeHtml(link.url)}">Sign in to the VFDA Card Builder</a></p>
+<p style="color:#666">The link works once and expires soon. It works in any browser.</p>`;
+  const err = await sendEmail(p.email, "Your VFDA Card Builder sign-in link", html, text, `cb-signin:${p.id}:${Date.now()}`);
+  return err ? { ok: false, message: "The email didn't go out. Try again in a minute, or text VFDA." } : sent;
+}

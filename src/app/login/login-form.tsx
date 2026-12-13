@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { buttonClass, Field, Notice } from "@/components/ui";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { sendSignInLink } from "./actions";
 
 const LINK_ERRORS: Record<string, string> = {
   link: "That sign-in link didn't work. It may have expired or been opened in a different browser. Request a new one below.",
@@ -14,17 +14,16 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [sentMessage, setSentMessage] = useState("");
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState("sending");
     setError(null);
     try {
-      const { error } = await createBrowserSupabase().auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (error) throw error;
+      const result = await sendSignInLink(email);
+      if (!result.ok) throw new Error(result.message);
+      setSentMessage(result.message);
       setState("sent");
     } catch (err) {
       setError((err as Error).message);
@@ -35,7 +34,7 @@ export function LoginForm() {
   if (state === "sent") {
     return (
       <Notice tone="success" title="Check your email" role="status">
-        <p>We sent a sign-in link to {email}. Open it in this same browser.</p>
+        <p>{sentMessage}</p>
       </Notice>
     );
   }
