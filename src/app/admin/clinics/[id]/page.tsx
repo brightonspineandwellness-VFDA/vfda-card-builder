@@ -5,7 +5,7 @@ import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms
 import { LabelChip } from "@/components/builder/label-chip";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { ButtonLink, Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
-import { loadClinicAccess, STATUS_LABEL } from "@/lib/access";
+import { loadClinicAccess, statusLabel } from "@/lib/access";
 import {
   addDoctor,
   removeDoctorAction,
@@ -105,7 +105,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
                     </span>
                   </td>
                   <td className={td}>
-                    <StatusBadge label={STATUS_LABEL[a.status]} />
+                    <StatusBadge label={statusLabel(a)} />
                     {a.status === "locked" && a.override !== "locked" && <span className="mt-1 block text-xs text-muted">{a.waitingOn}</span>}
                   </td>
                   <td className={td}>

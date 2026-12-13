@@ -1,0 +1,64 @@
+import "server-only";
+
+// A finished card as a branded PDF: the VFDA logo and "Virtual Front Desk
+// Academy" on every page, the card's description, then its checklists with
+// empty check boxes the VA can tick on paper.
+
+import type { CardDraft } from "@/lib/builders";
+import { muted, Pdf, SIDE } from "@/lib/pdf-kit";
+
+const REVIEW = {
+  name: "REVIEW AND APPROVAL",
+  items: ["This card is ready for VFDA review", "This is reviewed and completed by the practice owner"],
+};
+
+// Markdown-lite: "## heading", "- bullet", "1. item", **bold** markers dropped.
+function description(pdf: Pdf, md: string) {
+  const plain = (s: string) => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/`([^`]+)`/g, "$1").trim();
+  const paras = md.replace(/\r/g, "").split("\n");
+  let bullets: string[] = [];
+  const flush = () => {
+    if (bullets.length) pdf.bullets(bullets.map(plain));
+    bullets = [];
+  };
+  for (const raw of paras) {
+    const line = raw.trim();
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    const b = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    if (h) {
+      flush();
+      pdf.heading(plain(h[1]), { keep: 60 });
+    } else if (b) bullets.push(b[1]);
+    else if (!line) flush();
+    else {
+      flush();
+      pdf.text(plain(line), { size: 10, gap: 5 });
+    }
+  }
+  flush();
+}
+
+function checklist(pdf: Pdf, name: string, items: string[]) {
+  pdf.heading(name, { keep: 70 });
+  for (const item of items) {
+    const lh = pdf.lineHeight(10);
+    if (lh + 4 > pdf.room) pdf.newPage();
+    pdf.page.drawRectangle({ x: SIDE + 2, y: pdf.y - lh + 3.5, width: 8, height: 8, borderColor: muted, borderWidth: 0.8 });
+    pdf.text(item, { size: 10, indent: 18, gap: 4 });
+  }
+}
+
+export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string }): Promise<Uint8Array> {
+  const pdf = await Pdf.create({
+    title: input.card.title,
+    headerTitle: "Virtual Front Desk Academy",
+    footer: `Virtual Front Desk Academy · ${input.clinicName} · Confidential`,
+  });
+  const date = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  pdf.text(input.card.title, { font: "bold", size: 17, gap: 4 });
+  pdf.text(`${input.clinicName} · ${input.builderName} · ${date}`, { size: 10, color: muted, gap: 8 });
+  if (input.card.description.trim()) description(pdf, input.card.description);
+  const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
+  for (const c of [...lists, REVIEW]) checklist(pdf, c.name, c.items);
+  return pdf.save();
+}

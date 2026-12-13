@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Button, buttonClass, Field, Notice } from "@/components/ui";
 import type { CardDraft } from "@/lib/builders";
-import { buildCardAction, listTrelloLists, pushCardAction, saveCardAction } from "@/lib/interview-actions";
+import { buildCardAction, completeCardAction, listTrelloLists, pushCardAction, saveCardAction } from "@/lib/interview-actions";
 
 type EditList = { name: string; items: string };
 const toEdit = (c: CardDraft) => c.checklists.map((l) => ({ name: l.name, items: l.items.join("\n") }));
@@ -21,6 +21,9 @@ export function CardEditor({
   boardName,
   defaultList,
   pushedUrl,
+  pushEnabled,
+  done,
+  pdfHref,
 }: {
   slug: string;
   clinicId?: string;
@@ -29,6 +32,9 @@ export function CardEditor({
   boardName: string | null;
   defaultList: string;
   pushedUrl: string | null;
+  pushEnabled: boolean;
+  done: boolean;
+  pdfHref: string;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -43,8 +49,10 @@ export function CardEditor({
   const [trelloError, setTrelloError] = useState<string | null>(null);
   const [listId, setListId] = useState("");
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
+  const [finished, setFinished] = useState<{ unlocked: string | null } | null>(done ? { unlocked: null } : null);
 
   useEffect(() => {
+    if (!pushEnabled) return;
     listTrelloLists(slug, clinicId).then((r) => {
       if (!r.ok) return setTrelloError(r.error);
       setTrelloLists(r.data);
@@ -52,7 +60,7 @@ export function CardEditor({
       const match = want ? r.data.find((l) => l.name.toLowerCase() === want) ?? r.data.find((l) => l.name.toLowerCase().startsWith(want)) : undefined;
       setListId((match ?? r.data[0])?.id ?? "");
     });
-  }, [slug, clinicId, defaultList]);
+  }, [slug, clinicId, defaultList, pushEnabled]);
 
   const load = (c: CardDraft) => {
     setCard(c);
@@ -91,6 +99,16 @@ export function CardEditor({
     setMessage(null);
     start(async () => {
       if (await saveNow()) setMessage({ tone: "success", text: "Saved." });
+    });
+  }
+
+  function finish() {
+    setMessage(null);
+    start(async () => {
+      if (dirty && !(await saveNow())) return;
+      const r = await completeCardAction(slug, clinicId);
+      if (r.ok) setFinished(r.data);
+      else setMessage({ tone: "danger", text: r.error });
     });
   }
 
@@ -183,67 +201,109 @@ export function CardEditor({
         </div>
       </section>
 
-      <aside className="flex w-full flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)] lg:w-80">
-        <h2>Push to Trello</h2>
-        {trelloError ? (
-          <Notice tone="warning">
-            <p>{trelloError}</p>
-          </Notice>
-        ) : !trelloLists ? (
-          <p className="text-sm text-muted" role="status">
-            Loading your board…
-          </p>
-        ) : (
-          <>
-            <p className="text-sm">
-              Board: <strong>{boardName ?? "your board"}</strong>
-            </p>
-            <Field label="List" htmlFor="list">
-              <select id="list" value={listId} onChange={(e) => setListId(e.target.value)} className="w-full">
-                {trelloLists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {pushed ? (
-              <Notice tone="success" title={pushed.updated ? "Card updated" : "Card created"} role="status">
+      <aside className="flex w-full flex-col gap-4 lg:w-80">
+        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
+          <h2>Download your card</h2>
+          <p className="text-sm text-muted">A PDF with the Virtual Front Desk Academy brand on every page, ready to save, print or share with your VA.</p>
+          {dirty ? (
+            <Button variant="primary" onClick={save} disabled={pending}>
+              Save changes, then download
+            </Button>
+          ) : (
+            <a href={pdfHref} className={buttonClass("primary")} download>
+              Download PDF
+            </a>
+          )}
+          {!pushEnabled &&
+            (finished ? (
+              <Notice tone="success" title="Card done" role="status">
                 <p>
-                  It&apos;s on your board. VFDA&apos;s team was notified.
-                  {pushed.unlocked && (
+                  {finished.unlocked ? (
                     <>
-                      <br />
-                      <strong>Unlocked:</strong> {pushed.unlocked}
+                      <strong>Unlocked:</strong> {finished.unlocked}.{" "}
                     </>
-                  )}
-                </p>
-                <p className="flex flex-wrap gap-3">
-                  <a href={pushed.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
-                    Open card in Trello ↗
-                  </a>
+                  ) : null}
                   <a href={home} className="font-medium text-primary underline">
-                    Next card
+                    Back to your cards
                   </a>
                 </p>
               </Notice>
             ) : (
               <>
-                <Button variant="primary" onClick={push} disabled={pending || !listId}>
-                  {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
+                <Button onClick={finish} disabled={pending}>
+                  {pending ? "Working…" : "Mark card done"}
                 </Button>
-                <p className="text-sm text-muted">
-                  {pushedUrl ? "Updates the same card: no duplicates." : "Creates the card with its cover color, description, checklists and VFDA's review checklist."}
-                </p>
-                {pushedUrl && (
-                  <a href={pushedUrl} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm", "self-start")}>
-                    Open current card ↗
-                  </a>
-                )}
+                <p className="text-sm text-muted">Marks this card finished and opens your next one.</p>
               </>
-            )}
-          </>
-        )}
+            ))}
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
+          <h2>Push to Trello</h2>
+          {!pushEnabled ? (
+            <Notice tone="info" title="Coming soon">
+              <p>Melle is doing her magic on this one: pushing your card straight to your Trello board is on its way. For now, download the PDF.</p>
+            </Notice>
+          ) : trelloError ? (
+            <Notice tone="warning">
+              <p>{trelloError}</p>
+            </Notice>
+          ) : !trelloLists ? (
+            <p className="text-sm text-muted" role="status">
+              Loading your board…
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                Board: <strong>{boardName ?? "your board"}</strong>
+              </p>
+              <Field label="List" htmlFor="list">
+                <select id="list" value={listId} onChange={(e) => setListId(e.target.value)} className="w-full">
+                  {trelloLists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {pushed ? (
+                <Notice tone="success" title={pushed.updated ? "Card updated" : "Card created"} role="status">
+                  <p>
+                    It&apos;s on your board. VFDA&apos;s team was notified.
+                    {pushed.unlocked && (
+                      <>
+                        <br />
+                        <strong>Unlocked:</strong> {pushed.unlocked}
+                      </>
+                    )}
+                  </p>
+                  <p className="flex flex-wrap gap-3">
+                    <a href={pushed.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
+                      Open card in Trello ↗
+                    </a>
+                    <a href={home} className="font-medium text-primary underline">
+                      Next card
+                    </a>
+                  </p>
+                </Notice>
+              ) : (
+                <>
+                  <Button variant="primary" onClick={push} disabled={pending || !listId}>
+                    {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
+                  </Button>
+                  <p className="text-sm text-muted">
+                    {pushedUrl ? "Updates the same card: no duplicates." : "Creates the card with its cover color, description, checklists and VFDA's review checklist."}
+                  </p>
+                  {pushedUrl && (
+                    <a href={pushedUrl} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm", "self-start")}>
+                      Open current card ↗
+                    </a>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </aside>
     </div>
   );

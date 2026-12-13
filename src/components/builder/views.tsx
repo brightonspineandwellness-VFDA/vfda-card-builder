@@ -3,8 +3,9 @@ import { CardEditor } from "@/components/builder/card-editor";
 import { Chat } from "@/components/builder/chat";
 import { LabelChip } from "@/components/builder/label-chip";
 import { ButtonLink, EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, STATUS_LABEL } from "@/lib/access";
+import { loadClinicAccess, statusLabel } from "@/lib/access";
 import { ensureInterview } from "@/lib/interviews";
+import { trelloPushEnabled } from "@/lib/trello";
 import { createAdminClient } from "@/lib/supabase/server";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
@@ -32,12 +33,12 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
-      <PageHeader title="Build your VA's training cards" description={`${clinic.name} · ${done} of ${access.length} cards on your Trello board`} />
+      <PageHeader title="Build your VA's training cards" description={`${clinic.name} · ${done} of ${access.length} cards done`} />
       <p className="max-w-3xl text-muted">
         Each builder interviews you about one card only. Upload your existing SOP if you have one and it&apos;s matched to the VFDA standard. When a card
-        is done, push it straight to your Trello board.
+        is done, download it as a PDF with your VFDA branding and mark it done to open the next one.
       </p>
-      {!clinic.trello_board_id && (
+      {trelloPushEnabled() && !clinic.trello_board_id && (
         <Notice tone="info" title="Your Trello board isn't linked yet">
           You can start building now. VFDA links your board before you push your first card.
         </Notice>
@@ -50,7 +51,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
             <li key={a.builder.id} className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
-                <StatusBadge label={STATUS_LABEL[a.status]} />
+                <StatusBadge label={statusLabel(a)} />
               </div>
               <h2 className="text-base leading-snug">{a.builder.name}</h2>
               <p className="text-sm text-muted">{a.version?.blurb}</p>
@@ -105,8 +106,12 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
         description="This builder only covers this card. Questions about other cards go to their own builders."
       />
       {interview.status === "pushed" && (
-        <Notice tone="success" title="This card is on your Trello board">
-          <p>Answer more or change anything below, then push again to update the same card.</p>
+        <Notice tone="success" title={interview.trello_card_url ? "This card is on your Trello board" : "This card is done"}>
+          <p>
+            {interview.trello_card_url
+              ? "Answer more or change anything below, then push again to update the same card."
+              : "Answer more or change anything below, then rebuild the card and download a new PDF."}
+          </p>
         </Notice>
       )}
       <Chat
@@ -154,7 +159,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         title={entry.builder.card_title}
         breadcrumbs={crumbs}
         badge={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
-        description="Review and edit your card, then push it to your Trello board."
+        description="Review and edit your card, then download it as a PDF."
         actions={<ButtonLink href={`${base}/b/${slug}`}>← Back to interview</ButtonLink>}
       />
       <CardEditor
@@ -165,6 +170,9 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         boardName={loaded.clinic.trello_board_name}
         defaultList={entry.builder.default_list}
         pushedUrl={entry.interview.trello_card_url}
+        pushEnabled={trelloPushEnabled()}
+        done={entry.interview.status === "pushed"}
+        pdfHref={`${base}/b/${slug}/card/pdf`}
       />
     </>
   );

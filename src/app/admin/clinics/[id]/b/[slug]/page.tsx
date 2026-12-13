@@ -4,7 +4,7 @@ import { LabelChip } from "@/components/builder/label-chip";
 import { RichText } from "@/components/rich-text";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, STATUS_LABEL } from "@/lib/access";
+import { loadClinicAccess, statusLabel } from "@/lib/access";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -33,7 +33,7 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
     <>
       <PageHeader
         title={entry.builder.name}
-        badge={<StatusBadge label={STATUS_LABEL[entry.status]} />}
+        badge={<StatusBadge label={statusLabel(entry)} />}
         breadcrumbs={[{ label: "Clinics", href: "/admin" }, { label: loaded.clinic.name, href: `/admin/clinics/${id}` }, { label: entry.builder.name }]}
         description={i?.sop_name ? `Uploaded doc: ${i.sop_name}` : undefined}
       />
@@ -56,7 +56,20 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
           </Card>
           <Card
             title="Card"
-            actions={i.trello_card_url && <a href={i.trello_card_url} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline">Open in Trello ↗</a>}
+            actions={
+              <span className="flex gap-3">
+                {i.card && (
+                  <a href={`/admin/clinics/${id}/doctor-view/b/${slug}/card/pdf`} className="text-sm font-medium text-primary underline">
+                    Download PDF
+                  </a>
+                )}
+                {i.trello_card_url && (
+                  <a href={i.trello_card_url} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary underline">
+                    Open in Trello ↗
+                  </a>
+                )}
+              </span>
+            }
           >
             {i.card ? (
               <>

@@ -12,7 +12,7 @@ import { extractText } from "@/lib/extract";
 import { appUrl, postToSlack } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureInterview } from "@/lib/interviews";
-import { getLists, pushCard, trelloConfigured } from "@/lib/trello";
+import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 export type ChatState = { messages: Message[]; sectionsDone: string[]; allDone: boolean; sopName: string | null };
@@ -182,9 +182,31 @@ export async function saveCardAction(slug: string, card: CardDraft, clinicId?: s
   return { ok: true, data: clean };
 }
 
+// While Trello push is off: the doctor finishes the card here (and downloads
+// the PDF). Counts as done for auto-unlock, the same as a push.
+export async function completeCardAction(slug: string, clinicId?: string): Promise<ActionResult<{ unlocked: string | null }>> {
+  const ctx = await authorize(slug, clinicId);
+  if ("error" in ctx) return fail(ctx.error);
+  const interview = ctx.entry.interview;
+  if (!interview?.card) return fail("Build the card first.");
+  const first = interview.status !== "pushed";
+  await save(ctx.db, interview.id, { status: "pushed", pushed_at: now(), pushed_by: ctx.userId });
+  const loaded = await loadClinicAccess(ctx.db, ctx.clinicId);
+  const idx = loaded?.access.findIndex((a) => a.builder.id === ctx.entry.builder.id) ?? -1;
+  const next = idx >= 0 ? loaded!.access[idx + 1] : undefined;
+  const before = ctx.others.find((o) => o.builder.id === next?.builder.id);
+  const unlocked = first && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
+  if (first)
+    void postToSlack(
+      `Card finished (PDF): *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
+    );
+  return { ok: true, data: { unlocked } };
+}
+
 export async function listTrelloLists(slug: string, clinicId?: string): Promise<ActionResult<{ id: string; name: string }[]>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
+  if (!trelloPushEnabled()) return fail("push-off");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");
   if (!trelloConfigured()) return fail("Trello isn't connected yet. VFDA has been told.");
@@ -204,6 +226,7 @@ export async function pushCardAction(
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
+  if (!trelloPushEnabled()) return fail("Pushing to Trello is coming soon. Download your card as a PDF for now.");
   if (!/^[a-f0-9]{24}$/i.test(listId)) return fail("Pick a list on your board.");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");

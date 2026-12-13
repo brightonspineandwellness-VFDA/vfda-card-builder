@@ -1,0 +1,44 @@
+import "server-only";
+
+import { getCurrentUser } from "@/lib/auth";
+import { loadClinicAccess } from "@/lib/access";
+import { cardPdf } from "@/lib/card-pdf";
+import { createAdminClient } from "@/lib/supabase/server";
+
+const SLUG = /^[a-z0-9-]{1,60}$/;
+const UUID = /^[0-9a-f-]{36}$/i;
+
+const fail = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+// GET the card as a branded PDF. Doctors: their own clinic, unlocked cards.
+// VFDA admins: any clinic (clinicId from the "view as doctor" URL).
+export async function cardPdfResponse(slug: string, clinicId?: string) {
+  if (!SLUG.test(slug)) return fail(404, "Card not found.");
+  const user = await getCurrentUser();
+  if (!user?.role) return fail(401, "Please sign in again.");
+  if (clinicId && user.role !== "vfda_admin") return fail(403, "Not allowed.");
+  const cid = user.role === "doctor" ? user.clinicId : clinicId;
+  if (!cid || !UUID.test(cid)) return fail(404, "Clinic not found.");
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, cid);
+  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  if (!loaded || !entry) return fail(404, "Card not found.");
+  if (user.role === "doctor" && entry.status === "locked") return fail(403, "This card is locked.");
+  const card = entry.interview?.card;
+  if (!card) return fail(404, "Build the card first.");
+
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.name });
+  const base =
+    `VFDA ${entry.builder.name} - ${loaded.clinic.name}`
+      .replace(/[^A-Za-z0-9 ._-]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120) || "VFDA card";
+  return new Response(new Blob([bytes as BlobPart], { type: "application/pdf" }), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${base}.pdf"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+}

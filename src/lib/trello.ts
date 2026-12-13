@@ -10,7 +10,16 @@ const API = "https://api.trello.com/1";
 
 export const trelloConfigured = () => !!(process.env.TRELLO_API_KEY && process.env.TRELLO_TOKEN);
 
-async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, params: Record<string, string> = {}): Promise<T> {
+// Doctors' "Push to Trello" is off until TRELLO_PUSH=on is set in Vercel (then redeploy).
+// Until then they download the card as a PDF and mark it done.
+export const trelloPushEnabled = () => trelloConfigured() && (process.env.TRELLO_PUSH ?? "").trim().toLowerCase() === "on";
+
+async function call<T>(
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  path: string,
+  params: Record<string, string> = {},
+  json?: Record<string, unknown>,
+): Promise<T> {
   const key = process.env.TRELLO_API_KEY;
   const token = process.env.TRELLO_TOKEN;
   if (!key || !token) throw new Error("Trello isn't set up: TRELLO_API_KEY and TRELLO_TOKEN are needed.");
@@ -23,9 +32,9 @@ async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, 
     headers: {
       Authorization: `OAuth oauth_consumer_key="${key}", oauth_token="${token}"`,
       Accept: "application/json",
-      ...(method === "POST" || method === "PUT" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      ...(json ? { "Content-Type": "application/json" } : method === "POST" || method === "PUT" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
     },
-    body: method === "POST" || method === "PUT" ? body : undefined,
+    body: json ? JSON.stringify(json) : method === "POST" || method === "PUT" ? body : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   });
@@ -112,7 +121,8 @@ export async function pushCard(input: {
   const done: { id: string; url: string } = card ?? (await call("POST", "/cards", { ...fields, pos: "bottom" }));
 
   // The cover is cosmetic: never fail the push over it.
-  await call("PUT", `/cards/${done.id}`, { cover: JSON.stringify({ color: input.coverColor, size: "full", brightness: "light" }) }).catch((e) =>
+  // Trello only takes the cover as a JSON body.
+  await call("PUT", `/cards/${done.id}`, {}, { cover: { color: input.coverColor, size: "full", brightness: "light" } }).catch((e) =>
     console.error("Trello cover:", e instanceof Error ? e.message : e),
   );
 

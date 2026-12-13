@@ -52,7 +52,7 @@ export function computeAccess(
         ? null
         : override === "locked" || clinic.unlock_mode === "manual" || !prev
           ? "VFDA will unlock this card for you"
-          : `Unlocks when you push ${prev.name}`;
+          : `Unlocks when you finish ${prev.name}`;
     return { builder, version: versions.get(builder.current_version_id ?? "") ?? null, interview, override, status, waitingOn };
   });
 }
@@ -75,3 +75,7 @@ export const STATUS_LABEL: Record<CardStatus, string> = {
   open: "Ready to start",
   locked: "Locked",
 };
+
+// "Done" for a card finished as a PDF, "Pushed to Trello" once it's on the board.
+export const statusLabel = (a: Pick<BuilderAccess, "status" | "interview">) =>
+  a.status === "pushed" && !a.interview?.trello_card_url ? "Done" : STATUS_LABEL[a.status];
