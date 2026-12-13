@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth";
 import { listBuilders } from "@/lib/builders";
 import { emailConfigured } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
-import { trelloConfigured } from "@/lib/trello";
+import { trelloConfigured, whoAmI } from "@/lib/trello";
 
 export default function AdminPage() {
   return (
@@ -30,6 +30,8 @@ async function AdminHome() {
     listBuilders(db, { activeOnly: true }),
   ]);
 
+  const trello = await whoAmI();
+
   return (
     <>
       <PageHeader
@@ -41,6 +43,11 @@ async function AdminHome() {
         <Notice tone="warning" title="Setup not finished">
           {!trelloConfigured() && <p>Trello isn&apos;t connected: set TRELLO_API_KEY and TRELLO_TOKEN in Vercel. Doctors can interview, but can&apos;t push cards.</p>}
           {!emailConfigured() && <p>Email isn&apos;t set up (RESEND_API_KEY, EMAIL_FROM): sign-in links are shown here for you to send yourself.</p>}
+        </Notice>
+      )}
+      {trelloConfigured() && (
+        <Notice tone={trello.ok ? "info" : "danger"} title={trello.ok ? `Trello connected as @${trello.username}${trello.fullName ? ` (${trello.fullName})` : ""}` : "Trello isn't working"}>
+          <p>{trello.ok ? "This Trello account must be a member of every clinic's board." : trello.error}</p>
         </Notice>
       )}
       <Card title={`All clinics (${clinics?.length ?? 0})`}>

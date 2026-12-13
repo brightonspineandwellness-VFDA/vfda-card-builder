@@ -46,6 +46,25 @@ export function boardRef(input: string): string | null {
   return /^[A-Za-z0-9]{8,24}$/.test(s) ? s : null;
 }
 
+// Who the token belongs to: shown on the admin page so it's clear which Trello
+// account must be a member of each clinic's board.
+export async function whoAmI(): Promise<{ ok: true; username: string; fullName: string } | { ok: false; error: string }> {
+  if (!trelloConfigured()) return { ok: false, error: "TRELLO_API_KEY and TRELLO_TOKEN aren't set." };
+  try {
+    const me = await call<{ username: string; fullName: string }>("GET", "/members/me", { fields: "username,fullName" });
+    return { ok: true, username: me.username, fullName: me.fullName };
+  } catch (e) {
+    const status = (e as { status?: number }).status;
+    return {
+      ok: false,
+      error:
+        status === 401
+          ? "Trello rejected the key/token (401). Check TRELLO_API_KEY and TRELLO_TOKEN in Vercel: no spaces, the token belongs to that key, then redeploy."
+          : `Trello: ${e instanceof Error ? e.message : String(e)}`,
+    };
+  }
+}
+
 export async function getBoard(ref: string) {
   return call<{ id: string; name: string; url: string; closed: boolean }>("GET", `/boards/${ref}`, { fields: "name,url,closed" });
 }

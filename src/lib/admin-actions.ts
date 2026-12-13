@@ -20,7 +20,7 @@ import {
 import { extractText } from "@/lib/extract";
 import { inviteDoctor, removeDoctor, resendLink, type InviteResult } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { boardRef, getBoard, trelloConfigured } from "@/lib/trello";
+import { boardRef, getBoard, trelloConfigured, whoAmI } from "@/lib/trello";
 
 export type FormState = { ok: boolean; message: string; link?: string } | null;
 export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -50,10 +50,13 @@ async function resolveBoard(link: string): Promise<{ id: string; name: string; u
     return { id: b.id, name: b.name, url: b.url };
   } catch (e) {
     const status = (e as { status?: number }).status;
+    const me = await whoAmI();
+    const who = me.ok ? `@${me.username}${me.fullName ? ` (${me.fullName})` : ""}` : null;
+    if (!me.ok) return { error: me.error };
     return {
       error:
-        status === 404 || status === 401
-          ? "Trello can't find that board for VFDA's Trello account. Add that account as a member of the board, then try again."
+        status === 404 || status === 401 || status === 400
+          ? `Trello account ${who} can't open that board. In Trello, open the board → Share → invite ${who} as a board member (being in the workspace isn't always enough), then try again.`
           : `Trello: ${e instanceof Error ? e.message : String(e)}`,
     };
   }
