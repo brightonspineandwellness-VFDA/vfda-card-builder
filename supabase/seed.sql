@@ -3,7 +3,7 @@
 
 -- 1. Core Info: Basics of Chiropractic
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$basics-of-chiropractic$q$, $q$Core Info: Basics of Chiropractic$q$, $q$1. Core Info: Basics of chiropractic: definitions, philosophy and why we do what we do,$q$, 'green', $q$Core Info$q$, $q$Templates for Training/overview$q$, 1, true);
+values ($q$basics-of-chiropractic$q$, $q$Core Info: Basics of Chiropractic$q$, $q$1. Core Info: Basics of chiropractic: definitions, philosophy and why we do what we do,$q$, 'green', $q$Core Info$q$, $q$VFDA Review$q$, 1, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$Chiropractic basics, your philosophy, key terms and every service you offer, in words your VA can use.$q$, $q$This builder creates your VA's first Trello card: **Basics of Chiropractic**. It teaches your VA what chiropractic is, your clinic's philosophy, the terms they'll hear, and every service you offer, explained the way you'd explain it to a patient.
 
@@ -72,7 +72,7 @@ from public.builders where slug = $q$basics-of-chiropractic$q$;
 
 -- 2. Core Info: Branding VA Onboarding Card
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$branding-va-onboarding$q$, $q$Core Info: Branding VA Onboarding Card$q$, $q$2. Core Info: Branding VA Onboarding Card$q$, 'green', $q$Core Info$q$, $q$Templates for Training/overview$q$, 2, true);
+values ($q$branding-va-onboarding$q$, $q$Core Info: Branding VA Onboarding Card$q$, $q$2. Core Info: Branding VA Onboarding Card$q$, 'green', $q$Core Info$q$, $q$VFDA Review$q$, 2, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$How your VA represents your office: mission, voice, do's and don'ts, hours and who they escalate to.$q$, $q$This builder creates your **Branding VA Onboarding Card**: who your office is and exactly how your VA represents it on the phone, by text, in Slack and by email.
 
@@ -179,7 +179,7 @@ from public.builders where slug = $q$branding-va-onboarding$q$;
 
 -- 3. Core Info: Patient Journey
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$patient-journey$q$, $q$Core Info: Patient Journey$q$, $q$3. Core Info: Patient Journey$q$, 'green', $q$Core Info$q$, $q$Templates for Training/overview$q$, 3, true);
+values ($q$patient-journey$q$, $q$Core Info: Patient Journey$q$, $q$3. Core Info: Patient Journey$q$, 'green', $q$Core Info$q$, $q$VFDA Review$q$, 3, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$The 30,000 ft view: every stage from first contact to ongoing care, who's responsible and the goal.$q$, $q$This builder creates your **Patient Journey** card: a 30,000 ft view of how a patient moves through your office, from first contact to ongoing care. For each stage your VA learns what happens, who's responsible, and the goal, so they always know what step a patient is on.
 
@@ -252,7 +252,7 @@ from public.builders where slug = $q$patient-journey$q$;
 
 -- 4. HOW TO: Open and Closing Daily
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$open-and-closing$q$, $q$HOW TO: Open and Closing Daily$q$, $q$4. HOW TO: OPEN AND CLOSING Daily$q$, 'green', $q$How To$q$, $q$Templates for Training/overview$q$, 4, true);
+values ($q$open-and-closing$q$, $q$HOW TO: Open and Closing Daily$q$, $q$4. HOW TO: OPEN AND CLOSING Daily$q$, 'green', $q$How To$q$, $q$VFDA Review$q$, 4, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$A virtual walkthrough of your day: every opening and closing step, marked virtual, onsite or hybrid.$q$, $q$This builder creates your **Open and Closing Daily** card: the exact list your VA runs every day to open and close the office.
 
@@ -320,7 +320,7 @@ from public.builders where slug = $q$open-and-closing$q$;
 
 -- 5. HOW TO: Scheduling Cadence
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$scheduling-cadence$q$, $q$HOW TO: Scheduling Cadence$q$, $q$5. HOW TO: Scheduling Cadence$q$, 'green', $q$How To$q$, $q$Templates for Training/overview$q$, 5, true);
+values ($q$scheduling-cadence$q$, $q$HOW TO: Scheduling Cadence$q$, $q$5. HOW TO: Scheduling Cadence$q$, 'green', $q$How To$q$, $q$VFDA Review$q$, 5, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$Your VA's scheduling and rescheduling system: visit types, durations, rules, guardrails and practice drills.$q$, $q$This builder creates your **Scheduling Cadence** card: the scheduling and rescheduling system your VA follows, so patients are booked the right way, every time, in any EHR.
 
@@ -353,7 +353,7 @@ from public.builders where slug = $q$scheduling-cadence$q$;
 
 -- 6. HOW TO: RE-exam Checklist
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$re-exam-checklist$q$, $q$HOW TO: RE-exam Checklist$q$, $q$6. HOW TO: RE-exam Checklist$q$, 'orange', $q$Patient-Specific$q$, $q$Templates for Training/overview$q$, 6, true);
+values ($q$re-exam-checklist$q$, $q$HOW TO: RE-exam Checklist$q$, $q$6. HOW TO: RE-exam Checklist$q$, 'orange', $q$Patient-Specific$q$, $q$VFDA Review$q$, 6, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$Every re-exam, view visit and re-sign, step by step, marked virtual, onsite or hybrid.$q$, $q$This builder creates your **Re-exam Checklist** card: every step your team and VA take at each re-exam, the view visit that follows, and the re-sign.
 
@@ -521,7 +521,7 @@ from public.builders where slug = $q$re-exam-checklist$q$;
 
 -- 7. HOW TO: NEW PATIENT Checklist Training
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, active)
-values ($q$new-patient-checklist$q$, $q$HOW TO: NEW PATIENT Checklist Training$q$, $q$7. HOW TO: NEW PATIENT Checklist Training$q$, 'orange', $q$Patient-Specific$q$, $q$Templates for Training/overview$q$, 7, true);
+values ($q$new-patient-checklist$q$, $q$HOW TO: NEW PATIENT Checklist Training$q$, $q$7. HOW TO: NEW PATIENT Checklist Training$q$, 'orange', $q$Patient-Specific$q$, $q$VFDA Review$q$, 7, true);
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
 select id, 1, $q$Your new patient routing form: every step from Day 0 to the Day 6 audit, click by click.$q$, $q$This builder creates your **New Patient Checklist** card: the routing form your VA follows for every new patient, from before they arrive to the final audit. Your VA will practice it on 25 fake patients in your EHR, so every step needs to be exact.
 

@@ -101,7 +101,7 @@ async function Builders() {
               <input id="label_name" name="label_name" maxLength={100} placeholder="How To" className="w-full" />
             </Field>
             <Field label="Default Trello list" htmlFor="default_list" helper="The list name on clinic boards; the doctor can pick another.">
-              <input id="default_list" name="default_list" maxLength={200} placeholder="Stage 2" className="w-full" />
+              <input id="default_list" name="default_list" maxLength={200} placeholder="VFDA Review" className="w-full" />
             </Field>
           </div>
         </ActionForm>
