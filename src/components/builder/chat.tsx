@@ -11,6 +11,8 @@ const ACCEPT = ".docx,.pdf,.txt,.md";
 
 export function Chat({
   slug,
+  clinicId,
+  home,
   welcome,
   doctorName,
   sections,
@@ -19,6 +21,8 @@ export function Chat({
   hasCard,
 }: {
   slug: string;
+  clinicId?: string;
+  home: string;
   welcome: string;
   doctorName: string;
   sections: Section[];
@@ -51,7 +55,7 @@ export function Chat({
     setDraft("");
     setWaiting("reply");
     start(async () => {
-      const r = await sendMessage(slug, text);
+      const r = await sendMessage(slug, text, clinicId);
       setWaiting(null);
       if (r.ok) setState(r.data);
       else {
@@ -69,7 +73,7 @@ export function Chat({
     form.set("file", file);
     setWaiting("upload");
     start(async () => {
-      const r = await uploadDoc(slug, form);
+      const r = await uploadDoc(slug, form, clinicId);
       setWaiting(null);
       if (fileRef.current) fileRef.current.value = "";
       if (r.ok) setState(r.data);
@@ -181,7 +185,7 @@ export function Chat({
           <p className="text-sm text-muted">You can build it any time. Sections you haven&apos;t covered are marked for you to confirm.</p>
         )}
         <p className="text-sm text-muted">Your answers save as you go. Leave any time and pick up where you left off.</p>
-        <Link href="/doctor" className={buttonClass("ghost", "sm", "self-start")}>
+        <Link href={home} className={buttonClass("ghost", "sm", "self-start")}>
           ← All cards
         </Link>
       </aside>

@@ -15,12 +15,16 @@ const fromEdit = (title: string, description: string, lists: EditList[]): CardDr
 
 export function CardEditor({
   slug,
+  clinicId,
+  home,
   initial,
   boardName,
   defaultList,
   pushedUrl,
 }: {
   slug: string;
+  clinicId?: string;
+  home: string;
   initial: CardDraft | null;
   boardName: string | null;
   defaultList: string;
@@ -41,14 +45,14 @@ export function CardEditor({
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
 
   useEffect(() => {
-    listTrelloLists(slug).then((r) => {
+    listTrelloLists(slug, clinicId).then((r) => {
       if (!r.ok) return setTrelloError(r.error);
       setTrelloLists(r.data);
       const want = defaultList.trim().toLowerCase();
       const match = want ? r.data.find((l) => l.name.toLowerCase() === want) ?? r.data.find((l) => l.name.toLowerCase().startsWith(want)) : undefined;
       setListId((match ?? r.data[0])?.id ?? "");
     });
-  }, [slug, defaultList]);
+  }, [slug, clinicId, defaultList]);
 
   const load = (c: CardDraft) => {
     setCard(c);
@@ -66,7 +70,7 @@ export function CardEditor({
     setMessage(null);
     setBuilding(true);
     start(async () => {
-      const r = await buildCardAction(slug);
+      const r = await buildCardAction(slug, clinicId);
       setBuilding(false);
       if (r.ok) load(r.data);
       else setMessage({ tone: "danger", text: r.error });
@@ -74,7 +78,7 @@ export function CardEditor({
   }
 
   async function saveNow(): Promise<boolean> {
-    const r = await saveCardAction(slug, fromEdit(title, description, lists));
+    const r = await saveCardAction(slug, fromEdit(title, description, lists), clinicId);
     if (!r.ok) {
       setMessage({ tone: "danger", text: r.error });
       return false;
@@ -94,7 +98,7 @@ export function CardEditor({
     setMessage(null);
     start(async () => {
       if (dirty && !(await saveNow())) return;
-      const r = await pushCardAction(slug, listId);
+      const r = await pushCardAction(slug, listId, clinicId);
       if (r.ok) setPushed(r.data);
       else setMessage({ tone: "danger", text: r.error });
     });
@@ -218,7 +222,7 @@ export function CardEditor({
                   <a href={pushed.url} target="_blank" rel="noreferrer" className="font-medium text-primary underline">
                     Open card in Trello ↗
                   </a>
-                  <a href="/doctor" className="font-medium text-primary underline">
+                  <a href={home} className="font-medium text-primary underline">
                     Next card
                   </a>
                 </p>

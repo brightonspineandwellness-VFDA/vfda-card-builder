@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
-import { Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
 import { loadClinicAccess, STATUS_LABEL } from "@/lib/access";
 import {
   addDoctor,
@@ -52,6 +52,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         title={clinic.name}
         breadcrumbs={[{ label: "Clinics", href: "/admin" }, { label: clinic.name }]}
         description={clinic.trello_board_name ? `Trello: ${clinic.trello_board_name}` : "Trello board not linked yet"}
+        actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
 
       <Card title="Unlock mode">
