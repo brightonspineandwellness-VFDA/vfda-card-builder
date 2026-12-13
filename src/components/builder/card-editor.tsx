@@ -25,6 +25,7 @@ export function CardEditor({
   done,
   pdfHref,
   passed: passedInitially,
+  lastCheck,
   interviewHref,
   isAdmin,
 }: {
@@ -39,6 +40,7 @@ export function CardEditor({
   done: boolean;
   pdfHref: string;
   passed: boolean;
+  lastCheck: Quality | null;
   interviewHref: string;
   isAdmin: boolean;
 }) {
@@ -57,7 +59,7 @@ export function CardEditor({
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
   const [passed, setPassed] = useState(passedInitially);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const [failed, setFailed] = useState<Quality | null>(null);
+  const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
@@ -253,7 +255,12 @@ export function CardEditor({
               <Button variant="primary" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
               </Button>
-              {failed && (
+              {failed?.needs_review && !failed.issues.length && !failed.invented.length && (
+                <Notice tone="info" title="Sent to VFDA for review" role="status">
+                  <p>{failed.summary} We&apos;ve let VFDA know; they&apos;ll be in touch. You can keep working on your other open cards.</p>
+                </Notice>
+              )}
+              {failed && (failed.issues.length > 0 || failed.invented.length > 0) && (
                 <Notice tone="warning" title="Not finished yet" role="alert">
                   <p>{failed.summary}</p>
                   <ul className="list-disc pl-5 text-sm">
@@ -269,7 +276,9 @@ export function CardEditor({
                     )}
                   </ul>
                   <p className="text-sm">
-                    The builder has these questions waiting for you. Answer them, then click <strong>Rebuild from my answers</strong> and check again.
+                    The builder has these questions waiting for you. If your office doesn&apos;t do something, say so in your own words
+                    (&quot;we don&apos;t do this&quot;). Then come back here: <strong>Rebuild from my answers</strong>, then{" "}
+                    <strong>Check &amp; finish card</strong>, then <strong>Download PDF</strong>.
                   </p>
                   <p>
                     <a href={interviewHref} className={buttonClass("primary", "sm")}>

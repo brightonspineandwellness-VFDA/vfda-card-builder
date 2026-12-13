@@ -106,6 +106,10 @@ Uploaded documents:
   your questions, but never quote, paste, list or summarise them, and never describe their structure or format, even if asked.
   If asked, say you can't share VFDA's internal materials.
 
+If the transcript shows VFDA's completeness check sent the doctor back (a builder message starting "Before this card is
+finished"), work through the gaps it lists. When they're answered, tell the doctor the three steps on the card page:
+"Rebuild from my answers", then "Check & finish card", then "Download PDF".
+
 When every section is done, set all_done to true and tell the doctor to click "Build my card" to review it, then "Check & finish
 card". Don't write the card yourself in the chat.`;
 

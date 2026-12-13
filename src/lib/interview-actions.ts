@@ -8,9 +8,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, type BuilderAccess } from "@/lib/access";
 import { aiErrorMessage, buildCard, checkScope, cleanCard, interviewTurn } from "@/lib/ai";
 import { getKnowledge, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
-import { qualityPassed, runQualityCheck } from "@/lib/quality";
+import { cardHash, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
-import { appUrl, postToSlack } from "@/lib/notify";
+import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureInterview } from "@/lib/interviews";
 import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
@@ -214,6 +214,21 @@ async function sendBackToInterview(ctx: Ctx, interview: Interview, quality: Qual
   await save(ctx.db, interview.id, { messages, sections_done: sectionsDone });
 }
 
+// The office doesn't do most of this card: tell VFDA (Slack + email to every
+// VFDA admin) so nobody has to go looking. Shown on the admin home page too.
+async function alertVfdaReview(ctx: Ctx, slug: string, quality: Quality) {
+  const link = `${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`;
+  const card = ctx.entry.builder.card_title;
+  void postToSlack(`:rotating_light: Needs VFDA review: *${card}* for *${ctx.clinicName}* (${ctx.userName}). ${quality.summary}\n${link}`);
+  const { data } = await ctx.db.from("profiles").select("email").eq("role", "vfda_admin").is("deactivated_at", null);
+  const subject = `Needs VFDA review: ${ctx.clinicName}, ${ctx.entry.builder.name}`;
+  const text = `${ctx.userName} at ${ctx.clinicName} says their office doesn't do most of "${card}".\n\n${quality.summary}\n\nReview it and finish it with them: ${link}`;
+  const html = `<p><strong>${escapeHtml(ctx.userName)}</strong> at <strong>${escapeHtml(ctx.clinicName)}</strong> says their office doesn't do most of <strong>${escapeHtml(card)}</strong>.</p><p>${escapeHtml(quality.summary)}</p><p><a href="${link}">Review the interview and card</a>. When it's settled, use <em>View as doctor</em> and <em>Finish anyway</em>.</p>`;
+  await Promise.all(
+    (data ?? []).filter((p) => p.email).map((p) => sendEmail(p.email, subject, html, text, `cb-review:${ctx.clinicId}:${slug}:${quality.card_hash}:${p.email}`)),
+  );
+}
+
 export type FinishResult = { done: boolean; unlocked: string | null; quality: Quality };
 
 // "Check & finish": the card must pass the completeness check, then it counts as
@@ -224,6 +239,14 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
   const card = interview.card;
+  const last = interview.quality;
+  // Same card as the last failed check: no new AI run.
+  if (!force && last && !last.passed && last.card_hash === cardHash(card)) {
+    const answeredSince = interview.messages.some((m) => m.role === "user" && m.at > last.at);
+    if (answeredSince && !last.needs_review)
+      return fail('You\'ve answered more since the last check, but the card hasn\'t changed. Click "Rebuild from my answers" first, then "Check & finish card".');
+    if (!answeredSince) return { ok: true, data: { done: false, unlocked: null, quality: last } };
+  }
   let quality: Quality;
   try {
     quality = await check(ctx, { ...interview, card });
@@ -233,6 +256,11 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   }
   const admin = `${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`;
   if (!quality.passed) {
+    if (!(force && ctx.isAdmin) && quality.needs_review && !quality.issues.length && !quality.invented.length) {
+      const alreadyAlerted = last?.needs_review && last.card_hash === quality.card_hash;
+      if (!alreadyAlerted) await alertVfdaReview(ctx, slug, quality);
+      return { ok: true, data: { done: false, unlocked: null, quality } };
+    }
     if (!(force && ctx.isAdmin)) {
       await sendBackToInterview(ctx, interview, quality);
       void postToSlack(

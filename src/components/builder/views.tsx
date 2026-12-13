@@ -6,7 +6,7 @@ import { ButtonLink, EmptyState, Notice, PageHeader, StatusBadge } from "@/compo
 import { loadClinicAccess, statusLabel } from "@/lib/access";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
-import { qualityPassed } from "@/lib/quality";
+import { cardHash, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
@@ -175,6 +175,11 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         done={entry.interview.status === "pushed"}
         pdfHref={`${base}/b/${slug}/card/pdf`}
         passed={qualityPassed(entry.interview)}
+        lastCheck={
+          entry.interview.quality && !entry.interview.quality.passed && entry.interview.card && entry.interview.quality.card_hash === cardHash(entry.interview.card)
+            ? entry.interview.quality
+            : null
+        }
         interviewHref={`${base}/b/${slug}`}
         isAdmin={!!asAdmin}
       />

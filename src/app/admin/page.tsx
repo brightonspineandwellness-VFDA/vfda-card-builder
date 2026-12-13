@@ -26,11 +26,18 @@ async function AdminHome() {
   const [{ data: clinics }, { data: doctors }, { data: interviews }, builders] = await Promise.all([
     db.from("clinics").select("id, name, unlock_mode, trello_board_name").order("name"),
     db.from("profiles").select("clinic_id, full_name, email").eq("role", "doctor"),
-    db.from("interviews").select("clinic_id, status"),
+    db.from("interviews").select("clinic_id, builder_id, status, quality"),
     listBuilders(db, { activeOnly: true }),
   ]);
 
   const trello = await whoAmI();
+
+  // Cards waiting on VFDA: the office doesn't do most of the card (the doctor can't finish it alone).
+  const clinicName = new Map((clinics ?? []).map((c) => [c.id, c.name]));
+  const builderOf = new Map(builders.map((b) => [b.id, b]));
+  const review = (interviews ?? []).filter(
+    (i) => i.status !== "pushed" && (i.quality as { needs_review?: boolean; passed?: boolean } | null)?.needs_review && builderOf.has(i.builder_id),
+  );
 
   return (
     <>
@@ -48,6 +55,20 @@ async function AdminHome() {
       {trelloConfigured() && (
         <Notice tone={trello.ok ? "info" : "danger"} title={trello.ok ? `Trello connected as @${trello.username}${trello.fullName ? ` (${trello.fullName})` : ""}` : "Trello isn't working"}>
           <p>{trello.ok ? "This Trello account must be a member of every clinic's board." : trello.error}</p>
+        </Notice>
+      )}
+      {review.length > 0 && (
+        <Notice tone="warning" title={`Needs VFDA review (${review.length})`}>
+          <p>These offices don&apos;t do most of a card, so the doctor can&apos;t finish it alone. Review it, then finish it with them (View as doctor, Finish anyway).</p>
+          <ul className="list-disc pl-5">
+            {review.map((i) => (
+              <li key={`${i.clinic_id}-${i.builder_id}`}>
+                <Link className={linkClass} href={`/admin/clinics/${i.clinic_id}/b/${builderOf.get(i.builder_id)!.slug}`}>
+                  {clinicName.get(i.clinic_id) ?? "Clinic"}: {builderOf.get(i.builder_id)!.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Notice>
       )}
       <Card title={`All clinics (${clinics?.length ?? 0})`}>

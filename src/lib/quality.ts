@@ -62,11 +62,21 @@ export async function runQualityCheck(input: {
     if (s.verdict === "thin" || s.verdict === "missing")
       issues.push({ section: titleOf(s.key), key: s.key, problem: s.problem || (s.verdict === "missing" ? "Not answered." : "Needs more detail for your VA.") });
   const notDone = judged.filter((s) => s.verdict === "office_doesnt_do_this").length;
-  if (notDone > Math.floor(v.sections.length / 3))
-    issues.push({ section: "Your answers", problem: `${notDone} of ${v.sections.length} parts are marked as not done by your office. VFDA will review this card with you before it's finished.` });
+  const needsReview = notDone > Math.floor(v.sections.length / 3);
   const invented = r.invented.map((x) => x.trim()).filter(Boolean).slice(0, 10);
+  if (needsReview && !issues.length && !invented.length)
+    return {
+      passed: false,
+      needs_review: true,
+      card_hash: hash,
+      at,
+      issues: [],
+      invented: [],
+      summary: `Your office doesn't do ${notDone} of the ${v.sections.length} parts of this card, so VFDA will go over it with you before it's finished.`,
+    };
   return {
-    passed: issues.length === 0 && invented.length === 0,
+    needs_review: needsReview || undefined,
+    passed: issues.length === 0 && invented.length === 0 && !needsReview,
     card_hash: hash,
     at,
     issues,

@@ -85,6 +85,7 @@ export type Quality = {
   invented: string[];
   summary: string;
   overridden_by?: string;
+  needs_review?: boolean; // the office doesn't do most of this card: VFDA reviews it with the doctor
 };
 
 export type Clinic = {
