@@ -1,0 +1,36 @@
+# VFDA Card Builder
+
+Doctors sign in, open one card builder at a time, answer its interview (or upload their existing SOP),
+review the Trello card it writes, and push it straight to their clinic's Trello board.
+VFDA admins add and delete clinics and doctors, lock and unlock builders per clinic (or let them
+auto-unlock one by one), and edit every builder's prompt and knowledge files without a redeploy.
+
+Same stack as vfda-va-quiz: Next.js 16, React 19, Tailwind 4, Supabase (magic-link login), Claude API, Vercel.
+
+## Set up (about 20 minutes)
+
+1. **Supabase**: create a new project. In SQL Editor, paste and run `supabase/schema.sql`, then `supabase/seed.sql`.
+   In Authentication > URL Configuration, set Site URL to your app's address and add
+   `https://YOUR-APP.vercel.app/auth/callback` (and `http://localhost:3000/auth/callback`) to Redirect URLs.
+2. **Vercel**: Add New > Project > import `vfda-card-builder`. Add the variables from `.env.example`. Deploy.
+3. **Make yourself admin**: open the app, sign in with your email (magic link), then in Supabase SQL Editor run
+   `update public.profiles set role = 'vfda_admin' where lower(email) = lower('you@example.com');`
+   Sign in again: you land on the admin page.
+4. **Trello**: make sure the Trello account behind `TRELLO_TOKEN` is a member of each clinic's board.
+   Paste the board link when you add the clinic.
+5. **Add a clinic** with its doctor: the doctor gets a sign-in link by email.
+
+## How it works
+
+- `/doctor`: the clinic's cards in unlock order, each with its status.
+- `/doctor/b/[slug]`: welcome message, then the interview one question at a time; upload a doc (.docx, .pdf, .txt).
+  Every doctor message first goes through a scope check: questions about another card are sent to that card's builder,
+  anything unrelated gets a fixed answer, and neither reaches the interview.
+- `/doctor/b/[slug]/card`: Claude writes the card; the doctor edits it and pushes it. Pushing again updates the same card.
+  In Auto mode the push unlocks the next builder.
+- `/admin`: clinics. `/admin/clinics/[id]`: unlock mode, lock/unlock per builder, doctors, transcripts, delete.
+- `/admin/builders`: order (= auto-unlock order), live/hidden, add a builder. `/admin/builders/[id]`: welcome, scope,
+  sections, system prompt, import a .docx from the Claude Project, knowledge files, version history and rollback.
+
+Builder prompts and knowledge files are only ever read on the server; doctors' browsers never receive them.
+Uploaded documents are kept as text only; ask doctors not to include patient details.

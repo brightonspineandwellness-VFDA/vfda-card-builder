@@ -1,0 +1,221 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms";
+import { LabelChip } from "@/components/builder/label-chip";
+import { Loading, SignedInPage } from "@/components/signed-in-page";
+import { Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
+import { loadClinicAccess, STATUS_LABEL } from "@/lib/access";
+import {
+  addDoctor,
+  removeDoctorAction,
+  resendDoctorLink,
+  resetInterview,
+  setAllOverrides,
+  setOverride,
+  setUnlockMode,
+  updateClinic,
+} from "@/lib/admin-actions";
+import { requireRole } from "@/lib/auth";
+import { loadDoctors } from "@/lib/people";
+import { createAdminClient } from "@/lib/supabase/server";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default function ClinicPage({ params }: PageProps<"/admin/clinics/[id]">) {
+  return (
+    <SignedInPage area="VFDA admin">
+      <Suspense fallback={<Loading />}>
+        <Clinic params={params} />
+      </Suspense>
+    </SignedInPage>
+  );
+}
+
+const showDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : "never";
+
+async function Clinic({ params }: { params: Promise<{ id: string }> }) {
+  await requireRole("vfda_admin");
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, id);
+  if (!loaded) notFound();
+  const { clinic, access } = loaded;
+  const doctors = await loadDoctors(db, id);
+  const auto = clinic.unlock_mode === "auto";
+
+  return (
+    <>
+      <PageHeader
+        title={clinic.name}
+        breadcrumbs={[{ label: "Clinics", href: "/admin" }, { label: clinic.name }]}
+        description={clinic.trello_board_name ? `Trello: ${clinic.trello_board_name}` : "Trello board not linked yet"}
+      />
+
+      <Card title="Unlock mode">
+        <div className="flex flex-wrap gap-3">
+          <ActionButton action={setUnlockMode.bind(null, id, "auto")} variant={auto ? "primary" : "secondary"} size="md" pressed={auto}>
+            Auto unlock: next builder opens when the previous card is pushed
+          </ActionButton>
+          <ActionButton action={setUnlockMode.bind(null, id, "manual")} variant={!auto ? "primary" : "secondary"} size="md" pressed={!auto}>
+            Manual: you unlock each builder
+          </ActionButton>
+        </div>
+        <p className="text-sm text-muted">
+          Your lock or unlock on a builder always wins over the mode. A builder the doctor already started stays open unless you lock it; their
+          answers are kept either way.
+        </p>
+      </Card>
+
+      <Card
+        title="Builders for this clinic"
+        description="In unlock order. Change the order under Builders."
+        actions={
+          <>
+            <ActionButton action={setAllOverrides.bind(null, id, "open")}>Unlock all</ActionButton>
+            <ActionButton action={setAllOverrides.bind(null, id, "locked")}>Lock all not started</ActionButton>
+            <ActionButton action={setAllOverrides.bind(null, id, null)}>Clear all overrides</ActionButton>
+          </>
+        }
+      >
+        {!access.length ? (
+          <EmptyState title="No live builders">Turn builders on under Builders.</EmptyState>
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <th className={th}>#</th>
+                <th className={th}>Builder</th>
+                <th className={th}>Status</th>
+                <th className={th}>Access</th>
+                <th className={th}>Interview</th>
+              </tr>
+            </thead>
+            <tbody>
+              {access.map((a, n) => (
+                <tr key={a.builder.id}>
+                  <td className={td}>{n + 1}</td>
+                  <td className={td}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
+                      {a.builder.name}
+                    </span>
+                  </td>
+                  <td className={td}>
+                    <StatusBadge label={STATUS_LABEL[a.status]} />
+                    {a.status === "locked" && a.override !== "locked" && <span className="mt-1 block text-xs text-muted">{a.waitingOn}</span>}
+                  </td>
+                  <td className={td}>
+                    <span className="flex flex-wrap gap-1.5">
+                      <ActionButton
+                        action={setOverride.bind(null, id, a.builder.id, "open")}
+                        variant={a.override === "open" ? "primary" : "secondary"}
+                        pressed={a.override === "open"}
+                        label={`Unlock ${a.builder.name}`}
+                      >
+                        Unlocked
+                      </ActionButton>
+                      <ActionButton
+                        action={setOverride.bind(null, id, a.builder.id, "locked")}
+                        variant={a.override === "locked" ? "primary" : "secondary"}
+                        pressed={a.override === "locked"}
+                        label={`Lock ${a.builder.name}`}
+                      >
+                        Locked
+                      </ActionButton>
+                      <ActionButton
+                        action={setOverride.bind(null, id, a.builder.id, null)}
+                        variant={a.override === null ? "primary" : "secondary"}
+                        pressed={a.override === null}
+                        label={`Follow unlock mode for ${a.builder.name}`}
+                      >
+                        {auto ? "Auto" : "Mode"}
+                      </ActionButton>
+                    </span>
+                  </td>
+                  <td className={td}>
+                    {a.interview ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Link href={`/admin/clinics/${id}/b/${a.builder.slug}`} className={linkClass}>
+                          View
+                        </Link>
+                        {a.interview.trello_card_url && (
+                          <a href={a.interview.trello_card_url} target="_blank" rel="noreferrer" className={linkClass}>
+                            Trello ↗
+                          </a>
+                        )}
+                        <ActionButton
+                          action={resetInterview.bind(null, id, a.builder.id)}
+                          variant="ghost"
+                          confirm="Erase this interview? The Trello card stays."
+                        >
+                          Reset
+                        </ActionButton>
+                      </span>
+                    ) : (
+                      <span className="text-muted">Not started</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </Card>
+
+      <Card title="Doctors" description="Each doctor has their own login for this clinic and sees the same cards.">
+        {doctors.length ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {doctors.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-start justify-between gap-3 py-2.5">
+                <span>
+                  <span className="font-semibold">{d.full_name || d.email}</span>
+                  <span className="block text-sm text-muted">
+                    {d.email} · last sign-in {showDate(d.lastSignIn)}
+                  </span>
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <ActionButton action={resendDoctorLink.bind(null, id, d.id)}>Send sign-in link</ActionButton>
+                  <ActionButton action={removeDoctorAction.bind(null, id, d.id)} variant="danger" confirm="Delete this doctor's login?">
+                    Remove
+                  </ActionButton>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted">No doctors yet.</p>
+        )}
+        <ActionForm action={addDoctor.bind(null, id)} submit="Add doctor & send login" resetOnSuccess className="flex flex-col gap-3 border-t border-line pt-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Doctor's name" htmlFor="dname">
+              <input id="dname" name="name" required maxLength={200} className="w-full" />
+            </Field>
+            <Field label="Email" htmlFor="demail">
+              <input id="demail" name="email" type="email" required className="w-full" />
+            </Field>
+          </div>
+        </ActionForm>
+      </Card>
+
+      <Card title="Clinic details">
+        <ActionForm action={updateClinic.bind(null, id)} submit="Save details">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Clinic name" htmlFor="cname">
+              <input id="cname" name="name" defaultValue={clinic.name} required maxLength={200} className="w-full" />
+            </Field>
+            <Field label="Trello board link" htmlFor="board" helper="Clear it to unlink. VFDA's Trello account must be a member of the board.">
+              <input id="board" name="board" defaultValue={clinic.trello_board_url ?? ""} placeholder="https://trello.com/b/…" className="w-full" />
+            </Field>
+          </div>
+        </ActionForm>
+      </Card>
+
+      <Card title="Danger zone">
+        <DeleteClinic clinicId={id} name={clinic.name} />
+      </Card>
+    </>
+  );
+}
