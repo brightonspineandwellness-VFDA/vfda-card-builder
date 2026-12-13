@@ -229,7 +229,7 @@ export function CardEditor({
                   {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
                 </Button>
                 <p className="text-sm text-muted">
-                  {pushedUrl ? "Updates the same card: no duplicates." : "Creates the card with its label, description and checklists."}
+                  {pushedUrl ? "Updates the same card: no duplicates." : "Creates the card with its cover color, description, checklists and VFDA's review checklist."}
                 </p>
                 {pushedUrl && (
                   <a href={pushedUrl} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm", "self-start")}>

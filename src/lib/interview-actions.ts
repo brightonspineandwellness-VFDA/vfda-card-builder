@@ -215,8 +215,7 @@ export async function pushCardAction(
       listId,
       existingCardId: interview.trello_card_id,
       card: interview.card,
-      labelColor: ctx.entry.builder.label_color,
-      labelName: ctx.entry.builder.label_name,
+      coverColor: ctx.entry.builder.label_color,
     });
     const firstPush = interview.status !== "pushed";
     await save(ctx.db, interview.id, {

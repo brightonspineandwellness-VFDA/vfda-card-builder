@@ -54,38 +54,33 @@ export async function getLists(boardId: string) {
   return call<{ id: string; name: string }[]>("GET", `/boards/${boardId}/lists`, { filter: "open", fields: "name" });
 }
 
-async function labelId(boardId: string, color: LabelColor, name: string): Promise<string> {
-  const labels = await call<{ id: string; name: string; color: string | null }[]>("GET", `/boards/${boardId}/labels`, { fields: "name,color", limit: "1000" });
-  const same = (a: string) => a.trim().toLowerCase() === name.trim().toLowerCase();
-  const found = labels.find((l) => l.color === color && same(l.name)) ?? (name ? null : labels.find((l) => l.color === color));
-  if (found) return found.id;
-  const made = await call<{ id: string }>("POST", "/labels", { idBoard: boardId, color, name });
-  return made.id;
-}
-
 // Creates the card, or updates the one pushed before (same card, checklists
 // replaced). Returns the card's id and link.
+// VFDA's sign-off checklist, on every card the way the Team Flow 2025 template has it.
+const REVIEW = {
+  name: "REVIEW AND APPROVAL",
+  items: ["@board this card is ready for VFDA review", "@board this is reviewed and completed by the practice owner"],
+};
+
+// Creates the card, or updates the one pushed before (same card, checklists
+// replaced). Like the template board: a full-size cover in the builder's
+// color, no labels. Returns the card's id and link.
 export async function pushCard(input: {
   boardId: string;
   listId: string;
   existingCardId: string | null;
   card: CardDraft;
-  labelColor: LabelColor;
-  labelName: string;
+  coverColor: LabelColor;
 }): Promise<{ id: string; url: string; updated: boolean }> {
-  const idLabel = await labelId(input.boardId, input.labelColor, input.labelName);
   const fields = { name: input.card.title, desc: input.card.description, idList: input.listId };
 
-  let card: { id: string; url: string; idBoard?: string; idLabels?: string[] } | null = null;
+  let card: { id: string; url: string } | null = null;
   let updated = false;
   if (input.existingCardId) {
     try {
-      const old = await call<{ id: string; idBoard: string; idLabels: string[]; closed: boolean }>("GET", `/cards/${input.existingCardId}`, {
-        fields: "idBoard,idLabels,closed",
-      });
+      const old = await call<{ id: string; idBoard: string }>("GET", `/cards/${input.existingCardId}`, { fields: "idBoard" });
       if (old.idBoard === input.boardId) {
-        const labels = [...new Set([...old.idLabels, idLabel])].join(",");
-        card = await call("PUT", `/cards/${old.id}`, { ...fields, idLabels: labels, closed: "false" });
+        card = await call("PUT", `/cards/${old.id}`, { ...fields, closed: "false" });
         updated = true;
         const lists = await call<{ id: string }[]>("GET", `/cards/${old.id}/checklists`, { fields: "id" });
         for (const l of lists) await call("DELETE", `/checklists/${l.id}`);
@@ -95,9 +90,15 @@ export async function pushCard(input: {
       if ((e as { status?: number }).status !== 404) throw e;
     }
   }
-  const done: { id: string; url: string } = card ?? (await call("POST", "/cards", { ...fields, idLabels: idLabel, pos: "bottom" }));
+  const done: { id: string; url: string } = card ?? (await call("POST", "/cards", { ...fields, pos: "bottom" }));
 
-  for (const list of input.card.checklists) {
+  // The cover is cosmetic: never fail the push over it.
+  await call("PUT", `/cards/${done.id}`, { cover: JSON.stringify({ color: input.coverColor, size: "full", brightness: "light" }) }).catch((e) =>
+    console.error("Trello cover:", e instanceof Error ? e.message : e),
+  );
+
+  const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
+  for (const list of [...lists, REVIEW]) {
     const cl = await call<{ id: string }>("POST", "/checklists", { idCard: done.id, name: list.name });
     for (const item of list.items) await call("POST", `/checklists/${cl.id}/checkItems`, { name: item, pos: "bottom" });
   }
