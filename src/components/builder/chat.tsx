@@ -35,6 +35,8 @@ export function Chat({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [waiting, setWaiting] = useState<"reply" | "upload" | null>(null);
+  // Once every section is done the interview has ended: the box is replaced by the next step.
+  const [addingMore, setAddingMore] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -116,6 +118,24 @@ export function Chat({
             </Notice>
           )}
           {state.sopName && <p className="text-sm text-muted">Your document: {state.sopName}</p>}
+          {state.allDone && !addingMore ? (
+            <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-success/40 bg-success-soft px-4 py-4" role="status">
+              <div>
+                <p className="font-semibold">Interview finished: all {sections.length} sections covered.</p>
+                <p className="mt-1 text-sm">
+                  {hasCard ? 'Next: "Rebuild from my answers", then "Check & finish card".' : "Next: build your card and look it over."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a href={cardHref} className={buttonClass("primary")}>
+                  {hasCard ? "Review my card →" : "Build my card →"}
+                </a>
+                <button type="button" onClick={() => setAddingMore(true)} className={buttonClass("ghost", "sm")}>
+                  Add something I missed
+                </button>
+              </div>
+            </div>
+          ) : (
           <form onSubmit={send} className="flex flex-wrap items-end gap-2">
             <label className={buttonClass("secondary", "md", "cursor-pointer border-dashed")}>
               Upload doc
@@ -150,6 +170,7 @@ export function Chat({
               Send
             </button>
           </form>
+          )}
           <p className="text-xs text-muted">Don&apos;t include patient names or health details in answers or uploads.</p>
         </div>
       </section>

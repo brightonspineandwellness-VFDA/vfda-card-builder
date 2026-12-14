@@ -10,6 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 import type { Builder, BuilderVersion, CardDraft, Message, Section } from "@/lib/builders";
+import { MAX_ANSWERS_PER_SECTION } from "@/lib/interview-flow";
 
 // The interview and the scope check need to be quick; the card is built once, carefully.
 const CHAT_MODEL = "claude-sonnet-5-5";
@@ -85,6 +86,8 @@ How you interview:
   the next thing. No long preambles, no lists of several questions at once.
 - Follow up when an answer is vague or missing something the VA would need (a tool name, a time, who does it, what to say).
   Ask at most two follow-ups per section; then move on and note it.
+- Stay on the card. Ask only what the current section's question needs for the VA to act. Don't wander into side topics,
+  background, nice-to-haves or "anything else?" questions. Each section is one stop; the last section is the end.
 - A section is done when you have enough for the VA to act on it. Mark it in sections_done (cumulative: keep earlier keys).
 - Never mark a section done on a non-answer: "test", "asdf", "idk", "n/a", "same", "ok", "yes", a single word, or anything a
   VA couldn't act on. Say plainly that the card needs real detail for their VA, and ask again more specifically.
@@ -110,8 +113,10 @@ If the transcript shows VFDA's completeness check sent the doctor back (a builde
 finished"), work through the gaps it lists. When they're answered, tell the doctor the three steps on the card page:
 "Rebuild from my answers", then "Check & finish card", then "Download PDF".
 
-When every section is done, set all_done to true and tell the doctor to click "Build my card" to review it, then "Check & finish
-card". Don't write the card yourself in the chat.`;
+When every section is done, set all_done to true. Thank the doctor in one short line, say the interview for this card is finished,
+and tell them to click "Build my card" to review it, then "Check & finish card". Ask no more questions, offer no extras, and
+don't write the card yourself in the chat. If the doctor writes again after that, acknowledge it in one line (it will be used
+in the card) and point them back to the buttons; never restart the interview.`;
 
 const TurnSchema = z.object({
   reply: z.string().describe("Your next chat message to the doctor. Plain text; blank lines between paragraphs; no markdown headings."),
@@ -129,6 +134,8 @@ export async function interviewTurn(input: {
   sopText: string | null;
   messages: Message[];
   sectionsDone: string[];
+  // Set when the doctor has used up the follow-ups on this section: the turn must close it and move on.
+  wrapUp?: { key: string; title: string } | null;
 }): Promise<Turn> {
   const v = input.version;
   const system = `${VFDA_FRAME}
@@ -158,10 +165,15 @@ ${input.sopText ? esc(clip(input.sopText, 40_000)) : "(none uploaded)"}
 ${transcript(input.messages)}
 </transcript>
 
+${
+  input.wrapUp
+    ? `\n<pace>The doctor has answered on "${input.wrapUp.title}" ${MAX_ANSWERS_PER_SECTION} times, so its follow-ups are used up. Take what they gave, include key="${input.wrapUp.key}" in sections_done (anything still missing gets marked on the card for them to confirm), and go straight to the next open section's question. If it was the last section, finish the interview.</pace>\n`
+    : ""
+}
 Write your next message to the doctor.`;
   const keys = new Set(v.sections.map((s) => s.key));
   const turn = await askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 4000 });
-  const done = [...new Set([...input.sectionsDone, ...turn.sections_done])].filter((k) => keys.has(k));
+  const done = [...new Set([...input.sectionsDone, ...turn.sections_done, ...(input.wrapUp ? [input.wrapUp.key] : [])])].filter((k) => keys.has(k));
   return { reply: turn.reply.trim(), sections_done: done, all_done: done.length === keys.size };
 }
 

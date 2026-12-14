@@ -54,7 +54,8 @@ export type BuilderVersion = {
   created_at: string;
 };
 
-export type Message = { role: "assistant" | "user"; text: string; at: string; kind?: "redirect" | "upload" | "check" };
+// `section`: on builder messages, the key of the section it is asking about (or "__end__").
+export type Message = { role: "assistant" | "user"; text: string; at: string; kind?: "redirect" | "upload" | "check"; section?: string };
 
 export type CardDraft = { title: string; description: string; checklists: { name: string; items: string[] }[] };
 

@@ -13,6 +13,7 @@ import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureInterview } from "@/lib/interviews";
+import { answersOnSection, closingLine, currentSection, END, MAX_ANSWERS_PER_SECTION } from "@/lib/interview-flow";
 import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -67,6 +68,9 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
+  // The card sets the pace: after MAX_ANSWERS_PER_SECTION answers on one section, close it and move on.
+  const open = currentSection(v.sections, interview.sections_done);
+  const wrapUp = open && answersOnSection(messages, open.key) >= MAX_ANSWERS_PER_SECTION ? { key: open.key, title: open.title } : null;
   const turn = await interviewTurn({
     builder: ctx.entry.builder,
     version: v,
@@ -76,8 +80,13 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop:
     sopText: sop.text,
     messages,
     sectionsDone: interview.sections_done,
+    wrapUp,
   });
-  const next: Message[] = [...messages, { role: "assistant", text: turn.reply, at: now() }];
+  // A fixed end: once every section is done the builder says so and points to the card, whatever the model wrote.
+  const hasCard = !!interview.card;
+  const reply = turn.all_done && !/build my card|rebuild from my answers/i.test(turn.reply) ? `${turn.reply}\n\n${closingLine(hasCard)}` : turn.reply;
+  const section = currentSection(v.sections, turn.sections_done)?.key ?? END;
+  const next: Message[] = [...messages, { role: "assistant", text: reply, at: now(), section }];
   await save(ctx.db, interview.id, { messages: next, sections_done: turn.sections_done });
   return { messages: next, sectionsDone: turn.sections_done, allDone: turn.all_done, sopName: sop.name };
 }
@@ -108,7 +117,7 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
         scope.verdict === "other_builder"
           ? `That's covered by the ${scope.builderName} builder, so I'll leave it for that card. You'll find it on your cards page.\n\n${back}`
           : `That's outside what this builder covers. I only build your ${ctx.entry.builder.card_title} card. For anything else, ask your VFDA coach.\n\n${back}`;
-      const next: Message[] = [...messages, { role: "assistant", text: reply, at: now(), kind: "redirect" }];
+      const next: Message[] = [...messages, { role: "assistant", text: reply, at: now(), kind: "redirect", section: nextOpen?.key ?? END }];
       await save(ctx.db, interview.id, { messages: next });
       return { ok: true, data: chatState({ ...interview, messages: next }, v.sections.length) };
     }
@@ -210,7 +219,7 @@ async function sendBackToInterview(ctx: Ctx, interview: Interview, quality: Qual
     ...(quality.invented.length ? [`**Lines I couldn't trace to your answers:** ${quality.invented.map((x) => `"${x}"`).join("; ")}. Tell me if they're right for your office, or what to use instead.`] : []),
     first ? `Let's start with ${first.title.toLowerCase()}: ${first.question}` : 'Answer the points above here, then click "Build my card" again.',
   ];
-  const messages: Message[] = [...interview.messages, { role: "assistant", text: lines.join("\n\n"), at: now(), kind: "check" }];
+  const messages: Message[] = [...interview.messages, { role: "assistant", text: lines.join("\n\n"), at: now(), kind: "check", section: first?.key ?? END }];
   await save(ctx.db, interview.id, { messages, sections_done: sectionsDone });
 }
 
