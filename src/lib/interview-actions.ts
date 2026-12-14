@@ -13,7 +13,7 @@ import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureInterview } from "@/lib/interviews";
-import { answersOnSection, closingLine, currentSection, END, MAX_ANSWERS_PER_SECTION } from "@/lib/interview-flow";
+import { closingLine, currentSection, END } from "@/lib/interview-flow";
 import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -68,9 +68,6 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
-  // The card sets the pace: after MAX_ANSWERS_PER_SECTION answers on one section, close it and move on.
-  const open = currentSection(v.sections, interview.sections_done);
-  const wrapUp = open && answersOnSection(messages, open.key) >= MAX_ANSWERS_PER_SECTION ? { key: open.key, title: open.title } : null;
   const turn = await interviewTurn({
     builder: ctx.entry.builder,
     version: v,
@@ -80,7 +77,6 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop:
     sopText: sop.text,
     messages,
     sectionsDone: interview.sections_done,
-    wrapUp,
   });
   // A fixed end: once every section is done the builder says so and points to the card, whatever the model wrote.
   const hasCard = !!interview.card;
