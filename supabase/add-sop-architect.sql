@@ -30,7 +30,7 @@ select 'sop-architect', $q$Office-Specific SOP Architect$q$, $q$Office-Specific 
 where not exists (select 1 from public.builders where slug = 'sop-architect');
 
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
-select id, 1, $q$Document any other task in your office as a training-ready SOP: one at a time, as many as you need.$q$, $q$Welcome to the VFDA **Office-Specific SOP Architect**. Use it for any task in your practice outside your seven core cards: missed calls, insurance verifications, reviews, supplies, reactivations, anything you want documented, handed off or systematized.
+select id, 1, $q$Document additional procedures unique to your practice. Build from scratch or upload your existing SOP and customize it to your office.$q$, $q$Welcome to the VFDA **Office-Specific SOP Architect**. Use it for any task in your practice outside your seven core cards: missed calls, insurance verifications, reviews, supplies, reactivations, anything you want documented, handed off or systematized.
 
 We build **one SOP at a time**, from scratch or from an SOP you already have (use **Upload doc**). Come back and start a new SOP whenever you need another one.
 

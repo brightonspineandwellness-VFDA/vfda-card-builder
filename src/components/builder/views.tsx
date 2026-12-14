@@ -3,7 +3,7 @@ import { CardEditor } from "@/components/builder/card-editor";
 import { Chat } from "@/components/builder/chat";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, resolveEntry, sopKey, sopTitle, statusLabel, type BuilderAccess } from "@/lib/access";
+import { loadClinicAccess, parseKey, resolveEntry, sopKey, sopTitle, statusLabel, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
@@ -79,52 +79,103 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
   );
 }
 
-// The Office-Specific SOP Architect: every SOP this clinic has built, and a button for a new one.
+// The Office-Specific SOP Architect on the cards page: same card as the others,
+// with "Create a new SOP" and a link to the clinic's saved SOPs.
 function RepeatableCard({ a, base, clinicId }: { a: BuilderAccess; base: string; clinicId?: string }) {
-  const finished = a.sops.filter((i) => i.status === "pushed").length;
   return (
-    <li className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border-2 border-primary/40 bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)] sm:col-span-2 lg:col-span-3">
+    <li className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
       <div className="flex items-center justify-between gap-2">
         <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
-        <StatusBadge label={a.status === "locked" ? "Locked" : a.sops.length ? `${finished} of ${a.sops.length} SOPs done` : "Ready to start"} />
+        {a.status === "locked" ? <StatusBadge label="Locked" /> : <span className="text-sm text-primary">Always available</span>}
       </div>
       <h2 className="text-base leading-snug">{a.builder.name}</h2>
       <p className="text-sm text-muted">{a.version?.blurb}</p>
-      {a.status === "locked" ? (
-        <p className="rounded-[var(--radius-control)] bg-surface-muted px-3 py-2.5 text-center text-sm text-muted">{a.waitingOn}</p>
-      ) : (
-        <>
-          {a.sops.length > 0 && (
-            <ul className="flex flex-col divide-y divide-line rounded-[var(--radius-control)] border border-line">
-              {a.sops.map((i) => (
-                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <a className={linkClass} href={`${base}/b/${sopKey(a.builder.slug, i.seq)}`}>
-                    {sopTitle(i)}
-                  </a>
-                  <StatusBadge label={i.status === "pushed" ? "Done" : "In progress"} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)} className="pt-1">
-            <Button type="submit" variant={a.sops.length ? "secondary" : "primary"}>
-              Start a new SOP
-            </Button>
-          </form>
-        </>
-      )}
+      <div className="mt-auto flex flex-col gap-2 pt-1">
+        {a.status === "locked" ? (
+          <p className="rounded-[var(--radius-control)] bg-surface-muted px-3 py-2.5 text-center text-sm text-muted">{a.waitingOn}</p>
+        ) : (
+          <>
+            <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
+              <Button type="submit" variant="primary" className="w-full">
+                Create a new SOP
+              </Button>
+            </form>
+            <a href={`${base}/b/${a.builder.slug}`} className={`${linkClass} text-center text-sm`}>
+              View my saved SOPs
+            </a>
+          </>
+        )}
+      </div>
     </li>
+  );
+}
+
+// "View my saved SOPs": every SOP this clinic has, newest first.
+function SavedSops({ entry, base, clinicId, banner }: { entry: BuilderAccess; base: string; clinicId?: string; banner: React.ReactNode }) {
+  const sops = [...entry.sops].sort((x, y) => y.seq - x.seq);
+  return (
+    <>
+      {banner}
+      <PageHeader
+        title="Your saved SOPs"
+        breadcrumbs={[{ label: "Your cards", href: base }, { label: entry.builder.name }]}
+        badge={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
+        actions={
+          entry.status !== "locked" && (
+            <form action={startSopAction.bind(null, entry.builder.slug, clinicId, base)}>
+              <Button type="submit" variant="primary">
+                Create a new SOP
+              </Button>
+            </form>
+          )
+        }
+      />
+      {sops.length === 0 ? (
+        <EmptyState title="No SOPs yet">Create your first SOP to document a task in your office.</EmptyState>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
+          {sops.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <span>
+                <a className={linkClass} href={`${base}/b/${sopKey(entry.builder.slug, i.seq)}`}>
+                  {sopTitle(i)}
+                </a>
+                <span className="block text-xs text-muted">Last updated {new Date(i.updated_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}</span>
+              </span>
+              <span className="flex items-center gap-3">
+                <StatusBadge label={i.status === "pushed" ? "Done" : "In progress"} />
+                {i.card && (
+                  <a className={`${linkClass} text-sm`} href={`${base}/b/${sopKey(entry.builder.slug, i.seq)}/card`}>
+                    Card and PDF
+                  </a>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
 export async function BuilderView({ clinicId, base, asAdmin, slug, userId, doctorName }: View & { slug: string; userId: string; doctorName: string }) {
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, clinicId);
+  const k = parseKey(decodeURIComponent(slug));
+  const listOf = loaded?.access.find((a) => a.builder.repeatable && a.builder.slug === k?.slug && k?.seq === null);
+  if (loaded && listOf) {
+    if (listOf.status === "locked" && !asAdmin) notFound();
+    return (
+      <SavedSops entry={listOf} base={base} clinicId={asAdmin ? clinicId : undefined} banner={asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />} />
+    );
+  }
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
   const title = sop ? `${entry.builder.name}: ${sopTitle(sop)}` : entry.builder.name;
-  const crumbs = [{ label: "Your cards", href: base }, { label: title }];
+  const crumbs = sop
+    ? [{ label: "Your cards", href: base }, { label: "Saved SOPs", href: `${base}/b/${entry.builder.slug}` }, { label: sopTitle(sop) }]
+    : [{ label: "Your cards", href: base }, { label: title }];
   const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
 
   if (entry.status === "locked" && !asAdmin) {
