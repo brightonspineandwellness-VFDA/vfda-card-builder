@@ -170,11 +170,12 @@ export async function setAllOverrides(clinicId: string, override: "open" | "lock
   return okd;
 }
 
-// Clears one interview so the doctor starts that card over. The Trello card stays.
-export async function resetInterview(clinicId: string, builderId: string): Promise<Result> {
+// Clears one interview so the doctor starts that card over (seq: which SOP, for
+// a repeatable builder; deleting it removes that SOP). The Trello card stays.
+export async function resetInterview(clinicId: string, builderId: string, seq = 1): Promise<Result> {
   const a = await admin();
-  if (!a || !UUID.test(clinicId) || !UUID.test(builderId)) return fail("Not allowed.");
-  const { error } = await a.db.from("interviews").delete().eq("clinic_id", clinicId).eq("builder_id", builderId);
+  if (!a || !UUID.test(clinicId) || !UUID.test(builderId) || !Number.isInteger(seq) || seq < 1) return fail("Not allowed.");
+  const { error } = await a.db.from("interviews").delete().eq("clinic_id", clinicId).eq("builder_id", builderId).eq("seq", seq);
   if (error) return fail(error.message);
   refresh();
   return okd;
@@ -379,7 +380,7 @@ export async function addKnowledge(builderId: string, _prev: FormState, form: Fo
   if (!a || !UUID.test(builderId)) return { ok: false, message: "VFDA admins only." };
   const file = form.get("file");
   if (!(file instanceof File)) return { ok: false, message: "Choose a file." };
-  const r = await extractText(file);
+  const r = await extractText(file, 1_000_000); // large references (the Black Book) are retrieved by section, not sent whole
   if (!r.ok) return { ok: false, message: r.error };
   const source = form.get("source") === "claude_project" ? "claude_project" : "upload";
   const { error } = await a.db

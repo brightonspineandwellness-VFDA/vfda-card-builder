@@ -5,7 +5,7 @@ import { RichText } from "@/components/rich-text";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { qualityPassed } from "@/lib/quality";
-import { loadClinicAccess, statusLabel } from "@/lib/access";
+import { loadClinicAccess, resolveEntry, sopTitle, statusLabel } from "@/lib/access";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -27,15 +27,16 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
   const { id, slug } = await params;
   if (!UUID.test(id)) notFound();
   const loaded = await loadClinicAccess(createAdminClient(), id);
-  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry) notFound();
   const i = entry.interview;
+  const name = entry.builder.repeatable && i ? `${entry.builder.name}: ${sopTitle(i)}` : entry.builder.name;
   return (
     <>
       <PageHeader
-        title={entry.builder.name}
+        title={name}
         badge={<StatusBadge label={statusLabel(entry)} />}
-        breadcrumbs={[{ label: "Clinics", href: "/admin" }, { label: loaded.clinic.name, href: `/admin/clinics/${id}` }, { label: entry.builder.name }]}
+        breadcrumbs={[{ label: "Clinics", href: "/admin" }, { label: loaded.clinic.name, href: `/admin/clinics/${id}` }, { label: name }]}
         description={i?.sop_name ? `Uploaded doc: ${i.sop_name}` : undefined}
       />
       {!i ? (

@@ -9,6 +9,10 @@ import "server-only";
 //           has pushed the one before it to Trello.
 //   manual: nothing opens until VFDA opens it.
 // A builder the doctor already started stays open unless VFDA locks it.
+//
+// Repeatable builders (the Office-Specific SOP Architect) sit outside that chain:
+// open in either mode unless VFDA locks them, and each SOP is its own interview,
+// addressed by a card key "slug~N" (core cards: just "slug").
 
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
 import { getClinic, getInterviews, getOverrides, getVersions, listBuilders } from "@/lib/builders";
@@ -23,7 +27,35 @@ export type BuilderAccess = {
   status: CardStatus;
   // For a locked card: what it's waiting on.
   waitingOn: string | null;
+  // Repeatable builders: every SOP this clinic has (interview is then the one SOP in view, or null).
+  sops: Interview[];
+  // The card key used in URLs and actions: "slug" or, for one SOP, "slug~N".
+  key: string;
 };
+
+export const sopKey = (slug: string, seq: number) => `${slug}~${seq}`;
+export function parseKey(key: string): { slug: string; seq: number | null } | null {
+  const m = key.match(/^([a-z0-9][a-z0-9-]{0,62})(?:~([1-9][0-9]{0,4}))?$/);
+  return m ? { slug: m[1], seq: m[2] ? Number(m[2]) : null } : null;
+}
+
+// One card's entry by key: a core card, or one SOP of a repeatable builder.
+export function resolveEntry(access: BuilderAccess[], key: string): BuilderAccess | null {
+  const k = parseKey(decodeURIComponent(key));
+  if (!k) return null;
+  const entry = access.find((a) => a.builder.slug === k.slug);
+  if (!entry) return null;
+  if (!entry.builder.repeatable) return k.seq === null ? entry : null;
+  if (k.seq === null) return null;
+  const interview = entry.sops.find((i) => i.seq === k.seq) ?? null;
+  if (!interview) return null;
+  const started = interview.status === "pushed" || interview.messages.some((m) => m.role === "user");
+  const status: CardStatus = entry.status === "locked" ? "locked" : interview.status === "pushed" ? "pushed" : started ? "in_progress" : "open";
+  return { ...entry, interview, status, key: sopKey(k.slug, k.seq) };
+}
+
+// A SOP's name for lists: its card title once built.
+export const sopTitle = (i: Interview) => i.card?.title?.trim() || `SOP ${i.seq} (in progress)`;
 
 export function computeAccess(
   clinic: Pick<Clinic, "unlock_mode">,
@@ -32,11 +64,28 @@ export function computeAccess(
   interviews: Interview[],
   overrides: Map<string, "locked" | "open">,
 ): BuilderAccess[] {
-  const byBuilder = new Map(interviews.map((i) => [i.builder_id, i]));
-  return builders.map((builder, n) => {
-    const interview = byBuilder.get(builder.id) ?? null;
+  const repeatable = new Set(builders.filter((b) => b.repeatable).map((b) => b.id));
+  const byBuilder = new Map(interviews.filter((i) => !repeatable.has(i.builder_id) && i.seq === 1).map((i) => [i.builder_id, i]));
+  const chain = builders.filter((b) => !b.repeatable);
+  return builders.map((builder) => {
     const override = overrides.get(builder.id) ?? null;
-    const prev = n > 0 ? builders[n - 1] : null;
+    const version = versions.get(builder.current_version_id ?? "") ?? null;
+    if (builder.repeatable) {
+      const open = override !== "locked";
+      return {
+        builder,
+        version,
+        interview: null,
+        override,
+        status: open ? "open" : "locked",
+        waitingOn: open ? null : "VFDA will unlock this for you",
+        sops: interviews.filter((i) => i.builder_id === builder.id),
+        key: builder.slug,
+      };
+    }
+    const interview = byBuilder.get(builder.id) ?? null;
+    const n = chain.indexOf(builder);
+    const prev = n > 0 ? chain[n - 1] : null;
     const prevPushed = !prev || byBuilder.get(prev.id)?.status === "pushed";
     const started = !!interview && (interview.status === "pushed" || interview.messages.some((m) => m.role === "user"));
 
@@ -53,9 +102,16 @@ export function computeAccess(
         : override === "locked" || clinic.unlock_mode === "manual" || !prev
           ? "VFDA will unlock this card for you"
           : `Unlocks when you finish ${prev.name}`;
-    return { builder, version: versions.get(builder.current_version_id ?? "") ?? null, interview, override, status, waitingOn };
+    return { builder, version, interview, override, status, waitingOn, sops: [], key: builder.slug };
   });
 }
+
+// The next core card after this one (for "Unlocked: ..." messages).
+export const nextCore = (access: BuilderAccess[], builderId: string) => {
+  const chain = access.filter((a) => !a.builder.repeatable);
+  const n = chain.findIndex((a) => a.builder.id === builderId);
+  return n >= 0 ? (chain[n + 1] ?? null) : null;
+};
 
 export async function loadClinicAccess(db: Db, clinicId: string) {
   const clinic = await getClinic(db, clinicId);

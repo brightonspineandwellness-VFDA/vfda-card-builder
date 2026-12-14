@@ -1,12 +1,11 @@
 import "server-only";
 
 import { getCurrentUser } from "@/lib/auth";
-import { loadClinicAccess } from "@/lib/access";
+import { loadClinicAccess, resolveEntry, sopTitle } from "@/lib/access";
 import { cardPdf } from "@/lib/card-pdf";
 import { qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 
-const SLUG = /^[a-z0-9-]{1,60}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 const fail = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -14,7 +13,6 @@ const fail = (status: number, msg: string) => new Response(msg, { status, header
 // GET the card as a branded PDF. Doctors: their own clinic, unlocked cards.
 // VFDA admins: any clinic (clinicId from the "view as doctor" URL).
 export async function cardPdfResponse(slug: string, clinicId?: string) {
-  if (!SLUG.test(slug)) return fail(404, "Card not found.");
   const user = await getCurrentUser();
   if (!user?.role) return fail(401, "Please sign in again.");
   if (clinicId && user.role !== "vfda_admin") return fail(403, "Not allowed.");
@@ -22,16 +20,17 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   if (!cid || !UUID.test(cid)) return fail(404, "Clinic not found.");
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, cid);
-  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry) return fail(404, "Card not found.");
   if (user.role === "doctor" && entry.status === "locked") return fail(403, "This card is locked.");
   const card = entry.interview?.card;
   if (!card) return fail(404, "Build the card first.");
 
   const draft = !qualityPassed(entry.interview);
-  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.name, draft });
+  const assignment = entry.builder.repeatable && entry.interview ? sopTitle(entry.interview) : entry.builder.name;
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft });
   const base =
-    `VFDA - ${loaded.clinic.name} - ${entry.builder.name}${draft ? " - DRAFT" : ""}`
+    `VFDA - ${loaded.clinic.name} - ${assignment}${draft ? " - DRAFT" : ""}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()

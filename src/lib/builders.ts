@@ -38,6 +38,9 @@ export type Builder = {
   unlock_order: number;
   active: boolean;
   current_version_id: string | null;
+  // Repeatable builders (the Office-Specific SOP Architect): one interview per SOP,
+  // as many as the clinic needs. Outside the unlock chain of the core cards.
+  repeatable: boolean;
 };
 
 export type BuilderVersion = {
@@ -62,6 +65,7 @@ export type Interview = {
   id: string;
   clinic_id: string;
   builder_id: string;
+  seq: number; // 1 for core cards; 1, 2, 3... for each SOP of a repeatable builder
   status: "in_progress" | "pushed";
   messages: Message[];
   sections_done: string[];
@@ -99,10 +103,10 @@ export type Clinic = {
   created_at: string;
 };
 
-const BUILDER_COLS = "id, slug, name, card_title, label_color, label_name, default_list, unlock_order, active, current_version_id";
+const BUILDER_COLS = "id, slug, name, card_title, label_color, label_name, default_list, unlock_order, active, current_version_id, repeatable";
 const VERSION_COLS = "id, builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source, created_at";
 const INTERVIEW_COLS =
-  "id, clinic_id, builder_id, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, quality, pushed_at, updated_at";
+  "id, clinic_id, builder_id, seq, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, quality, pushed_at, updated_at";
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -145,11 +149,7 @@ export async function getClinic(db: Db, id: string): Promise<Clinic | null> {
 }
 
 export async function getInterviews(db: Db, clinicId: string): Promise<Interview[]> {
-  return must(await db.from("interviews").select(INTERVIEW_COLS).eq("clinic_id", clinicId)) as Interview[];
-}
-
-export async function getInterview(db: Db, clinicId: string, builderId: string): Promise<Interview | null> {
-  return must(await db.from("interviews").select(INTERVIEW_COLS).eq("clinic_id", clinicId).eq("builder_id", builderId).maybeSingle()) as Interview | null;
+  return must(await db.from("interviews").select(INTERVIEW_COLS).eq("clinic_id", clinicId).order("seq")) as Interview[];
 }
 
 export async function getOverrides(db: Db, clinicId: string): Promise<Map<string, "locked" | "open">> {
@@ -159,6 +159,8 @@ export async function getOverrides(db: Db, clinicId: string): Promise<Map<string
   }[];
   return new Map(rows.filter((r) => r.override).map((r) => [r.builder_id, r.override!]));
 }
+
+export { INTERVIEW_COLS };
 
 export async function getKnowledge(db: Db, builderId: string) {
   return must(

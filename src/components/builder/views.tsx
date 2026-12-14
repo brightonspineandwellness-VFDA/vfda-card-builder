@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/builder/card-editor";
 import { Chat } from "@/components/builder/chat";
 import { LabelChip } from "@/components/builder/label-chip";
-import { ButtonLink, EmptyState, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, statusLabel } from "@/lib/access";
+import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { loadClinicAccess, resolveEntry, sopKey, sopTitle, statusLabel, type BuilderAccess } from "@/lib/access";
+import { startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
 import { cardHash, qualityPassed } from "@/lib/quality";
@@ -30,11 +31,12 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
   const loaded = await loadClinicAccess(createAdminClient(), clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const { clinic, access } = loaded;
-  const done = access.filter((a) => a.status === "pushed").length;
+  const core = access.filter((a) => !a.builder.repeatable);
+  const done = core.filter((a) => a.status === "pushed").length;
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
-      <PageHeader title="Build your VA's training cards" description={`${clinic.name} · ${done} of ${access.length} cards done`} />
+      <PageHeader title="Build your VA's training cards" description={`${clinic.name} · ${done} of ${core.length} cards done`} />
       <p className="max-w-3xl text-muted">
         Each builder interviews you about one card only. Upload your existing SOP if you have one and it&apos;s matched to the VFDA standard. When a card
         is done, download it as a PDF with your VFDA branding and mark it done to open the next one.
@@ -48,7 +50,10 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {access.map((a) => (
+          {access.map((a) =>
+            a.builder.repeatable ? (
+              <RepeatableCard key={a.builder.id} a={a} base={base} clinicId={asAdmin ? clinicId : undefined} />
+            ) : (
             <li key={a.builder.id} className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
               <div className="flex items-center justify-between gap-2">
                 <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
@@ -66,25 +71,66 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View) {
                 )}
               </div>
             </li>
-          ))}
+            ),
+          )}
         </ul>
       )}
     </>
   );
 }
 
+// The Office-Specific SOP Architect: every SOP this clinic has built, and a button for a new one.
+function RepeatableCard({ a, base, clinicId }: { a: BuilderAccess; base: string; clinicId?: string }) {
+  const finished = a.sops.filter((i) => i.status === "pushed").length;
+  return (
+    <li className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border-2 border-primary/40 bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)] sm:col-span-2 lg:col-span-3">
+      <div className="flex items-center justify-between gap-2">
+        <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
+        <StatusBadge label={a.status === "locked" ? "Locked" : a.sops.length ? `${finished} of ${a.sops.length} SOPs done` : "Ready to start"} />
+      </div>
+      <h2 className="text-base leading-snug">{a.builder.name}</h2>
+      <p className="text-sm text-muted">{a.version?.blurb}</p>
+      {a.status === "locked" ? (
+        <p className="rounded-[var(--radius-control)] bg-surface-muted px-3 py-2.5 text-center text-sm text-muted">{a.waitingOn}</p>
+      ) : (
+        <>
+          {a.sops.length > 0 && (
+            <ul className="flex flex-col divide-y divide-line rounded-[var(--radius-control)] border border-line">
+              {a.sops.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <a className={linkClass} href={`${base}/b/${sopKey(a.builder.slug, i.seq)}`}>
+                    {sopTitle(i)}
+                  </a>
+                  <StatusBadge label={i.status === "pushed" ? "Done" : "In progress"} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)} className="pt-1">
+            <Button type="submit" variant={a.sops.length ? "secondary" : "primary"}>
+              Start a new SOP
+            </Button>
+          </form>
+        </>
+      )}
+    </li>
+  );
+}
+
 export async function BuilderView({ clinicId, base, asAdmin, slug, userId, doctorName }: View & { slug: string; userId: string; doctorName: string }) {
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, clinicId);
-  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
-  const crumbs = [{ label: "Your cards", href: base }, { label: entry.builder.name }];
+  const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
+  const title = sop ? `${entry.builder.name}: ${sopTitle(sop)}` : entry.builder.name;
+  const crumbs = [{ label: "Your cards", href: base }, { label: title }];
   const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
 
   if (entry.status === "locked" && !asAdmin) {
     return (
       <>
-        <PageHeader title={entry.builder.name} breadcrumbs={crumbs} />
+        <PageHeader title={title} breadcrumbs={crumbs} />
         <Notice tone="info" title="This card is locked">
           <p>{entry.waitingOn}.</p>
         </Notice>
@@ -101,10 +147,14 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
     <>
       {banner}
       <PageHeader
-        title={entry.builder.name}
+        title={title}
         breadcrumbs={crumbs}
         badge={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
-        description="This builder only covers this card. Questions about other cards go to their own builders."
+        description={
+          sop
+            ? "One SOP per interview. Your seven core cards have their own builders; start another SOP from your cards page."
+            : "This builder only covers this card. Questions about other cards go to their own builders."
+        }
       />
       {interview.status === "pushed" && (
         <Notice tone="success" title={interview.trello_card_url ? "This card is on your Trello board" : "This card is done"}>
@@ -137,9 +187,11 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
 
 export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { slug: string }) {
   const loaded = await loadClinicAccess(createAdminClient(), clinicId);
-  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
-  const crumbs = [{ label: "Your cards", href: base }, { label: entry.builder.name, href: `${base}/b/${slug}` }, { label: "Card" }];
+  const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
+  const name = sop ? `${entry.builder.name}: ${sopTitle(sop)}` : entry.builder.name;
+  const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: "Card" }];
   if ((entry.status === "locked" && !asAdmin) || !entry.interview) {
     return (
       <>
@@ -157,7 +209,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
       <PageHeader
-        title={entry.builder.card_title}
+        title={sop ? sopTitle(sop) : entry.builder.card_title}
         breadcrumbs={crumbs}
         badge={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
         description="Review and edit your card, then download it as a PDF."

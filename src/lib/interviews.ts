@@ -1,28 +1,52 @@
 import "server-only";
 
 import type { BuilderAccess } from "@/lib/access";
-import type { Db, Interview } from "@/lib/builders";
+import { INTERVIEW_COLS, type Db, type Interview } from "@/lib/builders";
 
 const now = () => new Date().toISOString();
 
-// Creates the interview on first open, with the first question already asked.
+const openingOf = (entry: BuilderAccess) => {
+  const first = entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.";
+  return `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
+};
+
+// Creates a core card's interview on first open, with the first question already asked.
 export async function ensureInterview(db: Db, clinicId: string, entry: BuilderAccess, userId: string): Promise<Interview> {
   if (entry.interview) return entry.interview;
-  const first = entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.";
-  const opening = `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
   await db
     .from("interviews")
     .upsert(
-      { clinic_id: clinicId, builder_id: entry.builder.id, messages: [{ role: "assistant", text: opening, at: now() }], started_by: userId },
-      { onConflict: "clinic_id,builder_id", ignoreDuplicates: true },
+      { clinic_id: clinicId, builder_id: entry.builder.id, seq: 1, messages: [{ role: "assistant", text: openingOf(entry), at: now() }], started_by: userId },
+      { onConflict: "clinic_id,builder_id,seq", ignoreDuplicates: true },
     );
   const { data, error } = await db
     .from("interviews")
-    .select("id, clinic_id, builder_id, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, pushed_at, updated_at")
+    .select(INTERVIEW_COLS)
     .eq("clinic_id", clinicId)
     .eq("builder_id", entry.builder.id)
+    .eq("seq", 1)
     .single();
   if (error) throw new Error(error.message);
-  return data as Interview;
+  return data as unknown as Interview;
 }
 
+// A new SOP for a repeatable builder: the next number for this clinic. Retries if two start at once.
+export async function createSop(db: Db, clinicId: string, entry: BuilderAccess, userId: string): Promise<number> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data: last } = await db
+      .from("interviews")
+      .select("seq")
+      .eq("clinic_id", clinicId)
+      .eq("builder_id", entry.builder.id)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const seq = (last?.seq ?? 0) + 1;
+    const { error } = await db
+      .from("interviews")
+      .insert({ clinic_id: clinicId, builder_id: entry.builder.id, seq, messages: [{ role: "assistant", text: openingOf(entry), at: now() }], started_by: userId });
+    if (!error) return seq;
+    if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+  }
+  throw new Error("Couldn't start a new SOP. Try again.");
+}

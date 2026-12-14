@@ -5,7 +5,7 @@ import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms
 import { LabelChip } from "@/components/builder/label-chip";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { ButtonLink, Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
-import { loadClinicAccess, statusLabel } from "@/lib/access";
+import { loadClinicAccess, statusLabel, sopKey, sopTitle } from "@/lib/access";
 import {
   addDoctor,
   removeDoctorAction,
@@ -105,7 +105,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
                     </span>
                   </td>
                   <td className={td}>
-                    <StatusBadge label={statusLabel(a)} />
+                    <StatusBadge label={a.builder.repeatable ? (a.status === "locked" ? "Locked" : "Open (repeatable)") : statusLabel(a)} />
                     {a.status === "locked" && a.override !== "locked" && <span className="mt-1 block text-xs text-muted">{a.waitingOn}</span>}
                   </td>
                   <td className={td}>
@@ -137,7 +137,29 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
                     </span>
                   </td>
                   <td className={td}>
-                    {a.interview ? (
+                    {a.builder.repeatable ? (
+                      a.sops.length ? (
+                        <ul className="flex flex-col gap-1.5">
+                          {a.sops.map((i) => (
+                            <li key={i.id} className="flex flex-wrap items-center gap-2">
+                              <Link href={`/admin/clinics/${id}/b/${sopKey(a.builder.slug, i.seq)}`} className={linkClass}>
+                                {sopTitle(i)}
+                              </Link>
+                              <span className="text-xs text-muted">{i.status === "pushed" ? "Done" : "In progress"}</span>
+                              <ActionButton
+                                action={resetInterview.bind(null, id, a.builder.id, i.seq)}
+                                variant="ghost"
+                                confirm="Delete this SOP and its interview? The Trello card stays."
+                              >
+                                Delete
+                              </ActionButton>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-muted">No SOPs yet</span>
+                      )
+                    ) : a.interview ? (
                       <span className="flex flex-wrap items-center gap-2">
                         <Link href={`/admin/clinics/${id}/b/${a.builder.slug}`} className={linkClass}>
                           View

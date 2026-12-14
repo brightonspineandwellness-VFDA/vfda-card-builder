@@ -71,6 +71,7 @@ create table public.builders (
   label_name         text not null default '',
   default_list       text not null default '',  -- Trello list name the card goes to by default
   unlock_order       integer not null default 0,
+  repeatable         boolean not null default false, -- one interview per SOP, as many as needed (SOP Architect)
   active             boolean not null default false, -- false = hidden from doctors (draft)
   current_version_id uuid,
   created_at         timestamptz not null default now(),
@@ -130,6 +131,7 @@ create table public.interviews (
   id              uuid primary key default gen_random_uuid(),
   clinic_id       uuid not null references public.clinics (id) on delete cascade,
   builder_id      uuid not null references public.builders (id) on delete cascade,
+  seq             integer not null default 1,     -- 1 for core cards; 1, 2, 3... per SOP of a repeatable builder
   status          text not null default 'in_progress' check (status in ('in_progress', 'pushed')),
   messages        jsonb not null default '[]',  -- [{role: 'assistant'|'user', text, at}]
   sections_done   jsonb not null default '[]',  -- section keys covered
@@ -144,7 +146,7 @@ create table public.interviews (
   started_by      uuid references public.profiles (id) on delete set null,
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
-  unique (clinic_id, builder_id)
+  constraint interviews_clinic_builder_seq_key unique (clinic_id, builder_id, seq)
 );
 
 -- ---------------------------------------------------------------------------

@@ -5,30 +5,40 @@
 // is open for their clinic (VFDA admins may act on any clinic's builder).
 
 import { getCurrentUser } from "@/lib/auth";
-import { loadClinicAccess, type BuilderAccess } from "@/lib/access";
+import { loadClinicAccess, nextCore, resolveEntry, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
+import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, checkScope, cleanCard, interviewTurn, type PracticeContext } from "@/lib/ai";
 import { getKnowledge, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
-import { ensureInterview } from "@/lib/interviews";
+import { createSop, ensureInterview } from "@/lib/interviews";
 import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 export type ChatState = { messages: Message[]; sectionsDone: string[]; allDone: boolean; sopName: string | null };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const fail = (error: string) => ({ ok: false, error }) as const;
 const now = () => new Date().toISOString();
 
-type Ctx = { db: Db; userId: string; userName: string; isAdmin: boolean; clinicId: string; clinicName: string; entry: BuilderAccess; others: BuilderAccess[] };
+type Ctx = {
+  db: Db;
+  userId: string;
+  userName: string;
+  isAdmin: boolean;
+  clinicId: string;
+  clinicName: string;
+  entry: BuilderAccess; // this card (for a repeatable builder: this one SOP)
+  others: BuilderAccess[]; // the other builders
+  all: BuilderAccess[];
+};
 
-// The caller, their clinic and this builder's access entry. Doctors: their own
-// clinic only, and only if the builder isn't locked. Admins: any clinic.
+// The caller, their clinic and this card's access entry. `slug` is the card key
+// ("slug", or "slug~N" for one SOP). Doctors: their own clinic only, and only if
+// the builder isn't locked. Admins: any clinic.
 async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error: string }> {
-  if (!SLUG.test(slug)) return { error: "Card not found." };
   const user = await getCurrentUser();
   if (!user?.role) return { error: "Please sign in again." };
   const cid = user.role === "doctor" ? user.clinicId : clinicId;
@@ -36,7 +46,7 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, cid);
   if (!loaded) return { error: "Clinic not found." };
-  const entry = loaded.access.find((a) => a.builder.slug === slug);
+  const entry = resolveEntry(loaded.access, slug);
   if (!entry || !entry.version) return { error: "Card not found." };
   if (user.role === "doctor" && entry.status === "locked") return { error: "This card is locked. " + (entry.waitingOn ?? "") };
   return {
@@ -48,16 +58,42 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
     clinicName: loaded.clinic.name,
     entry,
     others: loaded.access.filter((a) => a.builder.id !== entry.builder.id),
+    all: loaded.access,
   };
 }
 
 // This practice's other cards (same clinic only), for the Master Interviewer's continuity rule.
+// What to call this card in Slack and emails: the SOP's own title for an SOP.
+const cardName = (ctx: Ctx) =>
+  ctx.entry.builder.repeatable && ctx.entry.interview ? `${ctx.entry.builder.name}: ${sopTitle(ctx.entry.interview)}` : ctx.entry.builder.card_title;
+
+// Core cards and SOPs alike; never the card being worked on.
 const practiceOf = (ctx: Ctx): PracticeContext => ({
   practiceName: ctx.clinicName,
-  prior: ctx.others
-    .filter((o) => o.interview?.card)
-    .map((o) => ({ assignment: o.builder.card_title, confirmed: qualityPassed(o.interview), card: o.interview!.card! })),
+  prior: ctx.all
+    .flatMap((a) => (a.builder.repeatable ? a.sops : a.interview ? [a.interview] : []).map((i) => ({ a, i })))
+    .filter(({ i }) => i.card && i.id !== ctx.entry.interview?.id)
+    .map(({ a, i }) => ({
+      assignment: a.builder.repeatable ? `${a.builder.name}: ${i.card!.title}` : a.builder.card_title,
+      confirmed: qualityPassed(i),
+      card: i.card!,
+    })),
 });
+
+// "Start a new SOP" on a repeatable builder: creates it and opens its interview.
+export async function startSopAction(slug: string, clinicId: string | undefined, base: string) {
+  const user = await getCurrentUser();
+  if (!user?.role) redirect("/login");
+  const cid = user.role === "doctor" ? user.clinicId : clinicId;
+  if (!cid || !UUID.test(cid)) redirect("/");
+  if (base !== "/doctor" && base !== `/admin/clinics/${cid}/doctor-view`) redirect("/");
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, cid);
+  const entry = loaded?.access.find((a) => a.builder.slug === slug);
+  if (!entry?.builder.repeatable || !entry.version || (entry.status === "locked" && user.role === "doctor")) redirect(base);
+  const seq = await createSop(db, cid, entry, user.id);
+  redirect(`${base}/b/${sopKey(slug, seq)}`);
+}
 
 const chatState = (i: Interview, total: number): ChatState => ({
   messages: i.messages,
@@ -116,7 +152,7 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
       const reply =
         scope.verdict === "other_builder"
           ? `That's covered by the ${scope.builderName} builder, so I'll leave it for that card. You'll find it on your cards page.\n\n${back}`
-          : `That's outside what this builder covers. I only build your ${ctx.entry.builder.card_title} card. For anything else, ask your VFDA coach.\n\n${back}`;
+          : `That's outside what this builder covers. I only build your ${cardName(ctx)} card. For anything else, ask your VFDA coach.\n\n${back}`;
       const next: Message[] = [...messages, { role: "assistant", text: reply, at: now(), kind: "redirect" }];
       await save(ctx.db, interview.id, { messages: next });
       return { ok: true, data: chatState({ ...interview, messages: next }, v.sections.length) };
@@ -231,7 +267,7 @@ async function sendBackToInterview(ctx: Ctx, interview: Interview, quality: Qual
 //  - critical: the check found critical gaps under the VFDA Mandatory Standards (the card can still finish).
 async function alertVfda(ctx: Ctx, slug: string, quality: Quality, kind: "review" | "critical") {
   const link = `${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`;
-  const card = ctx.entry.builder.card_title;
+  const card = cardName(ctx);
   const what =
     kind === "review"
       ? quality.summary
@@ -283,7 +319,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
     if (!(force && ctx.isAdmin)) {
       await sendBackToInterview(ctx, interview, quality);
       void postToSlack(
-        `Card check not passed (${quality.issues.length + quality.invented.length} to fix): *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\n${admin}`,
+        `Card check not passed (${quality.issues.length + quality.invented.length} to fix): *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.\n${admin}`,
       );
       return { ok: true, data: { done: false, unlocked: null, quality } };
     }
@@ -293,13 +329,12 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const first = interview.status !== "pushed";
   await save(ctx.db, interview.id, { status: "pushed", pushed_at: now(), pushed_by: ctx.userId });
   const loaded = await loadClinicAccess(ctx.db, ctx.clinicId);
-  const idx = loaded?.access.findIndex((a) => a.builder.id === ctx.entry.builder.id) ?? -1;
-  const next = idx >= 0 ? loaded!.access[idx + 1] : undefined;
+  const next = ctx.entry.builder.repeatable || !loaded ? null : nextCore(loaded.access, ctx.entry.builder.id);
   const before = ctx.others.find((o) => o.builder.id === next?.builder.id);
   const unlocked = first && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
   if (first)
     void postToSlack(
-      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${admin}`,
+      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${admin}`,
     );
   return { ok: true, data: { done: true, unlocked, quality } };
 }
@@ -356,13 +391,12 @@ export async function pushCardAction(
 
     // What this push unlocked (auto mode): the next builder, if it was locked only because of this one.
     const loaded = await loadClinicAccess(ctx.db, ctx.clinicId);
-    const idx = loaded?.access.findIndex((a) => a.builder.id === ctx.entry.builder.id) ?? -1;
-    const next = idx >= 0 ? loaded!.access[idx + 1] : undefined;
+    const next = ctx.entry.builder.repeatable || !loaded ? null : nextCore(loaded.access, ctx.entry.builder.id);
     const before = ctx.others.find((o) => o.builder.id === next?.builder.id);
     const unlocked = firstPush && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
 
     void postToSlack(
-      `${firstPush ? "New card pushed" : "Card updated"}: *${ctx.entry.builder.card_title}* for *${ctx.clinicName}* by ${ctx.userName}.\n${result.url}\nTranscript: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
+      `${firstPush ? "New card pushed" : "Card updated"}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.\n${result.url}\nTranscript: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
     );
     return { ok: true, data: { url: result.url, updated: result.updated, unlocked } };
   } catch (e) {
