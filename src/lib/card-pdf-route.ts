@@ -31,7 +31,7 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   const draft = !qualityPassed(entry.interview);
   const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.name, draft });
   const base =
-    `VFDA ${entry.builder.name}${draft ? " DRAFT" : ""} - ${loaded.clinic.name}`
+    `VFDA - ${loaded.clinic.name} - ${entry.builder.name}${draft ? " - DRAFT" : ""}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()

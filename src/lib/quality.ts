@@ -6,7 +6,7 @@ import "server-only";
 // checked: any edit or rebuild means checking again.
 
 import { createHash } from "node:crypto";
-import { checkCard } from "@/lib/ai";
+import { checkCard, type PracticeContext } from "@/lib/ai";
 import type { Builder, BuilderVersion, CardDraft, Interview, Quality, QualityIssue } from "@/lib/builders";
 
 export const cardHash = (card: CardDraft) => createHash("sha256").update(JSON.stringify(card)).digest("hex").slice(0, 16);
@@ -31,6 +31,7 @@ export async function runQualityCheck(input: {
   version: BuilderVersion;
   knowledge: { name: string; content: string }[];
   interview: Interview & { card: CardDraft };
+  practice: PracticeContext;
 }): Promise<Quality> {
   const { interview: i, version: v } = input;
   const at = new Date().toISOString();
@@ -42,7 +43,8 @@ export async function runQualityCheck(input: {
   const open = v.sections.filter((s) => !i.sections_done.includes(s.key));
   for (const s of open) issues.push({ section: s.title, key: s.key, problem: "Not answered yet in the interview." });
   const { answerWords, docWords, junk } = doctorWords(i);
-  const needed = 20 * v.sections.length;
+  // Confirmed info from the practice's other cards legitimately shortens later interviews.
+  const needed = (input.practice.prior.some((a) => a.confirmed) ? 10 : 20) * v.sections.length;
   if (docWords < 150 && answerWords < needed)
     issues.push({
       section: "Your answers",
@@ -55,14 +57,16 @@ export async function runQualityCheck(input: {
     return { passed: false, card_hash: hash, at, issues, invented: [], summary: "This card isn't finished yet. Fix the points below, then check again." };
 
   // 2. The AI check against VFDA's standard.
-  const r = await checkCard({ builder: input.builder, version: v, knowledge: input.knowledge, sopName: i.sop_name, sopText: i.sop_text, messages: i.messages, card: i.card });
+  const r = await checkCard({ practice: input.practice, builder: input.builder, version: v, knowledge: input.knowledge, sopName: i.sop_name, sopText: i.sop_text, messages: i.messages, card: i.card });
   const keys = new Set(v.sections.map((s) => s.key));
   const judged = r.sections.filter((s) => keys.has(s.key));
   for (const s of judged)
     if (s.verdict === "thin" || s.verdict === "missing")
       issues.push({ section: titleOf(s.key), key: s.key, problem: s.problem || (s.verdict === "missing" ? "Not answered." : "Needs more detail for your VA.") });
-  const notDone = judged.filter((s) => s.verdict === "office_doesnt_do_this").length;
+  // Not done by the office, or flagged for VFDA help: fine one by one, but most of a card means VFDA reviews it.
+  const notDone = judged.filter((s) => s.verdict === "office_doesnt_do_this" || s.verdict === "flagged_for_vfda").length;
   const needsReview = notDone > Math.floor(v.sections.length / 3);
+  const critical = r.critical_gaps.map((x) => x.trim()).filter(Boolean).slice(0, 10);
   const invented = r.invented.map((x) => x.trim()).filter(Boolean).slice(0, 10);
   if (needsReview && !issues.length && !invented.length)
     return {
@@ -72,10 +76,12 @@ export async function runQualityCheck(input: {
       at,
       issues: [],
       invented: [],
-      summary: `Your office doesn't do ${notDone} of the ${v.sections.length} parts of this card, so VFDA will go over it with you before it's finished.`,
+      summary: `${notDone} of the ${v.sections.length} parts of this card are either not done by your office or need VFDA's help, so VFDA will go over it with you before it's finished.`,
+      critical: critical.length ? critical : undefined,
     };
   return {
     needs_review: needsReview || undefined,
+    critical: critical.length ? critical : undefined,
     passed: issues.length === 0 && invented.length === 0 && !needsReview,
     card_hash: hash,
     at,

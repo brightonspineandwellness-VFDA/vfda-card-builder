@@ -34,3 +34,11 @@ Same stack as vfda-va-quiz: Next.js 16, React 19, Tailwind 4, Supabase (magic-li
 
 Builder prompts and knowledge files are only ever read on the server; doctors' browsers never receive them.
 Uploaded documents are kept as text only; ask doctors not to include patient details.
+
+## VFDA references (interview method and standards)
+
+`references/VFDA-Master-Interviewer-V2.1.md` (how builders interview) and `references/VFDA-Mandatory-Standards-V1.0.md`
+(safeguards) are bundled into the server at build time (`npm run refs`, also run automatically before `npm run build`) and
+sent with every interview turn, card build and completeness check, alongside the card's Trello template (its knowledge
+files) and the practice's own earlier cards. To update either, edit the .md file and push: Vercel rebuilds with the new text.
+Doctors never see them.

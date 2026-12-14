@@ -59,6 +59,7 @@ export function CardEditor({
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
   const [passed, setPassed] = useState(passedInitially);
   const [unlocked, setUnlocked] = useState<string | null>(null);
+  const [critical, setCritical] = useState<string[]>([]);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
 
@@ -127,6 +128,7 @@ export function CardEditor({
       if (r.data.done) {
         setPassed(true);
         setUnlocked(r.data.unlocked);
+        setCritical(r.data.quality.critical ?? []);
       } else setFailed(r.data.quality);
     });
   }
@@ -226,6 +228,12 @@ export function CardEditor({
           {passed ? (
             <>
               <Notice tone="success" title="Card finished" role="status">
+                {critical.length > 0 && (
+                  <p>
+                    Some safety or privacy items still need VFDA&apos;s help before they go live. They&apos;re listed at the end of your card, and VFDA has been
+                    notified. You don&apos;t need to solve them on your own.
+                  </p>
+                )}
                 <p>
                   {unlocked ? (
                     <>
