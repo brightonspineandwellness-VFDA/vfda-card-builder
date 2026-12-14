@@ -254,7 +254,14 @@ export function Chat({
                   </span>
                   <span className="text-xs text-muted">Short answers are fine</span>
                 </div>
-                <RichText text={asking.text} className="font-[family-name:var(--font-display)] text-[1.125rem] leading-relaxed font-medium sm:text-[1.1875rem]" />
+                <RichText
+                  text={asking.text}
+                  className={
+                    asking.kind === "check" || asking.text.length > 280
+                      ? "text-[0.9375rem] leading-relaxed"
+                      : "font-[family-name:var(--font-display)] text-[1.125rem] leading-relaxed font-medium sm:text-[1.1875rem]"
+                  }
+                />
               </article>
             </>
           )}
