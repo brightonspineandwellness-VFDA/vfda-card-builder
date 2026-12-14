@@ -104,17 +104,17 @@ export function Chat({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [waiting, setWaiting] = useState<"reply" | "upload" | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const first = useRef(true);
 
+  // The conversation scrolls in its own box, kept at the latest message (the
+  // current question). Only the box scrolls, never the page.
   useEffect(() => {
-    // Not on first load: the page opens at the top, with the current question a scroll away.
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: first.current ? "auto" : "smooth" });
+    first.current = false;
   }, [state.messages.length, waiting]);
 
   const doneCount = sections.filter((s) => state.sectionsDone.includes(s.key)).length;
@@ -216,7 +216,13 @@ export function Chat({
 
       {/* Middle: the conversation */}
       <section aria-label="Interview" className="order-1 flex min-w-0 flex-col gap-3.5 lg:order-2">
-        <div aria-live="polite" className="flex flex-col gap-3.5">
+        <div
+          ref={scroller}
+          aria-live="polite"
+          tabIndex={0}
+          aria-label="Conversation"
+          className="flex max-h-[62vh] min-h-[420px] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-[var(--radius-card)] border border-line bg-[#FBFAF7] p-3 sm:p-4"
+        >
           <article className="flex flex-col gap-1.5 rounded-[var(--radius-card)] bg-primary-soft px-5 py-4">
             <span className="text-xs font-bold text-info">Card builder</span>
             <p className="font-semibold">Welcome, {doctorName}.</p>
@@ -259,7 +265,6 @@ export function Chat({
               {waiting === "upload" ? "Reading your document… this can take up to a minute." : "Thinking…"}
             </p>
           )}
-          <div ref={bottom} />
         </div>
 
         {error && (
