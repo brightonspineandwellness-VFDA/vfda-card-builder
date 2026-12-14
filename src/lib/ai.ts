@@ -10,6 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { BetaContentBlockParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 import type { Builder, BuilderVersion, CardDraft, Message, Section } from "@/lib/builders";
+import { questionOnCard } from "@/lib/interview-flow";
 
 // The interview and the scope check need to be quick; the card is built once, carefully.
 const CHAT_MODEL = "claude-sonnet-5-5";
@@ -83,8 +84,13 @@ The finished card is what the VA studies and follows, so it must reflect THIS of
 How you interview:
 - One question at a time, in the section order given. Keep each message short: acknowledge the answer in a few words, then ask
   the next thing. No long preambles, no lists of several questions at once.
-- Follow up when an answer is vague or missing something the VA would need (a tool name, a time, who does it, what to say).
-  Ask at most two follow-ups per section; then move on and note it.
+- The card is the whole interview: its format (the sections below, plus the card format in the builder instructions and
+  knowledge files) and its context (this card's title and scope). Every question must fill a part of that format, in the
+  current open section, within the card's context. If an answer wouldn't go on the card, don't ask the question.
+- Follow up only when the answer leaves something blank or unusable that this section of the card needs (a tool name, a time,
+  who does it, what to say). Never ask for detail the card has no place for: no side topics, background, "why", nice-to-haves,
+  extra scenarios or "anything else?" questions. When the section's part of the card can be written, mark it done and move on.
+- Each section is one stop; the last section is the end.
 - A section is done when you have enough for the VA to act on it. Mark it in sections_done (cumulative: keep earlier keys).
 - Never mark a section done on a non-answer: "test", "asdf", "idk", "n/a", "same", "ok", "yes", a single word, or anything a
   VA couldn't act on. Say plainly that the card needs real detail for their VA, and ask again more specifically.
@@ -110,12 +116,15 @@ If the transcript shows VFDA's completeness check sent the doctor back (a builde
 finished"), work through the gaps it lists. When they're answered, tell the doctor the three steps on the card page:
 "Rebuild from my answers", then "Check & finish card", then "Download PDF".
 
-When every section is done, set all_done to true and tell the doctor to click "Build my card" to review it, then "Check & finish
-card". Don't write the card yourself in the chat.`;
+When every section is done, set all_done to true. Thank the doctor in one short line, say the interview for this card is finished,
+and tell them to click "Build my card" to review it, then "Check & finish card". Ask no more questions, offer no extras, and
+don't write the card yourself in the chat. If the doctor writes again after that, acknowledge it in one line (it will be used
+in the card) and point them back to the buttons; never restart the interview.`;
 
 const TurnSchema = z.object({
   reply: z.string().describe("Your next chat message to the doctor. Plain text; blank lines between paragraphs; no markdown headings."),
   sections_done: z.array(z.string()).describe("Keys of every section that is now done, including ones done earlier"),
+  asks_about: z.string().describe('Key of the open section your question fills. "none" only if your reply asks no question because every section is done'),
   all_done: z.boolean().describe("True when every section is done"),
 });
 export type Turn = z.infer<typeof TurnSchema>;
@@ -160,9 +169,23 @@ ${transcript(input.messages)}
 
 Write your next message to the doctor.`;
   const keys = new Set(v.sections.map((s) => s.key));
-  const turn = await askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 4000 });
-  const done = [...new Set([...input.sectionsDone, ...turn.sections_done])].filter((k) => keys.has(k));
-  return { reply: turn.reply.trim(), sections_done: done, all_done: done.length === keys.size };
+  const ask = (extra: string) =>
+    askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text: text + extra }], maxTokens: 4000 });
+  const settle = (t: Turn) => {
+    const done = [...new Set([...input.sectionsDone, ...t.sections_done])].filter((k) => keys.has(k));
+    return { done, allDone: done.length === keys.size };
+  };
+  let turn = await ask("");
+  let s = settle(turn);
+  // A question that fills no open section is off the card: ask once more, pinned to the open sections.
+  if (!questionOnCard(v.sections, s.done, turn.asks_about, s.allDone)) {
+    const open = v.sections.filter((x) => !s.done.includes(x.key)).map((x) => `"${x.key}"`).join(", ");
+    turn = await ask(
+      `\n\n<correction>Your last draft asked about something outside this card's open sections. Rewrite it: ask only what an open section (${open}) needs for the card, and set asks_about to that key.</correction>`,
+    );
+    s = settle(turn);
+  }
+  return { reply: turn.reply.trim(), sections_done: s.done, asks_about: turn.asks_about, all_done: s.allDone };
 }
 
 // ---------------------------------------------------------------------------

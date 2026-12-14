@@ -13,7 +13,7 @@ export async function ensureInterview(db: Db, clinicId: string, entry: BuilderAc
   await db
     .from("interviews")
     .upsert(
-      { clinic_id: clinicId, builder_id: entry.builder.id, messages: [{ role: "assistant", text: opening, at: now() }], started_by: userId },
+      { clinic_id: clinicId, builder_id: entry.builder.id, messages: [{ role: "assistant", text: opening, at: now(), section: entry.version?.sections[0]?.key }], started_by: userId },
       { onConflict: "clinic_id,builder_id", ignoreDuplicates: true },
     );
   const { data, error } = await db
