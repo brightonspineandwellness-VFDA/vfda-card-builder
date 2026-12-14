@@ -17,5 +17,5 @@ export default function DoctorPage() {
 async function DoctorHome() {
   const user = await requireRole("doctor");
   if (!user.clinicId) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
-  return <DoctorHomeView clinicId={user.clinicId} base="/doctor" />;
+  return <DoctorHomeView clinicId={user.clinicId} base="/doctor" doctorName={user.fullName || undefined} />;
 }

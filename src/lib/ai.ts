@@ -173,6 +173,14 @@ const TurnSchema = z.object({
   reply: z.string().describe("Your next chat message to the doctor. Plain text; blank lines between paragraphs; no markdown headings."),
   sections_done: z.array(z.string()).describe("Keys of every section that is now done, including ones done earlier"),
   all_done: z.boolean().describe("True when every section is done"),
+  captured: z
+    .array(z.string())
+    .describe(
+      "Facts from the doctor's latest message (or uploaded document) that will go on THIS card, each a short phrase of at most 8 words, e.g. 'VA logs in 7:45 (Virtual)'. Only what they actually said; at most 6; empty if nothing new.",
+    ),
+  saved_for_later: z
+    .array(z.object({ fact: z.string().describe("At most 8 words"), card: z.string().describe("The other builder's name, from <other_builders>") }))
+    .describe("Things the doctor just said that belong to ANOTHER card, kept for that card. Empty if none."),
 });
 export type Turn = z.infer<typeof TurnSchema>;
 
@@ -223,7 +231,7 @@ Write your next message to the doctor.`;
   const keys = new Set(v.sections.map((s) => s.key));
   const turn = await askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 4000 });
   const done = [...new Set([...input.sectionsDone, ...turn.sections_done])].filter((k) => keys.has(k));
-  return { reply: turn.reply.trim(), sections_done: done, all_done: done.length === keys.size };
+  return { ...turn, reply: turn.reply.trim(), sections_done: done, all_done: done.length === keys.size };
 }
 
 // ---------------------------------------------------------------------------

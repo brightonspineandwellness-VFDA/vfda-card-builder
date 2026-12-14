@@ -122,7 +122,12 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop:
     messages,
     sectionsDone: interview.sections_done,
   });
-  const next: Message[] = [...messages, { role: "assistant", text: turn.reply, at: now() }];
+  const captured = (turn.captured ?? []).map((c) => c.trim()).filter(Boolean).slice(0, 6);
+  const saved = (turn.saved_for_later ?? []).filter((x) => x.fact?.trim() && x.card?.trim()).slice(0, 3);
+  const next: Message[] = [
+    ...messages,
+    { role: "assistant", text: turn.reply, at: now(), ...(captured.length ? { captured } : {}), ...(saved.length ? { saved } : {}) },
+  ];
   await save(ctx.db, interview.id, { messages: next, sections_done: turn.sections_done });
   return { messages: next, sectionsDone: turn.sections_done, allDone: turn.all_done, sopName: sop.name };
 }

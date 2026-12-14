@@ -1,13 +1,82 @@
 "use client";
 
+// The interview, Option B layout: the card's parts on the left, the
+// conversation in the middle (builder cards, the doctor's answers as bubbles,
+// green "captured" chips, "saved for later" notes, the current question in its
+// own box, then the answer box), and what's been captured so far on the right.
+
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { RichText } from "@/components/rich-text";
 import { buttonClass, Notice } from "@/components/ui";
-import type { Section } from "@/lib/builders";
+import type { Message, Section } from "@/lib/builders";
 import { sendMessage, uploadDoc, type ChatState } from "@/lib/interview-actions";
 
 const ACCEPT = ".docx,.pdf,.txt,.md";
+
+function Captured({ items }: { items: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="Captured for your card">
+      {items.map((c, n) => (
+        <li key={n} className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-[0.8125rem] font-semibold text-accent">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+            <path d="M5 12l5 5L20 7" />
+          </svg>
+          {c}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SavedNotes({ saved }: { saved: { fact: string; card: string }[] }) {
+  return (
+    <>
+      {saved.map((s, n) => (
+        <div key={n} className="flex items-start gap-2.5 rounded-2xl border border-dashed border-[#E3B867] bg-warning-soft px-4 py-3 text-[0.8125rem] leading-relaxed text-warning">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="mt-0.5 shrink-0">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v4l3 2" />
+          </svg>
+          <span>
+            Saved for later: <b>{s.fact}</b> belongs to your {s.card} card. I&apos;ll reuse it there.
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function BuilderCard({ m }: { m: Message }) {
+  const tone =
+    m.kind === "redirect" ? "border-[#E3B867] bg-warning-soft" : m.kind === "check" ? "border-hot/40 bg-hot-soft" : "border-line bg-surface";
+  const who = m.kind === "check" ? "VFDA completeness check" : m.kind === "redirect" ? "Card builder · other card" : "Card builder";
+  return (
+    <>
+      <article className={`flex flex-col gap-3 rounded-[var(--radius-card)] border px-5 py-4 ${tone}`}>
+        <span className="text-xs font-bold text-info">{who}</span>
+        {m.captured?.length ? (
+          <>
+            <p className="text-[0.9375rem]">Got it. Here&apos;s what goes on your card:</p>
+            <Captured items={m.captured} />
+          </>
+        ) : null}
+        <RichText text={m.text} className="text-[0.9375rem] leading-relaxed" />
+      </article>
+      {m.saved?.length ? <SavedNotes saved={m.saved} /> : null}
+    </>
+  );
+}
+
+function DoctorBubble({ text }: { text: string }) {
+  return (
+    <div className="flex justify-end">
+      <div className="max-w-[85%] rounded-[20px_20px_6px_20px] bg-primary px-4 py-3 text-[0.9375rem] leading-relaxed text-primary-fg sm:max-w-[78%]">
+        <RichText text={text} />
+      </div>
+    </div>
+  );
+}
 
 export function Chat({
   slug,
@@ -37,13 +106,27 @@ export function Chat({
   const [waiting, setWaiting] = useState<"reply" | "upload" | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const first = useRef(true);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" });
+    // Not on first load: the page opens at the top, with the current question a scroll away.
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [state.messages.length, waiting]);
 
   const doneCount = sections.filter((s) => state.sectionsDone.includes(s.key)).length;
   const current = sections.find((s) => !state.sectionsDone.includes(s.key));
+  const currentNo = current ? sections.indexOf(current) + 1 : sections.length;
+  const pct = sections.length ? Math.round((doneCount / sections.length) * 100) : 0;
+
+  // The builder's latest message, when it's waiting on the doctor, is the current question.
+  const last = state.messages.at(-1);
+  const asking = last?.role === "assistant" && !waiting ? last : null;
+  const history = asking ? state.messages.slice(0, -1) : state.messages;
+  const capturedAll = state.messages.flatMap((m) => m.captured ?? []);
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -82,94 +165,32 @@ export function Chat({
   }
 
   return (
-    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      <section aria-label="Interview" className="flex min-w-0 flex-1 flex-col rounded-[var(--radius-card)] border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-        <div className="flex max-h-[68vh] min-h-[420px] flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
-          <div className="rounded-[var(--radius-card)] border border-success/40 bg-success-soft px-4 py-4 sm:px-5">
-            <p className="text-lg font-semibold">Welcome, {doctorName}.</p>
-            <RichText text={welcome} className="mt-1.5 text-[0.9375rem]" />
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:items-start xl:grid-cols-[270px_minmax(0,1fr)_280px]">
+      {/* Left: the card's parts */}
+      <aside className="order-2 flex flex-col gap-3.5 lg:order-1">
+        <section aria-label="Your card's parts" className="flex flex-col gap-3.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-base">Your card</h2>
+            <span className="text-sm font-semibold text-muted">
+              {doneCount} of {sections.length} parts
+            </span>
           </div>
-          {state.messages.map((m, n) => (
-            <div key={n} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-              <div
-                className={
-                  m.role === "user"
-                    ? "max-w-[85%] rounded-xl bg-primary px-3.5 py-2.5 text-[0.9375rem] text-primary-fg"
-                    : `max-w-[85%] rounded-xl border px-3.5 py-2.5 text-[0.9375rem] ${m.kind === "redirect" ? "border-warning/50 bg-warning-soft" : "border-line bg-surface-muted"}`
-                }
-              >
-                <RichText text={m.text} />
-              </div>
-            </div>
-          ))}
-          {waiting && (
-            <p className="text-sm text-muted" role="status">
-              {waiting === "upload" ? "Reading your document… this can take up to a minute." : "Thinking…"}
-            </p>
-          )}
-          <div ref={bottom} />
-        </div>
-        <div className="flex flex-col gap-2.5 border-t border-line px-4 py-3 sm:px-5">
-          {error && (
-            <Notice tone="danger" role="alert">
-              <p>{error}</p>
-            </Notice>
-          )}
-          {state.sopName && <p className="text-sm text-muted">Your document: {state.sopName}</p>}
-          <form onSubmit={send} className="flex flex-wrap items-end gap-2">
-            <label className={buttonClass("secondary", "md", "cursor-pointer border-dashed")}>
-              Upload doc
-              <input
-                ref={fileRef}
-                type="file"
-                accept={ACCEPT}
-                className="sr-only"
-                disabled={pending}
-                onChange={(e) => upload(e.target.files?.[0])}
-              />
-            </label>
-            <label htmlFor="answer" className="sr-only">
-              Your answer
-            </label>
-            <textarea
-              id="answer"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  e.currentTarget.form?.requestSubmit();
-                }
-              }}
-              rows={2}
-              placeholder="Type your answer… (Enter to send, Shift+Enter for a new line)"
-              className="min-w-[200px] flex-1 resize-y"
-              disabled={pending}
-            />
-            <button type="submit" disabled={pending || !draft.trim()} className={buttonClass("primary")}>
-              Send
-            </button>
-          </form>
-          <p className="text-xs text-muted">Don&apos;t include patient names or health details in answers or uploads.</p>
-        </div>
-      </section>
-
-      <aside className="flex w-full flex-col gap-4 lg:w-80">
-        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-          <h2 className="text-sm font-semibold text-muted">
-            Card sections · {doneCount} of {sections.length}
-          </h2>
-          <ol className="mt-3 flex flex-col gap-2">
+          <div className="h-1.5 rounded-full bg-surface-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Parts covered">
+            <div className="h-1.5 rounded-full bg-accent" style={{ width: `${pct}%` }} />
+          </div>
+          <ol className="flex flex-col gap-1">
             {sections.map((s) => {
               const done = state.sectionsDone.includes(s.key);
               const now = s.key === current?.key;
               return (
-                <li key={s.key} className="flex items-center gap-2.5 text-[0.9375rem]">
+                <li key={s.key} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${now ? "bg-hot-soft" : ""}`}>
                   <span
                     aria-hidden="true"
-                    className={`h-4 w-4 shrink-0 rounded-full ${done ? "bg-success" : now ? "bg-primary" : "border border-line-strong bg-surface"}`}
-                  />
-                  <span className={done || now ? "text-foreground" : "text-muted"}>
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold ${done ? "border-accent bg-accent text-white" : now ? "border-hot bg-surface text-hot" : "border-line bg-surface"}`}
+                  >
+                    {done ? "✓" : now ? "•" : ""}
+                  </span>
+                  <span className={`text-sm ${now ? "font-bold" : done ? "font-medium" : "text-muted"}`}>
                     <span className="sr-only">{done ? "Done: " : now ? "Current: " : "To do: "}</span>
                     {s.title}
                   </span>
@@ -177,14 +198,146 @@ export function Chat({
               );
             })}
           </ol>
-        </div>
-        <a href={cardHref} className={buttonClass(state.allDone || hasCard ? "primary" : "secondary", "md", "w-full")}>
-          {hasCard ? "Review my card →" : "Build my card →"}
-        </a>
-        {!state.allDone && !hasCard && (
-          <p className="text-sm text-muted">You can build it any time. Sections you haven&apos;t covered are marked for you to confirm.</p>
+        </section>
+        {state.sopName && (
+          <section className="flex items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-4">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0 text-accent">
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+              <path d="M14 3v6h6" />
+            </svg>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-semibold">{state.sopName}</span>
+              <span className="text-xs leading-relaxed text-muted">Your document. I only ask about what it doesn&apos;t cover.</span>
+            </span>
+          </section>
         )}
-        <p className="text-sm text-muted">Your answers save as you go. Leave any time and pick up where you left off.</p>
+        <p className="px-1.5 text-xs leading-relaxed text-muted">Never type patient names or health details in your answers or uploads.</p>
+      </aside>
+
+      {/* Middle: the conversation */}
+      <section aria-label="Interview" className="order-1 flex min-w-0 flex-col gap-3.5 lg:order-2">
+        <div aria-live="polite" className="flex flex-col gap-3.5">
+          <article className="flex flex-col gap-1.5 rounded-[var(--radius-card)] bg-primary-soft px-5 py-4">
+            <span className="text-xs font-bold text-info">Card builder</span>
+            <p className="font-semibold">Welcome, {doctorName}.</p>
+            <RichText text={welcome} className="text-[0.9375rem] leading-relaxed" />
+          </article>
+
+          {history.map((m, n) => (m.role === "user" ? <DoctorBubble key={n} text={m.text} /> : <BuilderCard key={n} m={m} />))}
+
+          {asking && (
+            <>
+              {asking.captured?.length ? (
+                <article className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-4">
+                  <span className="text-xs font-bold text-info">Card builder</span>
+                  <p className="text-[0.9375rem]">Got it. Here&apos;s what goes on your card:</p>
+                  <Captured items={asking.captured} />
+                </article>
+              ) : null}
+              {asking.saved?.length ? <SavedNotes saved={asking.saved} /> : null}
+              <article
+                className={`flex flex-col gap-2.5 rounded-[var(--radius-card)] border-2 bg-surface px-6 py-5 ${asking.kind === "redirect" ? "border-[#E3B867]" : "border-hot"}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold tracking-wide text-hot uppercase">
+                    {asking.kind === "check"
+                      ? "VFDA completeness check"
+                      : current
+                        ? `Part ${currentNo} of ${sections.length} · ${current.title}`
+                        : "All parts covered"}
+                  </span>
+                  <span className="text-xs text-muted">Short answers are fine</span>
+                </div>
+                <RichText text={asking.text} className="font-[family-name:var(--font-display)] text-[1.125rem] leading-relaxed font-medium sm:text-[1.1875rem]" />
+              </article>
+            </>
+          )}
+
+          {waiting && (
+            <p className="flex items-center gap-2 px-1 text-sm text-muted" role="status">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-hot" aria-hidden="true" />
+              {waiting === "upload" ? "Reading your document… this can take up to a minute." : "Thinking…"}
+            </p>
+          )}
+          <div ref={bottom} />
+        </div>
+
+        {error && (
+          <Notice tone="danger" role="alert">
+            <p>{error}</p>
+          </Notice>
+        )}
+        <form onSubmit={send} className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line-strong/40 bg-surface p-4">
+          <label htmlFor="answer" className="text-sm font-semibold text-muted">
+            Your answer
+          </label>
+          <textarea
+            id="answer"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            rows={3}
+            placeholder="Type your answer…"
+            className="resize-y border-0! bg-transparent! px-0! text-[0.9375rem] leading-relaxed shadow-none! focus-visible:outline-none"
+            disabled={pending}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <label className={buttonClass("secondary", "md", "cursor-pointer")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
+              </svg>
+              Upload doc
+              <input ref={fileRef} type="file" accept={ACCEPT} className="sr-only" disabled={pending} onChange={(e) => upload(e.target.files?.[0])} />
+            </label>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-xs text-muted sm:inline">Enter to send · Shift+Enter for a new line</span>
+              <button type="submit" disabled={pending || !draft.trim()} className={buttonClass("hot", "md", "px-6")}>
+                Send
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      {/* Right: the card taking shape */}
+      <aside className="order-3 flex flex-col gap-3.5">
+        <section aria-label="Captured so far" className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-primary p-5 text-white">
+          <span className="text-xs font-bold tracking-wider text-[#C3C7DA] uppercase">Card taking shape</span>
+          {capturedAll.length ? (
+            <>
+              <span className="font-[family-name:var(--font-display)] text-3xl font-bold">
+                {capturedAll.length}
+                <span className="ml-1.5 text-sm font-semibold text-[#C3C7DA]">details captured</span>
+              </span>
+              <ul className="flex flex-col gap-2">
+                {capturedAll.slice(-8).map((c, n) => (
+                  <li key={n} className="rounded-xl bg-[#1F2752] px-3 py-2 text-[0.8125rem] leading-snug">
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-sm leading-relaxed text-[#C3C7DA]">What you tell me shows up here as it goes onto your card.</p>
+          )}
+        </section>
+        <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <span className="text-sm font-semibold">{state.allDone ? "All parts are green" : `When all ${sections.length} parts are green`}</span>
+          <span className="text-[0.8125rem] leading-relaxed text-muted">
+            {hasCard
+              ? "Answered more? On the card page: Rebuild from my answers, then Check & finish, then Download PDF."
+              : "Build your card, then Check & finish, then download the PDF."}
+          </span>
+          <a href={cardHref} className={buttonClass(state.allDone || hasCard ? "primary" : "secondary", "md", "w-full")}>
+            {hasCard ? "Review my card →" : "Build my card →"}
+          </a>
+          {!state.allDone && !hasCard && <span className="text-xs leading-relaxed text-muted">You can build it any time; anything not covered is flagged for review.</span>}
+        </section>
         <Link href={home} className={buttonClass("ghost", "sm", "self-start")}>
           ← All cards
         </Link>

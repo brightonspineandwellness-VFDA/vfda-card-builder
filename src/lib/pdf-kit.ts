@@ -37,6 +37,7 @@ const TONES: Record<Tone, { fg: RGB; soft: RGB }> = {
   neutral: { fg: c(L.muted), soft: c(L.surfaceMuted) },
   primary: { fg: c(L.primary), soft: c(L.primarySoft) },
   accent: { fg: c(L.accent), soft: c(L.accentSoft) },
+  hot: { fg: c(L.hot), soft: c(L.hotSoft) },
 };
 export const toneColor = (t: Tone) => TONES[t].fg;
 

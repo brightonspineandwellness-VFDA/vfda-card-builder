@@ -147,13 +147,13 @@ export function CardEditor({
     return (
       <div className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
         <h2>Ready to build your card?</h2>
-        <p className="text-muted">I&apos;ll turn your answers into a Trello card you can review and edit before it goes to your board. This takes about a minute.</p>
+        <p className="text-muted">I&apos;ll turn your answers into your card in VFDA&apos;s format. You can review and edit it, then Check &amp; finish and download your PDF. This takes about a minute.</p>
         {message && (
           <Notice tone={message.tone} role="alert">
             <p>{message.text}</p>
           </Notice>
         )}
-        <Button variant="primary" onClick={build} disabled={pending}>
+        <Button variant="hot" onClick={build} disabled={pending}>
           {building ? "Building your card…" : "Build my card"}
         </Button>
       </div>
@@ -162,7 +162,7 @@ export function CardEditor({
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)] sm:p-6">
+      <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2>Your card</h2>
           <div className="flex flex-wrap gap-2">
@@ -223,7 +223,7 @@ export function CardEditor({
       </section>
 
       <aside className="flex w-full flex-col gap-4 lg:w-80">
-        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
+        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-hot bg-surface p-5">
           <h2>Finish your card</h2>
           {passed ? (
             <>
@@ -260,7 +260,7 @@ export function CardEditor({
               <p className="text-sm text-muted">
                 VFDA checks that every part of the card has enough real detail for your VA. If anything is missing, you go back to the interview to add it.
               </p>
-              <Button variant="primary" onClick={() => finish()} disabled={pending}>
+              <Button variant="hot" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
               </Button>
               {failed?.needs_review && !failed.issues.length && !failed.invented.length && (
@@ -317,7 +317,7 @@ export function CardEditor({
           )}
         </div>
 
-        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
+        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">
           <h2>Push to Trello</h2>
           {!pushEnabled ? (
             <Notice tone="info" title="Coming soon">

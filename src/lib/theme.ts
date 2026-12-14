@@ -4,8 +4,10 @@
 // (src/lib/pdf-kit.ts) read the same values. No server-only imports, so the
 // PDF code and client components can both use it.
 //
-// Navy and teal are picked to sit with the logo's royal blue (#4F64E0). Every
-// text color passes WCAG AA (4.5:1) on the surfaces it's used on.
+// "Training track" look (Option B, approved Dec 2026): warm off-white page,
+// white cards, deep ink for text and primary buttons, teal for done, coral
+// ("hot") for what's happening now. Every text color passes WCAG AA (4.5:1)
+// on the surfaces it's used on.
 
 export const LOGO = {
   path: "/vfda-logo.jpg",
@@ -40,33 +42,37 @@ type Palette = {
   info: string;
   infoSoft: string;
   focus: string; // keyboard focus ring
+  hot: string; // coral: the current step, Send, "In progress"
+  hotSoft: string;
 };
 
 export const colors: { light: Palette; dark: Palette } = {
   light: {
-    background: "#F4F6F9",
+    background: "#F6F5F1",
     surface: "#FFFFFF",
-    surfaceMuted: "#EEF1F5",
-    surfaceZebra: "#F8FAFC",
-    foreground: "#1F2937",
-    muted: "#5B6472",
-    border: "#DCE1E8",
-    borderStrong: "#B8C0CC",
-    primary: "#1E2A6B",
-    primaryHover: "#2B3A8C",
+    surfaceMuted: "#F1EFE8",
+    surfaceZebra: "#FAF9F6",
+    foreground: "#141A3A",
+    muted: "#4A5170",
+    border: "#E6E3DA",
+    borderStrong: "#8A8FA6",
+    primary: "#141A3A",
+    primaryHover: "#2B3366",
     primaryFg: "#FFFFFF",
     primarySoft: "#EEF0FB",
     accent: "#0F766E",
-    accentSoft: "#E6F4F1",
-    success: "#15803D",
-    successSoft: "#E7F5EC",
-    warning: "#A15C07",
-    warningSoft: "#FDF3E1",
+    accentSoft: "#E3F1EE",
+    success: "#0F766E",
+    successSoft: "#E3F1EE",
+    warning: "#8A5A00",
+    warningSoft: "#FFF7E8",
     danger: "#B91C1C",
     dangerSoft: "#FDECEC",
-    info: "#1D4ED8",
-    infoSoft: "#EAF1FD",
+    info: "#1E2A6B",
+    infoSoft: "#EEF0FB",
     focus: "#4F64E0",
+    hot: "#C2410C",
+    hotSoft: "#FCE6DE",
   },
   dark: {
     background: "#0E1320",
@@ -92,10 +98,13 @@ export const colors: { light: Palette; dark: Palette } = {
     info: "#7AB0FF",
     infoSoft: "#14264A",
     focus: "#9AA8F5",
+    hot: "#FB923C",
+    hotSoft: "#3A1E10",
   },
 };
 
 export const font = {
+  display: "var(--font-display), var(--font-inter), ui-sans-serif, system-ui, sans-serif",
   family: "var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
   base: 16, // px
   small: 14,
@@ -106,7 +115,7 @@ export const font = {
   lineHeight: 1.5,
 } as const;
 
-export const radius = { card: 8, control: 8, pill: 999 } as const;
+export const radius = { card: 20, control: 12, pill: 999 } as const;
 export const space = {
   cardPad: 20,
   cardPadSm: 16,
@@ -115,13 +124,13 @@ export const space = {
   cell: 12,
 } as const;
 export const layout = {
-  maxWidth: 1100,
+  maxWidth: 1240,
   gutter: 16,
-  controlHeight: 40,
+  controlHeight: 44,
 } as const;
 
 // Statuses as pill badges: one tone per meaning.
-export type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "primary" | "accent";
+export type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "primary" | "accent" | "hot";
 
 const TONE_OF: Record<string, Tone> = {
   approved: "success",
@@ -154,7 +163,7 @@ const TONE_OF: Record<string, Tone> = {
   rejected: "danger",
   locked: "neutral",
   "pushed to trello": "success",
-  "in progress": "warning",
+  "in progress": "hot",
   "ready to start": "info",
   hidden: "neutral",
   auto: "info",

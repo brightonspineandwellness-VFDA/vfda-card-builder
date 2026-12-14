@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { buttonClass, SkeletonCard } from "@/components/ui";
+import { SkeletonCard } from "@/components/ui";
 import { LOGO } from "@/lib/theme";
 
 // Each area's home page, for the logo link.
@@ -25,31 +25,47 @@ export function Logo({ height = 32, className }: { height?: number; className?: 
   );
 }
 
-// Page frame for signed-in pages: a white top bar with the logo (linking to
-// the area's home), the area name and a sign-out button, then the page,
-// centered at ~1100px. Keep anything private out of here; it renders before
-// the role check streams in.
+// Doctors' top navigation (Option B pills).
+const DOCTOR_NAV = [
+  { href: "/doctor", label: "My cards" },
+  { href: "/doctor/b/sop-architect", label: "Saved SOPs" },
+];
+
+// Page frame for signed-in pages: the logo (linking to the area's home) on a
+// white pill, the area's navigation as pills, sign out, then the page,
+// centered. Keep anything private out of here; it renders before the role
+// check streams in.
 export function SignedInPage({ area, children }: { area: string; children: ReactNode }) {
   const home = HOME[area] ?? "/";
+  const nav = area === "Doctor" ? DOCTOR_NAV : [];
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-[#DCE1E8] bg-white print:hidden">
-        <div className="mx-auto flex w-full max-w-[var(--max-content)] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+      <header className="print:hidden">
+        <div className="mx-auto flex w-full max-w-[var(--max-content)] flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-2 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href={home} aria-label={`${LOGO.alt}: home`} className="shrink-0 rounded">
-              <Logo height={32} />
+            {/* The logo is a JPG on white, so it sits on a white pill. */}
+            <Link href={home} aria-label={`${LOGO.alt}: home`} className="shrink-0 rounded-full bg-white px-3 py-1.5 shadow-[0_0_0_1px_#E6E3DA]">
+              <Logo height={28} />
             </Link>
-            <span className="hidden truncate border-l border-[#DCE1E8] pl-3 text-sm font-medium text-[#5B6472] sm:inline">{area}</span>
+            <span className="hidden truncate font-[family-name:var(--font-display)] text-base font-bold sm:inline">
+              {area === "Doctor" ? "Card Builder" : area}
+            </span>
           </div>
-          <form action="/auth/signout" method="post">
-            {/* Fixed light colors: the bar stays white in dark mode too (the logo is a JPG on white). */}
-            <button type="submit" className={buttonClass("secondary", "sm", "border-[#B8C0CC] bg-white text-[#1E2A6B] hover:bg-[#EEF0FB]")}>
-              Sign out
-            </button>
-          </form>
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-2 text-sm">
+            {nav.map((n) => (
+              <Link key={n.href} href={n.href} className="rounded-full px-3.5 py-2 font-semibold text-foreground no-underline hover:bg-surface-muted">
+                {n.label}
+              </Link>
+            ))}
+            <form action="/auth/signout" method="post">
+              <button type="submit" className="rounded-full border border-line bg-surface px-3.5 py-2 font-semibold text-foreground hover:border-line-strong">
+                Sign out
+              </button>
+            </form>
+          </nav>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[var(--max-content)] flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto flex w-full max-w-[var(--max-content)] flex-col gap-7 px-4 py-5 sm:px-8 sm:py-6">{children}</main>
     </div>
   );
 }
