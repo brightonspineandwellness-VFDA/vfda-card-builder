@@ -5,7 +5,7 @@ import { RichText } from "@/components/rich-text";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { qualityPassed } from "@/lib/quality";
-import { loadClinicAccess, resolveEntry, sopTitle, statusLabel } from "@/lib/access";
+import { loadClinicAccess, resolveEntry, runNoun, sopTitle, statusLabel } from "@/lib/access";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -30,7 +30,7 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry) notFound();
   const i = entry.interview;
-  const name = entry.builder.repeatable && i ? `${entry.builder.name}: ${sopTitle(i)}` : entry.builder.name;
+  const name = entry.builder.repeatable && i ? `${entry.builder.name}: ${sopTitle(i, runNoun(entry.builder))}` : entry.builder.name;
   return (
     <>
       <PageHeader

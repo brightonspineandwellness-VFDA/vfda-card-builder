@@ -5,10 +5,10 @@
 // is open for their clinic (VFDA admins may act on any clinic's builder).
 
 import { getCurrentUser } from "@/lib/auth";
-import { loadClinicAccess, nextCore, resolveEntry, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
+import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { redirect } from "next/navigation";
-import { aiErrorMessage, buildCard, checkScope, cleanCard, interviewTurn, type PracticeContext } from "@/lib/ai";
-import { getKnowledge, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
+import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
+import { getKnowledge, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
@@ -65,12 +65,15 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
 // This practice's other cards (same clinic only), for the Master Interviewer's continuity rule.
 // What to call this card in Slack and emails: the SOP's own title for an SOP.
 const cardName = (ctx: Ctx) =>
-  ctx.entry.builder.repeatable && ctx.entry.interview ? `${ctx.entry.builder.name}: ${sopTitle(ctx.entry.interview)}` : ctx.entry.builder.card_title;
+  ctx.entry.builder.repeatable && ctx.entry.interview
+    ? `${ctx.entry.builder.name}: ${sopTitle(ctx.entry.interview, runNoun(ctx.entry.builder))}`
+    : ctx.entry.builder.card_title;
 
 // Core cards and SOPs alike; never the card being worked on.
 const practiceOf = (ctx: Ctx): PracticeContext => ({
   practiceName: ctx.clinicName,
   prior: ctx.all
+    .filter((a) => !isPlanner(a.builder)) // monthly plans aren't practice facts
     .flatMap((a) => (a.builder.repeatable ? a.sops : a.interview ? [a.interview] : []).map((i) => ({ a, i })))
     .filter(({ i }) => i.card && i.id !== ctx.entry.interview?.id)
     .map(({ a, i }) => ({
@@ -111,6 +114,21 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
+  if (isPlanner(ctx.entry.builder)) {
+    // Planners: a free-flowing chat, no sections to tick off.
+    const reply = await plannerTurn({
+      builder: ctx.entry.builder,
+      version: v,
+      knowledge,
+      practice: practiceOf(ctx),
+      sopName: sop.name,
+      sopText: sop.text,
+      messages,
+    });
+    const next: Message[] = [...messages, { role: "assistant", text: reply, at: now() }];
+    await save(ctx.db, interview.id, { messages: next });
+    return { messages: next, sectionsDone: interview.sections_done, allDone: false, sopName: sop.name };
+  }
   const turn = await interviewTurn({
     builder: ctx.entry.builder,
     version: v,
@@ -142,6 +160,9 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
     const interview = await ensureInterview(ctx.db, ctx.clinicId, ctx.entry, ctx.userId);
     const v = ctx.entry.version!;
     const messages: Message[] = [...interview.messages, { role: "user", text: body, at: now() }];
+
+    // Planners hold to their own scope (their hard blocks); no separate check.
+    if (isPlanner(ctx.entry.builder)) return { ok: true, data: await runTurn(ctx, interview, messages, { name: interview.sop_name, text: interview.sop_text }) };
 
     // Layer 1: the scope check. Off-topic messages get a fixed answer and never reach the interview.
     const lastQuestion = [...interview.messages].reverse().find((m) => m.role === "assistant")?.text ?? "";
@@ -200,6 +221,22 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview || !interview.messages.some((m) => m.role === "user")) return fail("Answer a few questions first.");
+  if (isPlanner(ctx.entry.builder)) {
+    try {
+      const plan = await buildPlan({ builder: ctx.entry.builder, version: ctx.entry.version!, messages: interview.messages, practice: practiceOf(ctx) });
+      const first = interview.status !== "pushed";
+      // A plan is done once it's built: it ends as a PDF, with no completeness check.
+      await save(ctx.db, interview.id, { card: plan, status: "pushed", pushed_at: now(), pushed_by: ctx.userId });
+      if (first)
+        void postToSlack(
+          `Plan built: *${ctx.entry.builder.name}: ${plan.title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and plan: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
+        );
+      return { ok: true, data: plan };
+    } catch (e) {
+      console.error("buildPlan:", aiErrorMessage(e));
+      return fail("Building the plan didn't work this time. Try again in a minute.");
+    }
+  }
   try {
     const card = await buildCard({
       builder: ctx.entry.builder,
@@ -223,7 +260,7 @@ export async function saveCardAction(slug: string, card: CardDraft, clinicId?: s
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview) return fail("Start the interview first.");
-  const clean = cleanCard({
+  const clean = (isPlanner(ctx.entry.builder) ? cleanPlan : cleanCard)({
     title: String(card?.title ?? ""),
     description: String(card?.description ?? ""),
     checklists: Array.isArray(card?.checklists)
@@ -296,6 +333,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
+  if (isPlanner(ctx.entry.builder)) return fail("Plans don't need a check: download the PDF.");
   if (!interview?.card) return fail("Build the card first.");
   const card = interview.card;
   const last = interview.quality;
@@ -347,7 +385,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
 export async function listTrelloLists(slug: string, clinicId?: string): Promise<ActionResult<{ id: string; name: string }[]>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
-  if (!trelloPushEnabled()) return fail("push-off");
+  if (!trelloPushEnabled() || isPlanner(ctx.entry.builder)) return fail("push-off");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");
   if (!trelloConfigured()) return fail("Trello isn't connected yet. VFDA has been told.");
@@ -367,6 +405,7 @@ export async function pushCardAction(
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
+  if (isPlanner(ctx.entry.builder)) return fail("Plans finish as a PDF, not a Trello card.");
   if (!trelloPushEnabled()) return fail("Pushing to Trello is coming soon. Download your card as a PDF for now.");
   if (!qualityPassed(interview)) {
     const q = await check(ctx, { ...interview, card: interview.card }).catch(() => null);
