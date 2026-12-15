@@ -9,6 +9,13 @@ import { createAdminClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
+// What the passing check found on this exact card, for the PDF's VFDA review section.
+function reviewOf(i: Parameters<typeof qualityPassed>[0]) {
+  if (!i || !qualityPassed(i)) return null;
+  const q = i.quality!;
+  return { critical: q.critical ?? [], conflicts: q.conflicts ?? [], notes: q.notes ?? [] };
+}
+
 const fail = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 // GET the card as a branded PDF. Doctors: their own clinic, unlocked cards.
@@ -30,7 +37,7 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   const planner = isPlanner(entry.builder);
   const draft = !planner && !qualityPassed(entry.interview);
   const assignment = entry.builder.repeatable && entry.interview ? sopTitle(entry.interview, runNoun(entry.builder)) : entry.builder.name;
-  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft, planner });
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft, planner, review: reviewOf(entry.interview) });
   const base =
     `VFDA - ${loaded.clinic.name} - ${assignment}${draft ? " - DRAFT" : ""}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")

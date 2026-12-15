@@ -377,7 +377,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const unlocked = first && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
   if (first)
     void postToSlack(
-      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.${quality.notes?.length ? `\n${quality.notes.length} note${quality.notes.length === 1 ? "" : "s"} for VFDA:\n${quality.notes.map((n) => `• ${n}`).join("\n")}` : ""}\nTranscript and card: ${admin}`,
+      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.${quality.conflicts?.length ? `\nAnswers that don't match:\n${quality.conflicts.map((n) => `• ${n}`).join("\n")}` : ""}${quality.notes?.length ? `\n${quality.notes.length} note${quality.notes.length === 1 ? "" : "s"} for VFDA:\n${quality.notes.map((n) => `• ${n}`).join("\n")}` : ""}\nTranscript and card: ${admin}`,
     );
   return { ok: true, data: { done: true, unlocked, quality } };
 }

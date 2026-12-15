@@ -565,7 +565,7 @@ const QualitySchema = z.object({
   invented: z.array(z.string()).describe("Card lines stating office-specific facts (tools, names, times, scripts, prices) found nowhere in the doctor's answers or document. Quote each line briefly. Safety rules the builder added (e.g. 'no patient details in Slack') and restatements of the doctor's own answers are NOT invented. Empty if none."),
   conflicts: z
     .array(z.string())
-    .describe("Places where the doctor's own answers contradict each other on something the VA must act on (e.g. two different opening times). Each one plain sentence quoting both versions and asking which is right. Not gaps, not vagueness. Empty if none."),
+    .describe("EVERY place in the whole transcript and document where the doctor's own answers contradict each other on something the VA must act on (e.g. two different opening times). Go through all of it once and list them all now; a later answer that corrects an earlier one is a correction, not a conflict. Each one plain sentence quoting both versions. Not gaps, not vagueness, not things the builder added. Empty if none."),
   summary: z.string().describe("One or two sentences to the doctor: finished, or what's left"),
 });
 export type QualityResult = z.infer<typeof QualitySchema>;

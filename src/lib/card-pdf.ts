@@ -50,7 +50,31 @@ function checklist(pdf: Pdf, name: string, items: string[]) {
 }
 
 // planner: a monthly Social Media and Marketing plan (no VFDA review checklist; its checklists are the VA's weeks).
-export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string; draft: boolean; planner?: boolean }): Promise<Uint8Array> {
+// review: what VFDA's check found on this exact card (gaps, answers that don't match, safety items).
+export type PdfReview = { critical: string[]; conflicts: string[]; notes: string[] };
+
+function reviewSection(pdf: Pdf, r: PdfReview) {
+  if (!r.critical.length && !r.conflicts.length && !r.notes.length) return;
+  pdf.heading("VFDA review: to go over with VFDA", { keep: 80 });
+  pdf.text("Found when this card was checked. None of these stop the card; VFDA will go over them with you.", { size: 10, color: muted, gap: 6 });
+  const group = (title: string, items: string[]) => {
+    if (!items.length) return;
+    pdf.text(title, { font: "bold", size: 11, gap: 4 });
+    pdf.bullets(items);
+  };
+  group("Safety items VFDA will help you set up", r.critical);
+  group("Answers that don't match", r.conflicts);
+  group("Gaps and notes", r.notes);
+}
+
+export async function cardPdf(input: {
+  card: CardDraft;
+  clinicName: string;
+  builderName: string;
+  draft: boolean;
+  planner?: boolean;
+  review?: PdfReview | null;
+}): Promise<Uint8Array> {
   const pdf = await Pdf.create({
     title: input.card.title,
     headerTitle: input.draft ? "Virtual Front Desk Academy  ·  DRAFT" : "Virtual Front Desk Academy",
@@ -69,6 +93,8 @@ export async function cardPdf(input: { card: CardDraft; clinicName: string; buil
   if (input.card.description.trim()) description(pdf, input.card.description);
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
   if (input.planner && lists.length) pdf.heading("VA checklist: tick each one when it's done", { keep: 60 });
-  for (const c of input.planner ? lists : [...lists, REVIEW]) checklist(pdf, c.name, c.items);
+  for (const c of lists) checklist(pdf, c.name, c.items);
+  if (input.review) reviewSection(pdf, input.review);
+  if (!input.planner) checklist(pdf, REVIEW.name, REVIEW.items);
   return pdf.save();
 }

@@ -495,6 +495,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         interviewHref={`${base}/b/${slug}`}
         isAdmin={!!asAdmin}
         planner={plan}
+        finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
       />
     </>
   );
