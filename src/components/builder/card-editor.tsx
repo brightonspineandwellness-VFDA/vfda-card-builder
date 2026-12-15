@@ -29,6 +29,7 @@ export function CardEditor({
   interviewHref,
   isAdmin,
   planner = false,
+  finished = null,
 }: {
   slug: string;
   clinicId?: string;
@@ -46,6 +47,8 @@ export function CardEditor({
   isAdmin: boolean;
   // A monthly Social Media and Marketing plan: ends as a PDF (no check, no Trello).
   planner?: boolean;
+  // The passing check for this card, if any: its safety items, mismatches and notes.
+  finished?: Quality | null;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -62,8 +65,9 @@ export function CardEditor({
   const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
   const [passed, setPassed] = useState(passedInitially);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const [critical, setCritical] = useState<string[]>([]);
-  const [notes, setNotes] = useState<string[]>([]);
+  const [critical, setCritical] = useState<string[]>(finished?.critical ?? []);
+  const [notes, setNotes] = useState<string[]>(finished?.notes ?? []);
+  const [conflicts, setConflicts] = useState<string[]>(finished?.conflicts ?? []);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
 
@@ -134,6 +138,7 @@ export function CardEditor({
         setUnlocked(r.data.unlocked);
         setCritical(r.data.quality.critical ?? []);
         setNotes(r.data.quality.notes ?? []);
+        setConflicts(r.data.quality.conflicts ?? []);
       } else setFailed(r.data.quality);
     });
   }
@@ -286,6 +291,16 @@ export function CardEditor({
                   </ul>
                 </Notice>
               )}
+              {conflicts.length > 0 && (
+                <Notice tone="warning" title="Answers that don't match">
+                  <p className="text-sm">VFDA will confirm these with you. They&apos;re listed on your PDF too.</p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {conflicts.map((c, n) => (
+                      <li key={n}>{c}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
               {notes.length > 0 && (
                 <Notice tone="info" title="Noted for VFDA review">
                   <p className="text-sm">These didn&apos;t stop your card. VFDA will go over them with you; you can also add detail any time and rebuild.</p>
@@ -309,7 +324,7 @@ export function CardEditor({
                 </Notice>
               )}
               <p className="text-sm text-muted">
-                VFDA checks your card. You only go back to the interview if most of it was skipped, the answers aren&apos;t real yet, or two answers contradict each other. Anything else is noted for VFDA and you can download your PDF.
+                VFDA checks your card, then you download your PDF. Gaps, answers that don&apos;t match and safety items are listed on the PDF for VFDA to go over with you.
               </p>
               <Button variant="hot" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}

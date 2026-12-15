@@ -7,7 +7,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { checkCard, type PracticeContext } from "@/lib/ai";
-import type { Builder, BuilderVersion, CardDraft, Interview, Quality, QualityIssue } from "@/lib/builders";
+import type { Builder, BuilderVersion, CardDraft, Interview, Quality } from "@/lib/builders";
 
 export const cardHash = (card: CardDraft) => createHash("sha256").update(JSON.stringify(card)).digest("hex").slice(0, 16);
 
@@ -26,15 +26,11 @@ function doctorWords(i: Interview) {
   return { answerWords: real.reduce((n, a) => n + words(a), 0), docWords: i.sop_text ? words(i.sop_text) : 0, junk: answers.length - real.length };
 }
 
-// What sends a doctor back to the interview (VFDA's rule; everything else finishes, with notes for VFDA):
-//   1. 60% or more of the card's parts skipped or "I don't know"
-//   2. no real answers (only throwaway answers like "test"). Uploading an SOP is optional and never
-//      required: an upload just counts as answers when there is one.
-//   3. answers that contradict each other
-// Many offices don't have a process yet: that's why they're building this. Thin parts and gaps
-// become notes for VFDA (and the card's VFDA Review section), not a wall.
-export const SKIPPED_SHARE = 0.6;
-export const QUALITY_RULES = 2; // bump when the rules change: older failed checks are run again
+// VFDA's rule: get as much from the doctor as possible, then let them finish. The only thing that
+// sends a doctor back to the interview is no real answers at all (only throwaway answers like "test").
+// Uploading an SOP is optional: an upload just counts as answers when there is one.
+// Gaps, answers that don't match, and safety items are listed on the PDF and sent to VFDA.
+export const QUALITY_RULES = 3; // bump when the rules change: older failed checks are run again
 
 export async function runQualityCheck(input: {
   builder: Builder;
@@ -74,28 +70,7 @@ export async function runQualityCheck(input: {
   const invented = r.invented.map((x) => x.trim()).filter(Boolean).slice(0, 10);
   const conflicts = r.conflicts.map((x) => x.trim()).filter(Boolean).slice(0, 6);
 
-  // Skipped or "I don't know": not answered, bare skips, or flagged as unknown.
-  const skipped = judged.filter((s) => s.verdict === "missing" || s.verdict === "flagged_for_vfda");
-  const tooManySkipped = v.sections.length > 0 && skipped.length / v.sections.length >= SKIPPED_SHARE;
-
-  if (tooManySkipped || conflicts.length) {
-    const issues: QualityIssue[] = [
-      ...conflicts.map((c) => ({ section: "Answers that don't match", problem: c })),
-      ...(tooManySkipped
-        ? skipped.map((s) => ({ section: titleOf(s.key), key: s.key, problem: s.problem || "Skipped or not known yet. Tell me roughly how your office handles it today, even if it's informal." }))
-        : []),
-    ];
-    const summary = [
-      tooManySkipped ? `${skipped.length} of the ${v.sections.length} parts were skipped or answered "I don't know".` : "",
-      conflicts.length ? "Some of your answers contradict each other." : "",
-      "A rough answer is fine: VFDA helps you fill in the rest.",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    return { rules: QUALITY_RULES, passed: false, card_hash: hash, at, issues, invented: [], summary, critical: critical.length ? critical : undefined };
-  }
-
-  // 3. Finished. What's still thin goes to VFDA as notes.
+  // 3. Finished. Gaps, mismatches and safety items go on the PDF and to VFDA; they never block.
   const notes = [
     ...judged
       .filter((s) => s.verdict === "thin" || s.verdict === "missing" || s.verdict === "flagged_for_vfda")
@@ -112,7 +87,8 @@ export async function runQualityCheck(input: {
     issues: [],
     invented,
     notes: notes.length ? notes : undefined,
+    conflicts: conflicts.length ? conflicts : undefined,
     critical: critical.length ? critical : undefined,
-    summary: notes.length || critical.length ? "Finished. A few items are noted for VFDA to go over with you." : "Finished: your card is complete.",
+    summary: notes.length || critical.length || conflicts.length ? "Finished. A few items are noted for VFDA to go over with you." : "Finished: your card is complete.",
   };
 }
