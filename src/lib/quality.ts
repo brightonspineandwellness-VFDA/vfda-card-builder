@@ -28,7 +28,8 @@ function doctorWords(i: Interview) {
 
 // What sends a doctor back to the interview (VFDA's rule; everything else finishes, with notes for VFDA):
 //   1. 60% or more of the card's parts skipped or "I don't know"
-//   2. no real answers (throwaway answers like "test", and no uploaded document)
+//   2. no real answers (only throwaway answers like "test"). Uploading an SOP is optional and never
+//      required: an upload just counts as answers when there is one.
 //   3. answers that contradict each other
 // Many offices don't have a process yet: that's why they're building this. Thin parts and gaps
 // become notes for VFDA (and the card's VFDA Review section), not a wall.
@@ -58,7 +59,7 @@ export async function runQualityCheck(input: {
       issues: [
         {
           section: "Your answers",
-          problem: `There aren't real answers to build from yet (${answerWords} words${junk ? `, ${junk} placeholder answers like "test"` : ""}). Answer in your own words, even roughly, or upload your current SOP.`,
+          problem: `There aren't real answers to build from yet (${answerWords} words${junk ? `, ${junk} placeholder answers like "test"` : ""}). Answer in your own words, even roughly. (Uploading an SOP is optional, only if you already have one.)`,
         },
       ],
       invented: [],
