@@ -41,7 +41,13 @@ export type Builder = {
   // Repeatable builders (the Office-Specific SOP Architect): one interview per SOP,
   // as many as the clinic needs. Outside the unlock chain of the core cards.
   repeatable: boolean;
+  // "planner": the bonus monthly planners (Flux, Kova), shown as Social Media and Marketing.
+  // Always repeatable, locked until VFDA opens them for a clinic, free-flowing chat, and they
+  // end in a PDF (no Trello push, no completeness check).
+  kind: "card" | "planner";
 };
+
+export const isPlanner = (b: Pick<Builder, "kind">) => b.kind === "planner";
 
 export type BuilderVersion = {
   id: string;
@@ -113,7 +119,7 @@ export type Clinic = {
   created_at: string;
 };
 
-const BUILDER_COLS = "id, slug, name, card_title, label_color, label_name, default_list, unlock_order, active, current_version_id, repeatable";
+const BUILDER_COLS = "id, slug, name, card_title, label_color, label_name, default_list, unlock_order, active, current_version_id, repeatable, kind";
 const VERSION_COLS = "id, builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source, created_at";
 const INTERVIEW_COLS =
   "id, clinic_id, builder_id, seq, status, messages, sections_done, sop_name, sop_text, card, trello_card_id, trello_card_url, quality, pushed_at, updated_at";

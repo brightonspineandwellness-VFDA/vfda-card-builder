@@ -28,6 +28,7 @@ export function CardEditor({
   lastCheck,
   interviewHref,
   isAdmin,
+  planner = false,
 }: {
   slug: string;
   clinicId?: string;
@@ -43,6 +44,8 @@ export function CardEditor({
   lastCheck: Quality | null;
   interviewHref: string;
   isAdmin: boolean;
+  // A monthly Social Media and Marketing plan: ends as a PDF (no check, no Trello).
+  planner?: boolean;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -65,7 +68,7 @@ export function CardEditor({
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    if (!pushEnabled) return;
+    if (!pushEnabled || planner) return;
     listTrelloLists(slug, clinicId).then((r) => {
       if (!r.ok) return setTrelloError(r.error);
       setTrelloLists(r.data);
@@ -73,7 +76,7 @@ export function CardEditor({
       const match = want ? r.data.find((l) => l.name.toLowerCase() === want) ?? r.data.find((l) => l.name.toLowerCase().startsWith(want)) : undefined;
       setListId((match ?? r.data[0])?.id ?? "");
     });
-  }, [slug, clinicId, defaultList, pushEnabled]);
+  }, [slug, clinicId, defaultList, pushEnabled, planner]);
 
   const load = (c: CardDraft, stillPassed = false) => {
     setPassed(stillPassed);
@@ -148,15 +151,19 @@ export function CardEditor({
   if (!card) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
-        <h2>Ready to build your card?</h2>
-        <p className="text-muted">I&apos;ll turn your answers into your card in VFDA&apos;s format. You can review and edit it, then Check &amp; finish and download your PDF. This takes about a minute.</p>
+        <h2>{planner ? "Ready to build your plan?" : "Ready to build your card?"}</h2>
+        <p className="text-muted">
+          {planner
+            ? "I'll gather everything you approved in the chat (strategy, calendar and every post or piece) into your monthly plan, with a weekly checklist for your VA. You can edit it, then download the PDF. This can take a couple of minutes."
+            : "I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish and download your PDF. This takes about a minute."}
+        </p>
         {message && (
           <Notice tone={message.tone} role="alert">
             <p>{message.text}</p>
           </Notice>
         )}
         <Button variant="hot" onClick={build} disabled={pending}>
-          {building ? "Building your card…" : "Build my card"}
+          {building ? (planner ? "Building your plan…" : "Building your card…") : planner ? "Build my plan" : "Build my card"}
         </Button>
       </div>
     );
@@ -166,10 +173,10 @@ export function CardEditor({
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
       <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2>Your card</h2>
+          <h2>{planner ? "Your plan" : "Your card"}</h2>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={build} disabled={pending}>
-              {building ? "Rebuilding…" : "Rebuild from my answers"}
+              {building ? "Rebuilding…" : planner ? "Rebuild from my chat" : "Rebuild from my answers"}
             </Button>
             <Button size="sm" variant="primary" onClick={save} disabled={pending || !dirty}>
               Save changes
@@ -181,14 +188,18 @@ export function CardEditor({
             <p>{message.text}</p>
           </Notice>
         )}
-        <Field label="Card title" htmlFor="title">
+        <Field label={planner ? "Plan title" : "Card title"} htmlFor="title">
           <input id="title" value={title} onChange={(e) => edit(setTitle)(e.target.value)} className="w-full" />
         </Field>
-        <Field label="Description" htmlFor="desc" helper="Markdown: ## for headings, ** for bold. [Doctor to confirm: …] marks anything you didn't cover.">
+        <Field
+          label={planner ? "The plan" : "Description"}
+          htmlFor="desc"
+          helper={planner ? "Markdown: ## and ### for headings, - for bullets, ** for bold." : "Markdown: ## for headings, ** for bold. [Doctor to confirm: …] marks anything you didn't cover."}
+        >
           <textarea id="desc" value={description} onChange={(e) => edit(setDescription)(e.target.value)} rows={16} className="w-full font-mono text-sm" />
         </Field>
         <div className="flex flex-col gap-3">
-          <h3>Checklists</h3>
+          <h3>{planner ? "VA weekly checklists" : "Checklists"}</h3>
           {lists.map((l, n) => (
             <div key={n} className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-line p-3">
               <div className="flex gap-2">
@@ -224,6 +235,27 @@ export function CardEditor({
         </div>
       </section>
 
+      {planner ? (
+        <aside className="flex w-full flex-col gap-4 lg:w-80">
+          <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-hot bg-surface p-5">
+            <h2>Your plan PDF</h2>
+            {dirty ? (
+              <p className="text-sm text-muted">Save your changes first, then download the PDF.</p>
+            ) : (
+              <a href={pdfHref} className={buttonClass("primary")} download>
+                Download PDF
+              </a>
+            )}
+            <p className="text-sm text-muted">Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done.</p>
+            <a href={interviewHref} className={buttonClass("ghost", "sm", "self-start")}>
+              ← Back to the chat
+            </a>
+            <a href={home} className={buttonClass("ghost", "sm", "self-start")}>
+              All cards
+            </a>
+          </div>
+        </aside>
+      ) : (
       <aside className="flex w-full flex-col gap-4 lg:w-80">
         <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-hot bg-surface p-5">
           <h2>Finish your card</h2>
@@ -403,6 +435,7 @@ export function CardEditor({
           )}
         </div>
       </aside>
+      )}
     </div>
   );
 }

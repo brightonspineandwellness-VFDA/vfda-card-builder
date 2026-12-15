@@ -1,7 +1,8 @@
 import "server-only";
 
 import { getCurrentUser } from "@/lib/auth";
-import { loadClinicAccess, resolveEntry, sopTitle } from "@/lib/access";
+import { loadClinicAccess, resolveEntry, runNoun, sopTitle } from "@/lib/access";
+import { isPlanner } from "@/lib/builders";
 import { cardPdf } from "@/lib/card-pdf";
 import { qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -26,9 +27,10 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   const card = entry.interview?.card;
   if (!card) return fail(404, "Build the card first.");
 
-  const draft = !qualityPassed(entry.interview);
-  const assignment = entry.builder.repeatable && entry.interview ? sopTitle(entry.interview) : entry.builder.name;
-  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft });
+  const planner = isPlanner(entry.builder);
+  const draft = !planner && !qualityPassed(entry.interview);
+  const assignment = entry.builder.repeatable && entry.interview ? sopTitle(entry.interview, runNoun(entry.builder)) : entry.builder.name;
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft, planner });
   const base =
     `VFDA - ${loaded.clinic.name} - ${assignment}${draft ? " - DRAFT" : ""}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")
