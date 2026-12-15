@@ -63,6 +63,7 @@ export function CardEditor({
   const [passed, setPassed] = useState(passedInitially);
   const [unlocked, setUnlocked] = useState<string | null>(null);
   const [critical, setCritical] = useState<string[]>([]);
+  const [notes, setNotes] = useState<string[]>([]);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
 
@@ -132,6 +133,7 @@ export function CardEditor({
         setPassed(true);
         setUnlocked(r.data.unlocked);
         setCritical(r.data.quality.critical ?? []);
+        setNotes(r.data.quality.notes ?? []);
       } else setFailed(r.data.quality);
     });
   }
@@ -260,12 +262,6 @@ export function CardEditor({
           {passed ? (
             <>
               <Notice tone="success" title="Card finished" role="status">
-                {critical.length > 0 && (
-                  <p>
-                    Some safety or privacy items still need VFDA&apos;s help before they go live. They&apos;re listed at the end of your card, and VFDA has been
-                    notified. You don&apos;t need to solve them on your own.
-                  </p>
-                )}
                 <p>
                   {unlocked ? (
                     <>
@@ -277,6 +273,29 @@ export function CardEditor({
                   </a>
                 </p>
               </Notice>
+              {critical.length > 0 && (
+                <Notice tone="warning" title="Safety items VFDA will help you set up">
+                  <p className="text-sm">
+                    These protect your patients and your practice. VFDA has been told and will go over them with you before your VA does this work. You
+                    don&apos;t need to solve them on your own.
+                  </p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {critical.map((c, n) => (
+                      <li key={n}>{c}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
+              {notes.length > 0 && (
+                <Notice tone="info" title="Noted for VFDA review">
+                  <p className="text-sm">These didn&apos;t stop your card. VFDA will go over them with you; you can also add detail any time and rebuild.</p>
+                  <ul className="list-disc pl-5 text-sm">
+                    {notes.map((c, n) => (
+                      <li key={n}>{c}</li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
               <a href={pdfHref} className={buttonClass("primary")} download>
                 Download PDF
               </a>
@@ -290,7 +309,7 @@ export function CardEditor({
                 </Notice>
               )}
               <p className="text-sm text-muted">
-                VFDA checks that every part of the card has enough real detail for your VA. If anything is missing, you go back to the interview to add it.
+                VFDA checks your card. You only go back to the interview if most of it was skipped, the answers aren&apos;t real yet, or two answers contradict each other. Anything else is noted for VFDA and you can download your PDF.
               </p>
               <Button variant="hot" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
@@ -311,13 +330,13 @@ export function CardEditor({
                     ))}
                     {failed.invented.length > 0 && (
                       <li>
-                        <strong>Not from your answers:</strong> {failed.invented.map((x) => `"${x}"`).join("; ")}
+                        <strong>Added by the builder, not from your answers:</strong> {failed.invented.map((x) => `"${x}"`).join("; ")}
                       </li>
                     )}
                   </ul>
                   <p className="text-sm">
-                    The builder has these questions waiting for you. If your office doesn&apos;t do something, say so in your own words
-                    (&quot;we don&apos;t do this&quot;). Then come back here: <strong>Rebuild from my answers</strong>, then{" "}
+                    The builder has these questions waiting for you. Rough answers are fine, and if your office doesn&apos;t have a process yet, just
+                    say so (&quot;we don&apos;t have a process for this&quot;). Then come back here: <strong>Rebuild from my answers</strong>, then{" "}
                     <strong>Check &amp; finish card</strong>, then <strong>Download PDF</strong>.
                   </p>
                   <p>

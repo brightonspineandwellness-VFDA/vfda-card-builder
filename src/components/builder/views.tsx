@@ -9,7 +9,7 @@ import { isPlanner } from "@/lib/builders";
 import { startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
-import { cardHash, qualityPassed } from "@/lib/quality";
+import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
@@ -484,7 +484,11 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         pdfHref={`${base}/b/${slug}/card/pdf`}
         passed={qualityPassed(entry.interview)}
         lastCheck={
-          entry.interview.quality && !entry.interview.quality.passed && entry.interview.card && entry.interview.quality.card_hash === cardHash(entry.interview.card)
+          entry.interview.quality &&
+          !entry.interview.quality.passed &&
+          entry.interview.quality.rules === QUALITY_RULES &&
+          entry.interview.card &&
+          entry.interview.quality.card_hash === cardHash(entry.interview.card)
             ? entry.interview.quality
             : null
         }

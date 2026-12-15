@@ -105,6 +105,8 @@ export type Quality = {
   overridden_by?: string;
   critical?: string[]; // critical gaps under the VFDA Mandatory Standards: VFDA is alerted, the card can still finish
   needs_review?: boolean; // the office doesn't do most of this card: VFDA reviews it with the doctor
+  rules?: number; // which check rules produced this (older failed results get re-checked)
+  notes?: string[]; // passed with gaps: what VFDA follows up on (thin parts, builder-added lines). Doesn't block.
 };
 
 export type Clinic = {
