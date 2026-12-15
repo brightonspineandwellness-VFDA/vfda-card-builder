@@ -38,7 +38,8 @@ Uploaded documents are kept as text only; ask doctors not to include patient det
 ## Bonus planners: Social Media and Marketing
 
 Run `supabase/add-planners.sql` once in the SQL Editor **before deploying this version** (it adds `builders.kind`,
-which the app now reads). It adds two monthly planners: **VFDA Flux** (social media) and **VFDA Kova** (internal marketing).
+which the app now reads). It adds four monthly planners: **VFDA Flux** (social media), **VFDA Kova** (internal marketing),
+**VFDA Beacon** (Google Business Profile) and **VFDA Axel** (referral partner outreach).
 
 - Doctors see them under **Social Media and Marketing**, locked until you click **Unlocked** for that clinic on its admin page.
 - Each run is one monthly plan ("Start a new plan"; "View my saved plans").

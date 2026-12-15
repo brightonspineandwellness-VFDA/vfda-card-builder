@@ -472,8 +472,8 @@ const PlanSchema = z.object({
     .describe("The VA's weekly checklists, in date order, then the doctor sign-off list if any"),
 });
 
-const PLAN_SYSTEM = `You compile one month's plan from a doctor's chat with a VFDA monthly planner (social media or internal
-marketing) at a chiropractic office. The result becomes a branded PDF the doctor keeps and the VA works from.
+const PLAN_SYSTEM = `You compile one month's plan from a doctor's chat with a VFDA monthly planner (social media, internal
+marketing, Google Business Profile or referral partner outreach) at a chiropractic office. The result becomes a branded PDF the doctor keeps and the VA works from.
 
 Compile, don't create: use the strategy, calendar and posts/pieces exactly as written and approved in the transcript, with
 every change the doctor asked for applied (the latest version wins). Never invent posts, pieces, dates, offers, prices,
@@ -485,13 +485,16 @@ events, links or claims that aren't in the transcript. Keep the planner's compli
   - "## Strategy": the agreed goals and content mix as bullets.
   - "## Monthly calendar": one bullet per date, in order: "<Day Mon D> · <pillar or goal> · <topic or piece> · <format or
     channel> · <CTA>" (add "· Owner: ..." when the plan has owners).
-  - "## Posts" (social media) or "## Pieces" (internal marketing): one "### <Day Mon D>: <short title>" per post or piece,
-    in date order, then its parts as bullets with bold labels exactly as written in the chat (e.g. **Hook:**, **Caption:**,
-    **Visual:**, **Hashtags:**, **CTA:**, **Platform notes:**; or **Channel:**, **Owner:**, **Subject:**, **Body:**, **Script:**).
-    Keep full captions and copy; don't shorten them.
+  - Any other agreed sections from the chat in the planner's own order, each under its own "##" heading (e.g. "## Profile
+    check", "## Outreach plan", "## Pipeline tracker", "## Review reply templates", "## Photo plan").
+  - "## Posts" (social media, Google posts), "## Pieces" (internal marketing) or "## Templates" (outreach): one
+    "### <Day Mon D or name>: <short title>" per post, piece or template, in date order where dated, then its parts as bullets
+    with bold labels exactly as written in the chat (e.g. **Hook:**, **Caption:**, **Visual:**, **Hashtags:**, **CTA:**,
+    **Platform notes:**; or **Channel:**, **Owner:**, **Subject:**, **Body:**, **Script:**). Keep full copy; don't shorten it.
   - "## Not written yet": calendar dates that were outlined but never written in the chat, if any. Omit if none.
-- checklists: one per week, named "Week N (Mon D – Mon D)", each item one line the VA ticks when that post/piece is done:
-  "<Day Mon D> · <platform or channel> · <short title>" (+ " · Owner: ..." when there are owners). Then, if any post/piece is
+- checklists: one per week, named "Week N (Mon D – Mon D)", each item one line the VA ticks when that post, piece or task
+  is done: "<Day Mon D> · <platform or channel> · <short title>" (+ " · Owner: ..." when there are owners). Include the
+  recurring weekly tasks the plan agreed (e.g. check reviews daily, update the tracker, send the weekly Insights summary). Then, if any post/piece is
   flagged for doctor sign-off, a final checklist "Doctor sign-off before posting" listing those items.
 - If the transcript has no approved posts/pieces yet, compile what exists (strategy, outline) and put every date under
   "## Not written yet".
