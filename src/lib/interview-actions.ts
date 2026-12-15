@@ -9,7 +9,7 @@ import { loadClinicAccess, nextCore, resolveEntry, sopKey, sopTitle, type Builde
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, checkScope, cleanCard, interviewTurn, type PracticeContext } from "@/lib/ai";
 import { getKnowledge, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
-import { cardHash, qualityPassed, runQualityCheck } from "@/lib/quality";
+import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -257,7 +257,7 @@ async function sendBackToInterview(ctx: Ctx, interview: Interview, quality: Qual
   const sectionsDone = interview.sections_done.filter((k) => !reopen.has(k));
   const first = v.sections.find((s) => !sectionsDone.includes(s.key));
   const lines = [
-    "Before this card is finished, your VA still needs more from you:",
+    "Before this card is finished, I need a bit more from you. Rough answers are fine: VFDA helps with the rest.",
     ...quality.issues.map((i) => `**${i.section}:** ${i.problem}`),
     ...(quality.invented.length ? [`**Lines I couldn't trace to your answers:** ${quality.invented.map((x) => `"${x}"`).join("; ")}. Tell me if they're right for your office, or what to use instead.`] : []),
     first ? `Let's start with ${first.title.toLowerCase()}: ${first.question}` : 'Answer the points above here, then click "Build my card" again.',
@@ -300,7 +300,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const card = interview.card;
   const last = interview.quality;
   // Same card as the last failed check: no new AI run.
-  if (!force && last && !last.passed && last.card_hash === cardHash(card)) {
+  if (!force && last && !last.passed && last.card_hash === cardHash(card) && last.rules === QUALITY_RULES) {
     const answeredSince = interview.messages.some((m) => m.role === "user" && m.at > last.at);
     if (answeredSince && !last.needs_review)
       return fail('You\'ve answered more since the last check, but the card hasn\'t changed. Click "Rebuild from my answers" first, then "Check & finish card".');
@@ -339,7 +339,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const unlocked = first && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
   if (first)
     void postToSlack(
-      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${admin}`,
+      `Card finished${quality.overridden_by ? ` (check overridden by ${quality.overridden_by})` : ""}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.${quality.notes?.length ? `\n${quality.notes.length} note${quality.notes.length === 1 ? "" : "s"} for VFDA:\n${quality.notes.map((n) => `• ${n}`).join("\n")}` : ""}\nTranscript and card: ${admin}`,
     );
   return { ok: true, data: { done: true, unlocked, quality } };
 }
