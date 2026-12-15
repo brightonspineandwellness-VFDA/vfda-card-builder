@@ -6,6 +6,8 @@
 --  2. Four planners, version 1 = the GPT Vault prompts adapted to this app:
 --     VFDA Flux (social media), VFDA Kova (internal marketing),
 --     VFDA Beacon (Google Business Profile), VFDA Axel (referral partner outreach).
+--  3. Open and Closing Daily: VFDA provides the end-of-day (EOD) report, so its last section no longer asks
+--     the doctor what the report contains (new builder version; earlier versions stay in history).
 begin;
 
 alter table public.builders add column if not exists kind text not null default 'card';
@@ -343,9 +345,39 @@ update public.builders b set current_version_id = v.id, updated_at = now()
 from public.builder_versions v
 where b.slug in ('flux', 'kova', 'beacon', 'axel') and v.builder_id = b.id and v.version = 1 and b.current_version_id is null;
 
+-- ---------------------------------------------------------------------------
+-- Open and Closing Daily: stop asking about EOD report content (VFDA provides it)
+-- ---------------------------------------------------------------------------
+
+insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
+select b.id,
+       (select max(x.version) from public.builder_versions x where x.builder_id = b.id) + 1,
+       v.blurb, v.welcome, v.scope,
+       (select jsonb_agg(
+                 case when s->>'key' = 'end-of-day-report-and-stats'
+                      then jsonb_build_object('key', s->>'key', 'title', 'Stats before log-off',
+                             'question', 'VFDA sets up your VA''s end-of-day report, so we won''t cover that here. Besides that report, does your VA update any stats or numbers before logging off? Where are they recorded?')
+                      else s end
+                 order by n)
+          from jsonb_array_elements(v.sections) with ordinality as t(s, n)),
+       v.system_prompt || E'\n\nVFDA END-OF-DAY REPORT: VFDA provides and trains the EOD report format. Never ask the doctor what the EOD report contains or how it is formatted, and never flag it as missing. On the card, write only "Send VFDA''s end-of-day report" plus any timing or recipient the doctor gave.',
+       'VFDA provides the EOD report: last section asks only about stats', 'edit'
+from public.builders b
+join public.builder_versions v on v.id = b.current_version_id
+where b.slug = 'open-and-closing'
+  and v.sections @> '[{"key": "end-of-day-report-and-stats"}]'::jsonb
+  and not exists (select 1 from public.builder_versions x where x.builder_id = b.id
+                  and x.note = 'VFDA provides the EOD report: last section asks only about stats');
+
+update public.builders b set current_version_id = v.id, updated_at = now()
+from public.builder_versions v
+where b.slug = 'open-and-closing' and v.builder_id = b.id
+  and v.note = 'VFDA provides the EOD report: last section asks only about stats'
+  and b.current_version_id is distinct from v.id;
+
 commit;
 
 select b.slug, b.name, b.kind, b.repeatable, b.active, b.unlock_order, v.version
 from public.builders b left join public.builder_versions v on v.id = b.current_version_id
-where b.kind = 'planner'
+where b.kind = 'planner' or b.slug = 'open-and-closing'
 order by b.unlock_order;
