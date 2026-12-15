@@ -13,9 +13,12 @@ import "server-only";
 // Repeatable builders (the Office-Specific SOP Architect) sit outside that chain:
 // open in either mode unless VFDA locks them, and each SOP is its own interview,
 // addressed by a card key "slug~N" (core cards: just "slug").
+//
+// Planners (Social Media and Marketing: Flux, Kova) are repeatable too (one plan per run),
+// but stay locked in either mode until VFDA opens them for the clinic.
 
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
-import { getClinic, getInterviews, getOverrides, getVersions, listBuilders } from "@/lib/builders";
+import { getClinic, getInterviews, getOverrides, getVersions, isPlanner, listBuilders } from "@/lib/builders";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
 
@@ -54,8 +57,9 @@ export function resolveEntry(access: BuilderAccess[], key: string): BuilderAcces
   return { ...entry, interview, status, key: sopKey(k.slug, k.seq) };
 }
 
-// A SOP's name for lists: its card title once built.
-export const sopTitle = (i: Interview) => i.card?.title?.trim() || `SOP ${i.seq} (in progress)`;
+// A SOP's (or plan's) name for lists: its card title once built.
+export const sopTitle = (i: Interview, noun = "SOP") => i.card?.title?.trim() || `${noun} ${i.seq} (in progress)`;
+export const runNoun = (b: Pick<Builder, "kind">) => (isPlanner(b) ? "Plan" : "SOP");
 
 export function computeAccess(
   clinic: Pick<Clinic, "unlock_mode">,
@@ -71,14 +75,14 @@ export function computeAccess(
     const override = overrides.get(builder.id) ?? null;
     const version = versions.get(builder.current_version_id ?? "") ?? null;
     if (builder.repeatable) {
-      const open = override !== "locked";
+      const open = isPlanner(builder) ? override === "open" : override !== "locked";
       return {
         builder,
         version,
         interview: null,
         override,
         status: open ? "open" : "locked",
-        waitingOn: open ? null : "VFDA will unlock this for you",
+        waitingOn: open ? null : isPlanner(builder) ? "VFDA unlocks this bonus planner for your office" : "VFDA will unlock this for you",
         sops: interviews.filter((i) => i.builder_id === builder.id),
         key: builder.slug,
       };

@@ -49,7 +49,8 @@ function checklist(pdf: Pdf, name: string, items: string[]) {
   }
 }
 
-export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string; draft: boolean }): Promise<Uint8Array> {
+// planner: a monthly Social Media and Marketing plan (no VFDA review checklist; its checklists are the VA's weeks).
+export async function cardPdf(input: { card: CardDraft; clinicName: string; builderName: string; draft: boolean; planner?: boolean }): Promise<Uint8Array> {
   const pdf = await Pdf.create({
     title: input.card.title,
     headerTitle: input.draft ? "Virtual Front Desk Academy  ·  DRAFT" : "Virtual Front Desk Academy",
@@ -67,6 +68,7 @@ export async function cardPdf(input: { card: CardDraft; clinicName: string; buil
     });
   if (input.card.description.trim()) description(pdf, input.card.description);
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
-  for (const c of [...lists, REVIEW]) checklist(pdf, c.name, c.items);
+  if (input.planner && lists.length) pdf.heading("VA checklist: tick each one when it's done", { keep: 60 });
+  for (const c of input.planner ? lists : [...lists, REVIEW]) checklist(pdf, c.name, c.items);
   return pdf.save();
 }

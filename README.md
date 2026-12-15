@@ -35,6 +35,17 @@ Same stack as vfda-va-quiz: Next.js 16, React 19, Tailwind 4, Supabase (magic-li
 Builder prompts and knowledge files are only ever read on the server; doctors' browsers never receive them.
 Uploaded documents are kept as text only; ask doctors not to include patient details.
 
+## Bonus planners: Social Media and Marketing
+
+Run `supabase/add-planners.sql` once in the SQL Editor **before deploying this version** (it adds `builders.kind`,
+which the app now reads). It adds two monthly planners: **VFDA Flux** (social media) and **VFDA Kova** (internal marketing).
+
+- Doctors see them under **Social Media and Marketing**, locked until you click **Unlocked** for that clinic on its admin page.
+- Each run is one monthly plan ("Start a new plan"; "View my saved plans").
+- Free-flowing chat (no sections, no scope check), using the builder's prompt, the clinic's finished core cards and the
+  Mandatory Standards. "Build my plan PDF" compiles what was approved in the chat into a branded PDF with a weekly VA
+  checklist. No Trello push, no completeness check. Edit their prompts under Builders like any other.
+
 ## VFDA references (interview method and standards)
 
 `references/VFDA-Master-Interviewer-V2.1.md` (how builders interview) and `references/VFDA-Mandatory-Standards-V1.0.md`

@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/builder/card-editor";
 import { Chat } from "@/components/builder/chat";
+import { PlannerChat } from "@/components/builder/planner-chat";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, parseKey, resolveEntry, sopKey, sopTitle, statusLabel, type BuilderAccess } from "@/lib/access";
+import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, statusLabel, type BuilderAccess } from "@/lib/access";
+import { isPlanner } from "@/lib/builders";
 import { startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
@@ -32,7 +34,9 @@ function AdminBanner({ clinicId, clinicName }: { clinicId: string; clinicName: s
 export async function DoctorHomeView({ clinicId, base, asAdmin, doctorName }: View & { doctorName?: string }) {
   const loaded = await loadClinicAccess(createAdminClient(), clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
-  const { clinic, access } = loaded;
+  const { clinic, access: all } = loaded;
+  const access = all.filter((a) => !isPlanner(a.builder));
+  const planners = all.filter((a) => isPlanner(a.builder));
   const core = access.filter((a) => !a.builder.repeatable);
   const done = core.filter((a) => a.status === "pushed").length;
   return (
@@ -81,7 +85,66 @@ export async function DoctorHomeView({ clinicId, base, asAdmin, doctorName }: Vi
           )}
         </ul>
       )}
+
+      {planners.length > 0 && (
+        <section aria-labelledby="planners-heading" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-semibold text-hot">Bonus · Advanced</span>
+            <h2 id="planners-heading" className="text-[1.75rem] leading-tight font-bold">
+              Social Media and Marketing
+            </h2>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">Monthly planners: a new plan every month, finished as a PDF your VA works from.</p>
+          </div>
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]">
+            {planners.map((a) => (
+              <PlannerCard key={a.builder.id} a={a} base={base} clinicId={asAdmin ? clinicId : undefined} />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
+  );
+}
+
+// A bonus monthly planner on the cards page: "Start a new plan" and the clinic's saved plans.
+function PlannerCard({ a, base, clinicId }: { a: BuilderAccess; base: string; clinicId?: string }) {
+  const locked = a.status === "locked";
+  const latest = [...a.sops].sort((x, y) => y.seq - x.seq)[0];
+  return (
+    <li className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+      <div className="flex items-center justify-between gap-2">
+        <LabelChip color={a.builder.label_color} name={a.builder.label_name} />
+        <span className={`text-xs font-semibold ${locked ? "text-muted" : "text-accent"}`}>
+          {locked ? "Locked" : a.sops.length ? `${a.sops.length} plan${a.sops.length === 1 ? "" : "s"}` : "Unlocked"}
+        </span>
+      </div>
+      <h3 className={`text-xl leading-snug ${locked ? "text-muted" : ""}`}>{a.builder.name}</h3>
+      <p className="text-sm leading-relaxed text-muted">{a.version?.blurb}</p>
+      <div className="mt-auto flex flex-col gap-2 pt-1">
+        {locked ? (
+          <p className="rounded-[var(--radius-control)] bg-surface-muted px-3 py-3 text-center text-sm text-muted">{a.waitingOn}</p>
+        ) : (
+          <>
+            {latest && latest.status !== "pushed" ? (
+              <ButtonLink href={`${base}/b/${sopKey(a.builder.slug, latest.seq)}`} variant="hot" className="w-full">
+                Continue {sopTitle(latest, "Plan")}
+              </ButtonLink>
+            ) : (
+              <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
+                <Button type="submit" variant="primary" className="w-full">
+                  Start a new plan
+                </Button>
+              </form>
+            )}
+            {a.sops.length > 0 && (
+              <a href={`${base}/b/${a.builder.slug}`} className="text-center text-sm font-semibold text-foreground underline-offset-2 hover:underline">
+                View my saved plans
+              </a>
+            )}
+          </>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -218,32 +281,38 @@ function RepeatableCard({ a, base, clinicId }: { a: BuilderAccess; base: string;
 // "View my saved SOPs": every SOP this clinic has, newest first.
 function SavedSops({ entry, base, clinicId, banner }: { entry: BuilderAccess; base: string; clinicId?: string; banner: React.ReactNode }) {
   const sops = [...entry.sops].sort((x, y) => y.seq - x.seq);
+  const plan = isPlanner(entry.builder);
+  const noun = runNoun(entry.builder);
   return (
     <>
       {banner}
       <PageHeader
-        title="Your saved SOPs"
+        title={plan ? `Your saved plans: ${entry.builder.name}` : "Your saved SOPs"}
         breadcrumbs={[{ label: "Your cards", href: base }, { label: entry.builder.name }]}
         badge={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
         actions={
           entry.status !== "locked" && (
             <form action={startSopAction.bind(null, entry.builder.slug, clinicId, base)}>
               <Button type="submit" variant="primary">
-                Create a new SOP
+                {plan ? "Start a new plan" : "Create a new SOP"}
               </Button>
             </form>
           )
         }
       />
       {sops.length === 0 ? (
-        <EmptyState title="No SOPs yet">Create your first SOP to document a task in your office.</EmptyState>
+        plan ? (
+          <EmptyState title="No plans yet">Start your first monthly plan.</EmptyState>
+        ) : (
+          <EmptyState title="No SOPs yet">Create your first SOP to document a task in your office.</EmptyState>
+        )
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-[var(--radius-card)] border border-line bg-surface">
           {sops.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <span>
                 <a className={linkClass} href={`${base}/b/${sopKey(entry.builder.slug, i.seq)}`}>
-                  {sopTitle(i)}
+                  {sopTitle(i, noun)}
                 </a>
                 <span className="block text-xs text-muted">Last updated {new Date(i.updated_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}</span>
               </span>
@@ -251,7 +320,7 @@ function SavedSops({ entry, base, clinicId, banner }: { entry: BuilderAccess; ba
                 <StatusBadge label={i.status === "pushed" ? "Done" : "In progress"} />
                 {i.card && (
                   <a className={`${linkClass} text-sm`} href={`${base}/b/${sopKey(entry.builder.slug, i.seq)}/card`}>
-                    Card and PDF
+                    {plan ? "Plan and PDF" : "Card and PDF"}
                   </a>
                 )}
               </span>
@@ -271,7 +340,7 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
   if (loaded && listOf) {
     if (listOf.status === "locked" && !asAdmin)
       return (
-        <Notice tone="info" title="The SOP Architect is locked">
+        <Notice tone="info" title={`${listOf.builder.name} is locked`}>
           <p>{listOf.waitingOn}.</p>
         </Notice>
       );
@@ -282,9 +351,11 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
-  const title = sop ? `${entry.builder.name}: ${sopTitle(sop)}` : entry.builder.name;
+  const plan = isPlanner(entry.builder);
+  const noun = runNoun(entry.builder);
+  const title = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
   const crumbs = sop
-    ? [{ label: "Your cards", href: base }, { label: "Saved SOPs", href: `${base}/b/${entry.builder.slug}` }, { label: sopTitle(sop) }]
+    ? [{ label: "Your cards", href: base }, { label: plan ? "Saved plans" : "Saved SOPs", href: `${base}/b/${entry.builder.slug}` }, { label: sopTitle(sop, noun) }]
     : [{ label: "Your cards", href: base }, { label: title }];
   const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
 
@@ -304,6 +375,29 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
 
   const interview = await ensureInterview(db, clinicId, entry, userId);
   const sections = entry.version.sections;
+  if (plan)
+    return (
+      <>
+        {banner}
+        <OptionBHeader
+          back={{ href: `${base}/b/${entry.builder.slug}`, label: "Saved plans" }}
+          title={sop ? sopTitle(sop, noun) : entry.builder.name}
+          sub={`${entry.builder.name} · one month per plan · your chat saves as you go`}
+          chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
+        />
+        <PlannerChat
+          slug={slug}
+          clinicId={asAdmin ? clinicId : undefined}
+          home={base}
+          plannerName={entry.builder.name}
+          welcome={entry.version.welcome}
+          doctorName={doctorName}
+          initial={{ messages: interview.messages, sectionsDone: interview.sections_done, allDone: false, sopName: interview.sop_name }}
+          planHref={`${base}/b/${slug}/card`}
+          hasPlan={!!interview.card}
+        />
+      </>
+    );
   return (
     <>
       {banner}
@@ -351,8 +445,10 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
-  const name = sop ? `${entry.builder.name}: ${sopTitle(sop)}` : entry.builder.name;
-  const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: "Card" }];
+  const plan = isPlanner(entry.builder);
+  const noun = runNoun(entry.builder);
+  const name = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
+  const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: plan ? "Plan" : "Card" }];
   if ((entry.status === "locked" && !asAdmin) || !entry.interview) {
     return (
       <>
@@ -370,9 +466,9 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
       <OptionBHeader
-        back={{ href: `${base}/b/${slug}`, label: "Back to the interview" }}
-        title={sop ? sopTitle(sop) : entry.builder.card_title}
-        sub="Review and edit your card, then Check & finish and download your PDF."
+        back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
+        title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
+        sub={plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
       <CardEditor
@@ -394,6 +490,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         }
         interviewHref={`${base}/b/${slug}`}
         isAdmin={!!asAdmin}
+        planner={plan}
       />
     </>
   );
