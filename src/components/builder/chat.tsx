@@ -186,7 +186,7 @@ export function Chat({
                 <li key={s.key} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${now ? "bg-hot-soft" : ""}`}>
                   <span
                     aria-hidden="true"
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold ${done ? "border-accent bg-accent text-white" : now ? "border-hot bg-surface text-hot" : "border-line bg-surface"}`}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold ${done ? "border-accent bg-accent text-primary-fg" : now ? "border-hot bg-surface text-hot" : "border-line bg-surface"}`}
                   >
                     {done ? "✓" : now ? "•" : ""}
                   </span>
@@ -221,7 +221,7 @@ export function Chat({
           aria-live="polite"
           tabIndex={0}
           aria-label="Conversation"
-          className="flex max-h-[62vh] min-h-[420px] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-[var(--radius-card)] border border-line bg-[#FBFAF7] p-3 sm:p-4"
+          className="flex max-h-[62vh] min-h-[420px] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-[var(--radius-card)] border border-line bg-surface-zebra p-3 sm:p-4"
         >
           <article className="flex flex-col gap-1.5 rounded-[var(--radius-card)] bg-primary-soft px-5 py-4">
             <span className="text-xs font-bold text-info">Card builder</span>
@@ -318,7 +318,7 @@ export function Chat({
 
       {/* Right: the card taking shape */}
       <aside className="order-3 flex flex-col gap-3.5">
-        <section aria-label="Captured so far" className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-primary p-5 text-white">
+        <section aria-label="Captured so far" className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-feature p-5 text-white border border-line">
           <span className="text-xs font-bold tracking-wider text-[#C3C7DA] uppercase">Card taking shape</span>
           {capturedAll.length ? (
             <>
@@ -328,7 +328,7 @@ export function Chat({
               </span>
               <ul className="flex flex-col gap-2">
                 {capturedAll.slice(-8).map((c, n) => (
-                  <li key={n} className="rounded-xl bg-[#1F2752] px-3 py-2 text-[0.8125rem] leading-snug">
+                  <li key={n} className="rounded-xl bg-feature-item px-3 py-2 text-[0.8125rem] leading-snug">
                     {c}
                   </li>
                 ))}

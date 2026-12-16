@@ -94,7 +94,7 @@ export function PlannerChat({
           aria-live="polite"
           tabIndex={0}
           aria-label="Conversation"
-          className="flex max-h-[68vh] min-h-[460px] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-[var(--radius-card)] border border-line bg-[#FBFAF7] p-3 sm:p-4"
+          className="flex max-h-[68vh] min-h-[460px] flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-[var(--radius-card)] border border-line bg-surface-zebra p-3 sm:p-4"
         >
           <article className="flex flex-col gap-1.5 rounded-[var(--radius-card)] bg-primary-soft px-5 py-4">
             <span className="text-xs font-bold text-info">{short}</span>
@@ -144,7 +144,7 @@ export function PlannerChat({
       </section>
 
       <aside className="flex flex-col gap-3.5">
-        <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-primary p-5 text-white">
+        <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-feature p-5 text-white border border-line">
           <span className="text-xs font-bold tracking-wider text-[#C3C7DA] uppercase">How it works</span>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-[#E4E6F0]">
             <li>Pick the month and answer the questions</li>
