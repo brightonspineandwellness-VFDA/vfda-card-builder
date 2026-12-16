@@ -10,6 +10,7 @@ import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
+import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { HIRE, QUIZ_WEEKS, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
@@ -73,31 +74,6 @@ function SectionHead({ kicker, title, note, sub, plainNote }: { kicker: string; 
   );
 }
 
-// One checklist line: a submit button that ticks the step on or off.
-function StepRow({ step, done, next, open, action, canUndo = true }: { step: Step; done: boolean; next: boolean; open: boolean; action: () => Promise<void>; canUndo?: boolean }) {
-  const can = (done && canUndo) || (!done && open);
-  return (
-    <form action={action}>
-      <button
-        type="submit"
-        disabled={!can}
-        aria-pressed={done}
-        className="flex min-h-[34px] w-full items-center gap-3 text-left disabled:cursor-not-allowed"
-        style={{ background: "transparent", border: 0, padding: 0, cursor: can ? "pointer" : "not-allowed" }}
-      >
-        <span
-          aria-hidden="true"
-          className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
-          style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
-        >
-        </span>
-        <span title={step.real} style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>
-          {step.name}
-        </span>
-      </button>
-    </form>
-  );
-}
 
 // One week's quizzes (from the quiz app), as they're done: retaken, and the doctor report PDF (no scores).
 function QuizList({ vas, week }: { vas: QuizVa[]; week: number }) {
