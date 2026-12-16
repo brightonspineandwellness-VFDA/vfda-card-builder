@@ -6,29 +6,39 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { loadClinicAccess } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
-import { isPlanner } from "@/lib/builders";
-import { ALL_STEP_KEYS, getClinicSteps, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { isCore } from "@/lib/builders";
+import { clinicQuizzes } from "@/lib/quiz-app";
+import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, SHADOW_KEYS, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function toggleStepAction(stepKey: string, clinicId: string | undefined, base: string) {
+// back: the page to refresh, when it isn't the dashboard (the Shadow page).
+export async function toggleStepAction(stepKey: string, clinicId: string | undefined, base: string, back?: string) {
   const user = await getCurrentUser();
   if (!user?.role) redirect("/login");
   const cid = user.role === "doctor" ? user.clinicId : clinicId;
   if (!cid || !UUID.test(cid)) redirect("/");
   if (base !== "/doctor" && base !== `/admin/clinics/${cid}/doctor-view`) redirect("/");
   if (!ALL_STEP_KEYS.has(stepKey)) redirect(base);
+  if (back !== undefined && back !== `${base}/shadow`) back = undefined;
 
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, cid);
   if (!loaded) redirect(base);
-  const core = loaded.access.filter((a) => !a.builder.repeatable && !isPlanner(a.builder));
+  const core = loaded.access.filter((a) => isCore(a.builder));
   const done = await getClinicSteps(db, cid);
   const stage1Done = core.length > 0 && core.every((a) => a.status === "pushed");
   const stage2Done = STAGE2_KEYS.every((k) => done.has(k));
   // A step can only be ticked once its stage is open (unticking is always allowed).
-  const open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
+  let open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
+  const si = SHADOW_KEYS.indexOf(stepKey);
+  if (si >= 0) {
+    // Shadow: one day at a time, after field training (all quizzes). Only the last passed day can be unpassed.
+    const passed = SHADOW_KEYS.filter((k) => done.has(k)).length;
+    if (done.has(stepKey) && si !== passed - 1) redirect(back ?? base);
+    open = si === passed && SHADOW_KEYS.slice(0, si).every((k) => done.has(k)) && fieldTrainingDone(await clinicQuizzes(db, cid));
+  }
 
   if (done.has(stepKey)) {
     const { error } = await db.from("clinic_steps").delete().eq("clinic_id", cid).eq("step_key", stepKey);
@@ -38,4 +48,5 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
     if (error) console.error("tick step:", error.message);
   }
   revalidatePath(base);
+  if (back) revalidatePath(back);
 }

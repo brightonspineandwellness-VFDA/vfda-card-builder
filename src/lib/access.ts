@@ -18,7 +18,7 @@ import "server-only";
 // but stay locked in either mode until VFDA opens them for the clinic.
 
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
-import { getClinic, getInterviews, getOverrides, getVersions, isPlanner, listBuilders } from "@/lib/builders";
+import { getClinic, getInterviews, getOverrides, getVersions, isCore, isHandbook, isPlanner, listBuilders } from "@/lib/builders";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
 
@@ -70,7 +70,7 @@ export function computeAccess(
 ): BuilderAccess[] {
   const repeatable = new Set(builders.filter((b) => b.repeatable).map((b) => b.id));
   const byBuilder = new Map(interviews.filter((i) => !repeatable.has(i.builder_id) && i.seq === 1).map((i) => [i.builder_id, i]));
-  const chain = builders.filter((b) => !b.repeatable);
+  const chain = builders.filter((b) => isCore(b));
   return builders.map((builder) => {
     const override = overrides.get(builder.id) ?? null;
     const version = versions.get(builder.current_version_id ?? "") ?? null;
@@ -88,6 +88,13 @@ export function computeAccess(
       };
     }
     const interview = byBuilder.get(builder.id) ?? null;
+    if (isHandbook(builder)) {
+      // Standing Orders: one handbook per office, open unless VFDA locks it.
+      const open = override !== "locked";
+      const started = !!interview && (interview.status === "pushed" || interview.messages.some((m) => m.role === "user"));
+      const status: CardStatus = !open ? "locked" : interview?.status === "pushed" ? "pushed" : started ? "in_progress" : "open";
+      return { builder, version, interview, override, status, waitingOn: open ? null : "VFDA will unlock this for you", sops: [], key: builder.slug };
+    }
     const n = chain.indexOf(builder);
     const prev = n > 0 ? chain[n - 1] : null;
     const prevPushed = !prev || byBuilder.get(prev.id)?.status === "pushed";
@@ -112,7 +119,7 @@ export function computeAccess(
 
 // The next core card after this one (for "Unlocked: ..." messages).
 export const nextCore = (access: BuilderAccess[], builderId: string) => {
-  const chain = access.filter((a) => !a.builder.repeatable);
+  const chain = access.filter((a) => isCore(a.builder));
   const n = chain.findIndex((a) => a.builder.id === builderId);
   return n >= 0 ? (chain[n + 1] ?? null) : null;
 };

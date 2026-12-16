@@ -1,4 +1,5 @@
 import "server-only";
+import type { Db } from "@/lib/builders";
 
 // Quiz results from the VFDA VA Quiz app (vfda-va-quiz.vercel.app), shown on the doctor's
 // dashboard under Field training. The quiz app finds the office by its doctors' emails.
@@ -37,6 +38,16 @@ export async function getQuizReports(emails: string[]): Promise<QuizVa[]> {
   } catch (e) {
     // The dashboard never waits on or breaks because of the quiz app.
     console.error("quiz app reports:", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+// A clinic's VA quizzes: the quiz app finds the office by its doctors' emails.
+export async function clinicQuizzes(db: Db, clinicId: string): Promise<QuizVa[]> {
+  try {
+    const { data } = await db.from("profiles").select("email").eq("clinic_id", clinicId).eq("role", "doctor");
+    return await getQuizReports(((data ?? []) as { email: string }[]).map((d) => d.email));
+  } catch {
     return [];
   }
 }

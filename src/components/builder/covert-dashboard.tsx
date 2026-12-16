@@ -11,7 +11,7 @@ import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
 import type { QuizVa } from "@/lib/quiz-app";
-import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
+import { HIRE, QUIZ_WEEKS, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -74,8 +74,8 @@ function SectionHead({ kicker, title, note, sub, plainNote }: { kicker: string; 
 }
 
 // One checklist line: a submit button that ticks the step on or off.
-function StepRow({ step, done, next, open, action }: { step: Step; done: boolean; next: boolean; open: boolean; action: () => Promise<void> }) {
-  const can = done || open;
+function StepRow({ step, done, next, open, action, canUndo = true }: { step: Step; done: boolean; next: boolean; open: boolean; action: () => Promise<void>; canUndo?: boolean }) {
+  const can = (done && canUndo) || (!done && open);
   return (
     <form action={action}>
       <button
@@ -154,7 +154,8 @@ export function CovertDashboard({
   quizzes?: QuizVa[]; // the VA's quiz results from the quiz app
   deadDrop?: { id: string; name: string; created_at: string }[]; // the clinic's Dead Drop files
 }) {
-  const core = access.filter((a) => !a.builder.repeatable && a.builder.kind !== "planner");
+  const core = access.filter((a) => !a.builder.repeatable && a.builder.kind === "card");
+  const handbook = access.find((a) => a.builder.kind === "handbook");
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
   const planners = access.filter((a) => a.builder.kind === "planner");
 
@@ -164,9 +165,13 @@ export function CovertDashboard({
   const s2Done = s2 === STAGE2_KEYS.length;
   const hired = steps.has(HIRE.key);
   // A training week is cleared when a VA has taken all its quizzes.
-  const weekDone = (week: number) => quizzes.some((v) => v.quizzes.filter((q) => q.week === week).length >= QUIZZES_PER_WEEK);
+  const weekDone = (week: number) => weekDoneOf(quizzes, week);
   const ob = QUIZ_WEEKS.filter((w) => weekDone(w.week)).length;
   const s3 = (hired ? 1 : 0) + ob;
+  // Shadow (Monthly ops): Viktor's 30-day Show Me path, opens when field training is done.
+  const shadowOpen = ob === QUIZ_WEEKS.length;
+  const shadowPassed = SHADOW_KEYS.filter((k) => steps.has(k)).length;
+  const shadowDone = shadowPassed === SHADOW_KEYS.length;
   const s3Total = 1 + QUIZ_WEEKS.length;
   const s3Done = s3 === s3Total;
 
@@ -408,28 +413,51 @@ export function CovertDashboard({
             </li>
           );
         })}
-        {/* Standing Orders: the employee handbook builder. The builder itself isn't built yet, so the button opens a note. */}
+        {/* Standing Orders: the employee handbook builder (supabase/add-standing-orders.sql). */}
         <li className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
           <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
             <span>EQUIPMENT 0{labs.length + 1}</span>
-            <span>OPEN</span>
+            <span>{handbook?.status === "locked" ? "SEALED" : handbook?.status === "pushed" ? "ON FILE" : "OPEN"}</span>
           </div>
           <div>
             <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>EMPLOYEE HANDBOOK</div>
             <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>Standing Orders</h3>
           </div>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Start from field-tested examples. Finish with a handbook that is all yours.</p>
-          <details className="mt-auto">
-            <summary
-              className="flex h-12 cursor-pointer list-none items-center justify-center rounded [&::-webkit-details-marker]:hidden"
-              style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
-            >
-              BUILD YOUR HANDBOOK
-            </summary>
-            <p className="mt-2.5 text-center" style={{ fontSize: 14, color: "#c3cad6" }}>
-              VFDA is loading the field-tested examples. Your handbook builder opens here soon.
-            </p>
-          </details>
+          <div className="mt-auto flex flex-col gap-2.5">
+            {handbook && handbook.status !== "locked" ? (
+              <>
+                <a
+                  href={`${base}/b/${handbook.builder.slug}`}
+                  className="flex h-12 items-center justify-center rounded no-underline"
+                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                >
+                  {handbook.status === "pushed" ? "UPDATE YOUR HANDBOOK" : handbook.status === "in_progress" ? "CONTINUE YOUR HANDBOOK" : "BUILD YOUR HANDBOOK"}
+                </a>
+                {handbook.interview?.card && (
+                  <a href={`${base}/b/${handbook.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                    View my drafts
+                  </a>
+                )}
+              </>
+            ) : handbook ? (
+              <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
+                {(handbook.waitingOn ?? "Locked").toUpperCase()}
+              </div>
+            ) : (
+              <details>
+                <summary
+                  className="flex h-12 cursor-pointer list-none items-center justify-center rounded [&::-webkit-details-marker]:hidden"
+                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                >
+                  BUILD YOUR HANDBOOK
+                </summary>
+                <p className="mt-2.5 text-center" style={{ fontSize: 14, color: "#c3cad6" }}>
+                  VFDA is loading the field-tested examples. Your handbook builder opens here soon.
+                </p>
+              </details>
+            )}
+          </div>
         </li>
           </ul>
         </>
@@ -561,12 +589,23 @@ export function CovertDashboard({
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>
                 Your first 30 days live. We hand off, then shadow: your asset is tested in the field until they are solid.
               </p>
-              <div className="mt-auto" style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>
-                STARTS AT HANDOFF
+              <div className="mt-auto flex flex-col gap-2">
+                {shadowOpen ? (
+                  <a
+                    href={`${base}/shadow`}
+                    className="flex h-12 items-center justify-center rounded no-underline"
+                    style={shadowDone ? { border: "1px solid #22c55e", color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" } : { background: "#22c55e", color: "#04140a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" }}
+                  >
+                    {shadowDone ? "SHADOW COMPLETE ✓" : shadowPassed ? "CONTINUE SHADOW" : "OPEN SHADOW"}
+                  </a>
+                ) : null}
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>
+                  {shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DEMOS PASSED` : "STARTS WHEN FIELD TRAINING IS DONE"}
+                </div>
               </div>
               <span className="self-start">
                 <Stamp color={GRN} rotate={-6} size={11}>
-                  DAYS 1-30
+                  {shadowDone ? "CLEARED" : "DAYS 1-30"}
                 </Stamp>
               </span>
             </li>
@@ -629,6 +668,88 @@ export function CovertDashboard({
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+// Shadow: the VA's first 30 days live (Viktor's Show Me Path). One demo a day, passed by the doctor; each pass unlocks the next.
+export function ShadowView({ clinicName, steps, base, clinicId, open }: { clinicName: string; steps: Set<string>; base: string; clinicId?: string; open: boolean }) {
+  const passed = SHADOW_KEYS.filter((k) => steps.has(k)).length;
+  const done = passed === SHADOW_KEYS.length;
+  const nextKey = open && !done ? SHADOW_KEYS[passed] : null;
+  const lastKey = passed ? SHADOW_KEYS[passed - 1] : null;
+  const back = `${base}/shadow`;
+  return (
+    <div className={`${oswald.variable} ${mono.variable} pb-20`} style={{ color: "#e6e9ee", fontFamily: "var(--font-inter), Inter, system-ui, sans-serif" }}>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b py-5" style={{ borderColor: LINE, ...MONO, fontSize: 13, letterSpacing: "0.08em" }}>
+        <a href={base} className="no-underline hover:underline" style={{ color: "#e6e9ee", fontWeight: 600 }}>
+          ← COVERT OPERATIONS
+        </a>
+        <div style={{ color: DIM }}>AGENT FILE: {clinicName.toUpperCase()} · SHADOW</div>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-6 pt-14 pb-8">
+        <div className="max-w-[640px]">
+          <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#4ade80" }}>MONTHLY OPS · HANDOFF · DAYS 1-30</div>
+          <h1 className="mt-4" style={{ ...OSW, fontWeight: 700, fontSize: 72, lineHeight: 0.95 }}>
+            Shadow
+          </h1>
+          <p className="mt-5" style={{ fontSize: 18, lineHeight: 1.55, color: "#aab3c2" }}>
+            Your first 30 days live. One demo a day: your asset posts a short Loom in your end-of-day Slack channel. Watch it, then pass it here. Each pass unlocks the next day.
+          </p>
+          <p className="mt-3" style={{ fontSize: 15, lineHeight: 1.5, color: DIM }}>
+            Already proven in Trello or a Loom? Pass it and move on. A pass is knowledge only: live phones, kiosk and payments still need their own sign-off.
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-3">
+          <div style={{ ...OSW, fontWeight: 700, fontSize: 64, lineHeight: 1 }}>
+            {passed}
+            <span style={{ fontSize: 32, color: DIM }}>/{SHADOW_KEYS.length}</span>
+          </div>
+          <Stamp color={done ? GRN : open ? RED : DIM} rotate={-4} size={12}>
+            {done ? "SHADOW COMPLETE" : open ? "DEMOS PASSED" : "SEALED"}
+          </Stamp>
+        </div>
+      </div>
+      {!open && (
+        <div className="mb-6 rounded-md border px-7 py-5" style={{ background: PANEL, borderColor: LINE, ...MONO, fontSize: 13, letterSpacing: "0.08em", color: DIM }}>
+          SEALED UNTIL FIELD TRAINING IS DONE: ALL {QUIZ_WEEKS.length * 5} QUIZZES TAKEN.
+        </div>
+      )}
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(270px,1fr))]">
+        {SHADOW.map((w) => {
+          const doneCount = w.steps.filter((s) => steps.has(s.key)).length;
+          const hasNext = !!nextKey && w.steps.some((s) => s.key === nextKey);
+          return (
+            <section
+              key={w.code}
+              aria-label={`Week ${w.code}: ${w.name}`}
+              className="flex flex-col gap-3 rounded-md border p-6"
+              style={{ background: PANEL, borderColor: hasNext ? RED : doneCount === w.steps.length ? "#22c55e" : LINE, opacity: open ? 1 : 0.8 }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>WEEK {w.code}</span>
+                <span>
+                  {doneCount}/{w.steps.length}
+                </span>
+              </div>
+              <h2 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05 }}>{w.name}</h2>
+              <div className="flex flex-col">
+                {w.steps.map((st) => (
+                  <StepRow
+                    key={st.key}
+                    step={st}
+                    done={steps.has(st.key)}
+                    next={st.key === nextKey}
+                    open={st.key === nextKey}
+                    canUndo={st.key === lastKey}
+                    action={toggleStepAction.bind(null, st.key, clinicId, base, back)}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/builder/card-editor";
 import { Chat } from "@/components/builder/chat";
 import { PlannerChat } from "@/components/builder/planner-chat";
-import { CovertDashboard } from "@/components/builder/covert-dashboard";
+import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboard";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
@@ -12,9 +12,9 @@ import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getClinicSteps } from "@/lib/steps";
+import { fieldTrainingDone, getClinicSteps } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
-import { getQuizReports } from "@/lib/quiz-app";
+import { clinicQuizzes } from "@/lib/quiz-app";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
 // and VFDA's "view as doctor" pages (base "/admin/clinics/[id]/doctor-view").
@@ -43,9 +43,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
     getClinicSteps(db, clinicId),
     loadDeadDrop(db, clinicId),
     // The quiz app finds this clinic's office by its doctors' emails.
-    Promise.resolve(db.from("profiles").select("email").eq("clinic_id", clinicId).eq("role", "doctor"))
-      .then(({ data }) => getQuizReports(((data ?? []) as { email: string }[]).map((d) => d.email)))
-      .catch(() => []),
+    clinicQuizzes(db, clinicId),
   ]);
   return (
     <>
@@ -302,6 +300,20 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         planner={plan}
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
       />
+    </>
+  );
+}
+
+// Shadow: the VA's first 30 days (Monthly ops). Opens when field training is done.
+export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, clinicId);
+  if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
+  const [steps, quizzes] = await Promise.all([getClinicSteps(db, clinicId), clinicQuizzes(db, clinicId)]);
+  return (
+    <>
+      {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
+      <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} />
     </>
   );
 }

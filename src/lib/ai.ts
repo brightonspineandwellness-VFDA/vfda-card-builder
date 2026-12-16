@@ -339,7 +339,7 @@ export async function buildCard(input: {
   practice: PracticeContext;
 }): Promise<CardDraft> {
   const text = `<card_title>${input.builder.card_title}</card_title>
-
+${input.builder.kind === "handbook" ? "\n<builder_kind>employee handbook (Standing Orders): the knowledge file is an example, not the standard</builder_kind>\n" : ""}
 <scope>
 ${input.version.scope}
 </scope>
@@ -592,6 +592,10 @@ For each section, judge the doctor's answers (and uploaded document) together wi
 For a repeatable SOP builder (no Trello template), the standard is its own completion rule: a trained employee can
 execute the procedure consistently and a reviewer can verify the result. Reference material (e.g. the Black Book) offers
 examples, not required content.
+For the employee handbook builder (Standing Orders), the standard is its sections list: each section has the doctor's
+confirmed policy, or the doctor said in their own words the office leaves it out. Its knowledge file is an EXAMPLE handbook
+from another office: never the standard, never this office's facts, and a section is not missing because it differs from
+the example. Clauses that commonly break employment law, and the attorney-review line, belong in VFDA review notes.
 
 Many offices don't have a set process yet: that's why they're building this. A rough or informal answer ("we usually...",
 "whoever's free does it") is a real answer. Be fair, not picky: short but specific answers are fine.
@@ -612,7 +616,7 @@ export async function checkCard(input: {
 }): Promise<QualityResult> {
   const card = `# ${input.card.title}\n\n${input.card.description}\n\n${input.card.checklists.map((c) => `## Checklist: ${c.name}\n${c.items.map((i) => `- [ ] ${i}`).join("\n")}`).join("\n\n")}`;
   const text = `<card_title>${input.builder.card_title}</card_title>
-
+${input.builder.kind === "handbook" ? "\n<builder_kind>employee handbook (Standing Orders): the knowledge file is an example, not the standard</builder_kind>\n" : ""}
 <scope>
 ${input.version.scope}
 </scope>

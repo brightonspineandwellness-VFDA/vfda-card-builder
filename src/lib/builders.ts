@@ -44,10 +44,15 @@ export type Builder = {
   // "planner": the bonus monthly planners (Flux, Kova), shown as Social Media and Marketing.
   // Always repeatable, locked until VFDA opens them for a clinic, free-flowing chat, and they
   // end in a PDF (no Trello push, no completeness check).
-  kind: "card" | "planner";
+  // "handbook": Standing Orders, the employee handbook (one per office, open unless VFDA locks it,
+  // outside the core cards' unlock chain; shown as Special equipment).
+  kind: "card" | "planner" | "handbook";
 };
 
 export const isPlanner = (b: Pick<Builder, "kind">) => b.kind === "planner";
+export const isHandbook = (b: Pick<Builder, "kind">) => b.kind === "handbook";
+// The 7 core cards (Mission 01): one interview each, in the unlock chain.
+export const isCore = (b: Pick<Builder, "kind" | "repeatable">) => !b.repeatable && b.kind === "card";
 
 export type BuilderVersion = {
   id: string;
