@@ -41,15 +41,16 @@ export const STAGE2: StepGroup[] = [
 ];
 
 export const HIRE: Step = { key: "s3-hire", name: "We've hired our VA" };
-export const ONBOARDING: Step[] = [
-  { key: "s3-ehr", name: "EHR training" },
-  { key: "s3-trello", name: "Moving patients through Trello" },
-  { key: "s3-phone", name: "Phone training" },
-  { key: "s3-text", name: "Text communication" },
+// Field training has no ticks: it shows the VA's quizzes from the quiz app (week 1: EHR and Trello,
+// week 2: phone and text), 5 a week. A week is cleared when all 5 of its quizzes are taken.
+export const QUIZ_WEEKS = [
+  { week: 1, label: "Week 1 · EHR and Trello" },
+  { week: 2, label: "Week 2 · Phone and text" },
 ];
+export const QUIZZES_PER_WEEK = 5;
 
 export const STAGE2_KEYS = STAGE2.flatMap((g) => g.steps.map((s) => s.key));
-export const STAGE3_KEYS = [HIRE.key, ...ONBOARDING.map((s) => s.key)];
+export const STAGE3_KEYS = [HIRE.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS]);
 
 export async function getClinicSteps(db: Db, clinicId: string): Promise<Set<string>> {
