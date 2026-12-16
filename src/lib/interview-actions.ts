@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
+import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
 import { getKnowledge, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
@@ -33,6 +34,7 @@ type Ctx = {
   entry: BuilderAccess; // this card (for a repeatable builder: this one SOP)
   others: BuilderAccess[]; // the other builders
   all: BuilderAccess[];
+  deadDrop: DeadDropDoc[]; // the clinic's Dead Drop files (not for planners)
 };
 
 // The caller, their clinic and this card's access entry. `slug` is the card key
@@ -59,6 +61,7 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
     entry,
     others: loaded.access.filter((a) => a.builder.id !== entry.builder.id),
     all: loaded.access,
+    deadDrop: isPlanner(entry.builder) ? [] : await loadDeadDrop(db, cid),
   };
 }
 
@@ -110,9 +113,16 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
   if (error) throw new Error(error.message);
 }
 
+// The card's own upload plus the clinic's Dead Drop.
+function docsOf(ctx: Ctx, i: Interview) {
+  const d = withDeadDrop({ name: i.sop_name, text: i.sop_text }, ctx.deadDrop);
+  return { sopName: d.name, sopText: d.text };
+}
+
 // One AI turn on top of `messages`, saved. Used by send and upload.
-async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop: { name: string | null; text: string | null }) {
+async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
+  const sop = withDeadDrop(own, ctx.deadDrop);
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
   if (isPlanner(ctx.entry.builder)) {
     // Planners: a free-flowing chat, no sections to tick off.
@@ -127,7 +137,7 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop:
     });
     const next: Message[] = [...messages, { role: "assistant", text: reply, at: now() }];
     await save(ctx.db, interview.id, { messages: next });
-    return { messages: next, sectionsDone: interview.sections_done, allDone: false, sopName: sop.name };
+    return { messages: next, sectionsDone: interview.sections_done, allDone: false, sopName: own.name };
   }
   const turn = await interviewTurn({
     builder: ctx.entry.builder,
@@ -147,7 +157,7 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], sop:
     { role: "assistant", text: turn.reply, at: now(), ...(captured.length ? { captured } : {}), ...(saved.length ? { saved } : {}) },
   ];
   await save(ctx.db, interview.id, { messages: next, sections_done: turn.sections_done });
-  return { messages: next, sectionsDone: turn.sections_done, allDone: turn.all_done, sopName: sop.name };
+  return { messages: next, sectionsDone: turn.sections_done, allDone: turn.all_done, sopName: own.name };
 }
 
 export async function sendMessage(slug: string, text: string, clinicId?: string): Promise<ActionResult<ChatState>> {
@@ -243,8 +253,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
       version: ctx.entry.version!,
       knowledge: await getKnowledge(ctx.db, ctx.entry.builder.id),
       practice: practiceOf(ctx),
-      sopName: interview.sop_name,
-      sopText: interview.sop_text,
+      ...docsOf(ctx, interview),
       messages: interview.messages,
     });
     await save(ctx.db, interview.id, { card });
@@ -275,11 +284,13 @@ export async function saveCardAction(slug: string, card: CardDraft, clinicId?: s
 // The completeness check, saved on the interview. Reuses a pass for the same card.
 async function check(ctx: Ctx, interview: Interview & { card: CardDraft }): Promise<Quality> {
   if (qualityPassed(interview)) return interview.quality!;
+  const docs = docsOf(ctx, interview);
   const quality = await runQualityCheck({
     builder: ctx.entry.builder,
     version: ctx.entry.version!,
     knowledge: await getKnowledge(ctx.db, ctx.entry.builder.id),
-    interview,
+    // The check reads the Dead Drop too, so answers it covers count.
+    interview: { ...interview, sop_name: docs.sopName, sop_text: docs.sopText },
     practice: practiceOf(ctx),
   });
   await save(ctx.db, interview.id, { quality });
