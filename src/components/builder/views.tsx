@@ -13,6 +13,7 @@ import { trelloPushEnabled } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getClinicSteps } from "@/lib/steps";
+import { getQuizReports } from "@/lib/quiz-app";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
 // and VFDA's "view as doctor" pages (base "/admin/clinics/[id]/doctor-view").
@@ -37,7 +38,13 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const { clinic, access } = loaded;
-  const steps = await getClinicSteps(db, clinicId);
+  const [steps, quizzes] = await Promise.all([
+    getClinicSteps(db, clinicId),
+    // The quiz app finds this clinic's office by its doctors' emails.
+    Promise.resolve(db.from("profiles").select("email").eq("clinic_id", clinicId).eq("role", "doctor"))
+      .then(({ data }) => getQuizReports(((data ?? []) as { email: string }[]).map((d) => d.email)))
+      .catch(() => []),
+  ]);
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
@@ -49,7 +56,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {access.length === 0 ? (
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
-        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} />
+        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} quizzes={quizzes} base={base} clinicId={asAdmin ? clinicId : undefined} />
       )}
     </>
   );
