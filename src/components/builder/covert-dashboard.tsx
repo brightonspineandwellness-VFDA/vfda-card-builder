@@ -58,7 +58,7 @@ function Stamp({ color, children, rotate = -5, size = 13 }: { color: string; chi
   );
 }
 
-function SectionHead({ kicker, title, note, sub }: { kicker: string; title: string; note: string; sub?: string }) {
+function SectionHead({ kicker, title, note, sub, plainNote }: { kicker: string; title: string; note: string; sub?: string; plainNote?: boolean }) {
   return (
     <div className="mt-20 mb-6 flex flex-wrap items-end justify-between gap-3 border-t pt-7" style={{ borderColor: LINE }}>
       <div>
@@ -68,7 +68,7 @@ function SectionHead({ kicker, title, note, sub }: { kicker: string; title: stri
         </h2>
         {sub && <p style={{ margin: "8px 0 0", fontSize: 16, color: "#aab3c2" }}>{sub}</p>}
       </div>
-      <div style={{ ...MONO, fontSize: 13, color: DIM }}>{note}</div>
+      <div style={plainNote ? { fontSize: 15, color: DIM } : { ...MONO, fontSize: 13, color: DIM }}>{note}</div>
     </div>
   );
 }
@@ -90,11 +90,6 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
           className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
           style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
         >
-          {done && (
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#07090c" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 12l5 5 9-10" />
-            </svg>
-          )}
         </span>
         <span title={step.real} style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>
           {step.name}
@@ -296,7 +291,7 @@ export function CovertDashboard({
 
       {/* Mission 01: the core cards */}
       <div id="mission-01" />
-      <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. It checks your Dead Drop first, then asks only what is missing." />
+      <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. It checks your Dead Drop first, then asks only what is missing." plainNote />
       <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
         {core.map((a, i) => {
           const op = opOf(a, i);
@@ -320,7 +315,7 @@ export function CovertDashboard({
               </div>
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: op.name.length > 8 ? 38 : 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
               </div>
               {locked ? (
                 <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
@@ -373,7 +368,7 @@ export function CovertDashboard({
           <div className="mt-7 mb-3.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74" }}>
             SPECIAL EQUIPMENT · AVAILABLE ANY TIME
           </div>
-          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {/* The Lab: the custom SOP builder(s) */}
         {labs.map((a, j) => {
           const locked = a.status === "locked";
@@ -404,39 +399,37 @@ export function CovertDashboard({
                     </button>
                   </form>
                 )}
-                {a.sops.length > 0 && (
-                  <a href={`${base}/b/${a.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
-                    Open my kit ({a.sops.length})
+                {!locked && (
+                  <a href={`${base}/b/${a.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                    Open my kit
                   </a>
                 )}
               </div>
             </li>
           );
         })}
-        {/* Standing Orders: the employee handbook builder (designed, not built yet) */}
+        {/* Standing Orders: the employee handbook builder. The builder itself isn't built yet, so the button opens a note. */}
         <li className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
           <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
             <span>EQUIPMENT 0{labs.length + 1}</span>
-            <span>COMING SOON</span>
+            <span>OPEN</span>
           </div>
           <div>
             <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>EMPLOYEE HANDBOOK</div>
             <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>Standing Orders</h3>
           </div>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Start from field-tested examples. Finish with a handbook that is all yours.</p>
-          <div className="mt-auto flex flex-col gap-2.5">
-            <button
-              type="button"
-              disabled
-              className="h-12 w-full cursor-not-allowed rounded border-0 opacity-60"
+          <details className="mt-auto">
+            <summary
+              className="flex h-12 cursor-pointer list-none items-center justify-center rounded [&::-webkit-details-marker]:hidden"
               style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
             >
               BUILD YOUR HANDBOOK
-            </button>
-            <span className="text-center" style={{ fontSize: 14, color: DIM }}>
-              VFDA is loading the field-tested examples
-            </span>
-          </div>
+            </summary>
+            <p className="mt-2.5 text-center" style={{ fontSize: 14, color: "#c3cad6" }}>
+              VFDA is loading the field-tested examples. Your handbook builder opens here soon.
+            </p>
+          </details>
         </li>
           </ul>
         </>
