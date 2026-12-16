@@ -26,7 +26,8 @@ export async function getQuizReports(emails: string[]): Promise<QuizVa[]> {
   try {
     const res = await fetch(`${base}/api/card-builder/reports?emails=${encodeURIComponent(list.join(","))}`, {
       headers: { authorization: `Bearer ${key}` },
-      cache: "no-store",
+      // A minute's cache: ticking a box re-renders the dashboard, and shouldn't wait on the quiz app each time.
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) {
@@ -45,9 +46,31 @@ export async function getQuizReports(emails: string[]): Promise<QuizVa[]> {
 // A clinic's VA quizzes: the quiz app finds the office by its doctors' emails.
 export async function clinicQuizzes(db: Db, clinicId: string): Promise<QuizVa[]> {
   try {
+    // Training/demo override: a clinic_steps row "demo-quizzes" (set by VFDA in SQL) shows 10 sample quizzes,
+    // so field training reads as done and Shadow opens. Doctors can't set it.
+    const { data: demo } = await db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).eq("step_key", "demo-quizzes").maybeSingle();
+    if (demo) return DEMO_QUIZZES;
     const { data } = await db.from("profiles").select("email").eq("clinic_id", clinicId).eq("role", "doctor");
     return await getQuizReports(((data ?? []) as { email: string }[]).map((d) => d.email));
   } catch {
     return [];
   }
 }
+
+const DEMO_QUIZZES: QuizVa[] = [
+  {
+    name: "Demo VA",
+    quizzes: [1, 2].flatMap((week) =>
+      [1, 2, 3, 4, 5].map((day) => ({
+        week,
+        day,
+        title: `Demo quiz ${week}.${day} (${week === 1 ? "EHR and Trello" : "Phone and text"})`,
+        best: 100,
+        attempts: 1,
+        retaken: false,
+        taken_at: null,
+        report_pdf: null,
+      })),
+    ),
+  },
+];
