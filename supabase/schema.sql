@@ -136,6 +136,17 @@ create table public.clinic_steps (
   primary key (clinic_id, step_key)
 );
 
+-- The Dead Drop: a clinic's existing documents (text only), read by every debrief (supabase/add-dead-drop.sql).
+create table public.clinic_documents (
+  id          uuid primary key default gen_random_uuid(),
+  clinic_id   uuid not null references public.clinics (id) on delete cascade,
+  name        text not null,
+  text        text not null,
+  uploaded_by uuid references auth.users (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index clinic_documents_clinic_id_idx on public.clinic_documents (clinic_id);
+
 -- One doctor interview = one card for one clinic.
 create table public.interviews (
   id              uuid primary key default gen_random_uuid(),
@@ -179,6 +190,7 @@ alter table public.knowledge_files  enable row level security;
 alter table public.clinic_builders  enable row level security;
 alter table public.interviews       enable row level security;
 alter table public.clinic_steps     enable row level security;
+alter table public.clinic_documents enable row level security;
 
 create policy "own profile" on public.profiles for select to authenticated using (id = (select auth.uid()) or private.is_admin());
 create policy "admin reads clinics" on public.clinics for select to authenticated using (private.is_admin());
@@ -188,4 +200,5 @@ create policy "admin reads knowledge" on public.knowledge_files for select to au
 create policy "admin reads access" on public.clinic_builders for select to authenticated using (private.is_admin());
 create policy "admin reads interviews" on public.interviews for select to authenticated using (private.is_admin());
 create policy "admin reads steps" on public.clinic_steps for select to authenticated using (private.is_admin());
+create policy "admin reads documents" on public.clinic_documents for select to authenticated using (private.is_admin());
 -- No insert/update/delete policies: all writes go through the server.

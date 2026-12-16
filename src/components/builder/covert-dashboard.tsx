@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
+import { DeadDrop } from "@/components/builder/dead-drop";
 import type { QuizVa } from "@/lib/quiz-app";
 import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
 
@@ -35,11 +36,12 @@ const OPS: { name: string; phase: string; objective: string }[] = [
   { name: "Endgame", phase: "KEEP", objective: "The full operation, first call to fully on board." },
 ];
 
-const BONUS: Record<string, { role: string; power: string }> = {
-  flux: { role: "SOCIAL", power: "A month of posts, captions and visuals, ready to schedule." },
-  kova: { role: "INTERNAL", power: "Turns your current patients into referrals and return visits." },
-  beacon: { role: "GOOGLE", power: "Keeps your Google profile fresh, reviewed and found." },
-  axel: { role: "OUTREACH", power: "Builds your referral partner pipeline, one meeting at a time." },
+// The planners' names on the dashboard (Dr. Matt's canvas). Their builder names stay as they are.
+const BONUS: Record<string, { name: string; role: string; power: string }> = {
+  flux: { name: "Ground Game", role: "SOCIAL", power: "Your social presence, managed every month. No ad budget required." },
+  kova: { name: "Inner Circle", role: "INTERNAL", power: "Turns the patients you have into the referrals you want." },
+  beacon: { name: "Beacon", role: "GOOGLE", power: "Keeps your office on the map when patients go looking." },
+  axel: { name: "Alliance", role: "OUTREACH", power: "Recruits allies in your community, one meeting at a time." },
 };
 
 // "Core Info: Basics of Chiropractic" -> "Basics of Chiropractic"
@@ -144,6 +146,7 @@ export function CovertDashboard({
   base,
   clinicId,
   quizzes = [],
+  deadDrop = [],
 }: {
   clinicName: string;
   access: BuilderAccess[]; // core cards, repeatable builders and planners
@@ -151,6 +154,7 @@ export function CovertDashboard({
   base: string;
   clinicId?: string; // set when VFDA views as the doctor
   quizzes?: QuizVa[]; // the VA's quiz results from the quiz app
+  deadDrop?: { id: string; name: string; created_at: string }[]; // the clinic's Dead Drop files
 }) {
   const core = access.filter((a) => !a.builder.repeatable && a.builder.kind !== "planner");
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
@@ -269,6 +273,8 @@ export function CovertDashboard({
           </div>
         ))}
       </div>
+
+      <DeadDrop files={deadDrop} clinicId={clinicId} base={base} />
 
       {/* Mission 01: the core cards */}
       <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. Answer in your own words, or upload your SOP if you have one." />
@@ -500,13 +506,32 @@ export function CovertDashboard({
       {/* Monthly ops: the bonus planners */}
       {planners.length > 0 && (
         <>
-          <SectionHead kicker="BONUS · RELEASED MONTHLY" title="Monthly ops" note="A new op each month, delivered as a plan your asset runs." />
-          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
+          <SectionHead
+            kicker="BONUS · RELEASED MONTHLY"
+            title="Monthly ops"
+            note="It starts with a 30-day handoff. Then a new op each month, delivered as a plan your asset runs."
+          />
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
+            <li className="flex min-h-[240px] flex-col gap-3 rounded-md p-6" style={{ background: PANEL, border: "1px solid #22c55e" }}>
+              <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>OP · HANDOFF</div>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 40, lineHeight: 1.05 }}>Shadow</h3>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>
+                Your first 30 days live. We hand off, then shadow: your asset is tested in the field until they are solid.
+              </p>
+              <div className="mt-auto" style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>
+                STARTS AT HANDOFF
+              </div>
+              <span className="self-start">
+                <Stamp color={GRN} rotate={-6} size={11}>
+                  DAYS 1-30
+                </Stamp>
+              </span>
+            </li>
             {planners.map((a) => {
               const locked = a.status === "locked";
               const b = BONUS[a.builder.slug];
               const latest = [...a.sops].sort((x, y) => y.seq - x.seq)[0];
-              const name = a.builder.name.replace(/^VFDA\s+/i, "").replace(/:.*$/, "");
+              const name = b?.name ?? a.builder.name.replace(/^VFDA\s+/i, "").replace(/:.*$/, "");
               return (
                 <li
                   key={a.builder.id}

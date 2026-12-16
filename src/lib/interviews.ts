@@ -5,12 +5,21 @@ import { INTERVIEW_COLS, type Db, type Interview } from "@/lib/builders";
 
 const now = () => new Date().toISOString();
 
-const openingOf = (entry: BuilderAccess) => {
+const openingOf = (entry: BuilderAccess, deadDropFiles = 0) => {
   // Planners just ask their first question (which month).
   if (entry.builder.kind === "planner") return entry.version?.sections[0]?.question ?? "Which month is this plan for?";
   const first = entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.";
-  return `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
+  const q = `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
+  return deadDropFiles
+    ? `I've got the ${deadDropFiles} file${deadDropFiles === 1 ? "" : "s"} in your Dead Drop, so I'll skip whatever they already cover and only ask what's missing.\n\n${q}`
+    : q;
 };
+
+// How many Dead Drop files the clinic has (0 before supabase/add-dead-drop.sql has run).
+async function deadDropCount(db: Db, clinicId: string) {
+  const { count, error } = await db.from("clinic_documents").select("id", { count: "exact", head: true }).eq("clinic_id", clinicId);
+  return error ? 0 : (count ?? 0);
+}
 
 // Creates a core card's interview on first open, with the first question already asked.
 export async function ensureInterview(db: Db, clinicId: string, entry: BuilderAccess, userId: string): Promise<Interview> {
@@ -18,7 +27,7 @@ export async function ensureInterview(db: Db, clinicId: string, entry: BuilderAc
   await db
     .from("interviews")
     .upsert(
-      { clinic_id: clinicId, builder_id: entry.builder.id, seq: 1, messages: [{ role: "assistant", text: openingOf(entry), at: now() }], started_by: userId },
+      { clinic_id: clinicId, builder_id: entry.builder.id, seq: 1, messages: [{ role: "assistant", text: openingOf(entry, await deadDropCount(db, clinicId)), at: now() }], started_by: userId },
       { onConflict: "clinic_id,builder_id,seq", ignoreDuplicates: true },
     );
   const { data, error } = await db
@@ -46,7 +55,7 @@ export async function createSop(db: Db, clinicId: string, entry: BuilderAccess, 
     const seq = (last?.seq ?? 0) + 1;
     const { error } = await db
       .from("interviews")
-      .insert({ clinic_id: clinicId, builder_id: entry.builder.id, seq, messages: [{ role: "assistant", text: openingOf(entry), at: now() }], started_by: userId });
+      .insert({ clinic_id: clinicId, builder_id: entry.builder.id, seq, messages: [{ role: "assistant", text: openingOf(entry, entry.builder.kind === "planner" ? 0 : await deadDropCount(db, clinicId)), at: now() }], started_by: userId });
     if (!error) return seq;
     if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
   }
