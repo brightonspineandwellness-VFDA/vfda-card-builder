@@ -10,7 +10,7 @@ import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
 import type { QuizVa } from "@/lib/quiz-app";
-import { HIRE, ONBOARDING, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
+import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -99,12 +99,12 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
   );
 }
 
-// One week's quizzes (from the quiz app), as they're done: best score, retaken, the doctor report PDF.
+// One week's quizzes (from the quiz app), as they're done: retaken, and the doctor report PDF (no scores).
 function QuizList({ vas, week }: { vas: QuizVa[]; week: number }) {
   const withWeek = vas.map((v) => ({ ...v, quizzes: v.quizzes.filter((q) => q.week === week).sort((a, b) => a.day - b.day) })).filter((v) => v.quizzes.length);
   if (!withWeek.length) return null;
   return (
-    <div className="mt-1 flex flex-col gap-2 border-t pt-3" style={{ borderColor: LINE }}>
+    <div className="mt-2 flex flex-col gap-2">
       {withWeek.map((v) => (
         <div key={v.name} className="flex flex-col gap-1.5">
           <div className="flex justify-between" style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: DIM }}>
@@ -117,7 +117,6 @@ function QuizList({ vas, week }: { vas: QuizVa[]; week: number }) {
               <span className="min-w-0 flex-1" style={{ fontSize: 14, color: "#c3cad6" }}>
                 {q.title}
               </span>
-              <span style={{ ...OSW, fontWeight: 700, fontSize: 20 }}>{q.best}%</span>
               {q.retaken && (
                 <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: "#fbbf24", border: "1px solid #fbbf24", padding: "1px 6px" }}>
                   RETAKEN
@@ -162,9 +161,11 @@ export function CovertDashboard({
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
   const s2Done = s2 === STAGE2_KEYS.length;
   const hired = steps.has(HIRE.key);
-  const ob = ONBOARDING.filter((s) => steps.has(s.key)).length;
+  // A training week is cleared when a VA has taken all its quizzes.
+  const weekDone = (week: number) => quizzes.some((v) => v.quizzes.filter((q) => q.week === week).length >= QUIZZES_PER_WEEK);
+  const ob = QUIZ_WEEKS.filter((w) => weekDone(w.week)).length;
   const s3 = (hired ? 1 : 0) + ob;
-  const s3Total = 1 + ONBOARDING.length;
+  const s3Total = 1 + QUIZ_WEEKS.length;
   const s3Done = s3 === s3Total;
 
   const totalAll = core.length + STAGE2_KEYS.length + s3Total;
@@ -174,7 +175,7 @@ export function CovertDashboard({
 
   const nextCore = core.findIndex((a) => a.status !== "pushed");
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
-  const nextS3 = !hired ? HIRE : ONBOARDING.find((s) => !steps.has(s.key));
+  const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
     stageNum === 1 ? `Operation ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
   const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
@@ -455,14 +456,11 @@ export function CovertDashboard({
             code: "FILE R-2",
             name: "Field training",
             desc: "Deep cover: sounds like they've worked your front desk for years.",
-            weeks: [
-              { label: "WEEK 1 · EHR AND TRELLO", list: ONBOARDING.slice(0, 2), quizWeek: 1 },
-              { label: "WEEK 2 · PHONE AND TEXT", list: ONBOARDING.slice(2), quizWeek: 2 },
-            ],
+            weeks: QUIZ_WEEKS.map((w) => ({ label: w.label.toUpperCase(), list: [] as Step[], quizWeek: w.week })),
             open: s2Done && hired,
-            active: s2Done && hired && ob < ONBOARDING.length,
-            cleared: ob === ONBOARDING.length,
-            count: ` ${ob}/${ONBOARDING.length}`,
+            active: s2Done && hired && ob < QUIZ_WEEKS.length,
+            cleared: ob === QUIZ_WEEKS.length,
+            count: ` ${ob}/${QUIZ_WEEKS.length}`,
           },
         ].map((c) => {
           return (
@@ -487,6 +485,11 @@ export function CovertDashboard({
                     return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
                   })}
                   {w.quizWeek > 0 && <QuizList vas={quizzes} week={w.quizWeek} />}
+                  {w.quizWeek > 0 && !quizzes.some((v) => v.quizzes.some((q) => q.week === w.quizWeek)) && (
+                    <div className="mt-2" style={{ fontSize: 14, color: DIM }}>
+                      Quiz reports appear here as your VA takes them.
+                    </div>
+                  )}
                 </div>
               ))}
             </section>
