@@ -12,7 +12,7 @@ export const maxDuration = 300;
 
 export default function DoctorViewPage({ params }: PageProps<"/admin/clinics/[id]/doctor-view">) {
   return (
-    <SignedInPage area="VFDA admin">
+    <SignedInPage area="VFDA admin" tone="dark">
       <Suspense fallback={<Loading />}>
         <View params={params} />
       </Suspense>
