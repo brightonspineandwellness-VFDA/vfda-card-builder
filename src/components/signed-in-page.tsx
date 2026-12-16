@@ -41,7 +41,7 @@ export function SignedInPage({ area, children, tone }: { area: string; children:
   const home = HOME[area] ?? "/";
   const nav = area === "Doctor" ? DOCTOR_NAV : [];
   return (
-    <div className="flex flex-1 flex-col" style={dark ? { background: "#07090c", color: "#e6e9ee", minHeight: "100vh" } : undefined}>
+    <div className={`flex flex-1 flex-col ${dark ? "covert" : ""}`} style={dark ? { background: "#07090c", color: "#e6e9ee", minHeight: "100vh" } : undefined}>
       <header className="print:hidden">
         <div className={`mx-auto flex w-full flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-2 sm:px-8 ${dark ? "max-w-[1288px] sm:px-6" : "max-w-[var(--max-content)]"}`}>
           <div className="flex min-w-0 items-center gap-3">

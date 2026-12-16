@@ -44,6 +44,8 @@ type Palette = {
   focus: string; // keyboard focus ring
   hot: string; // coral: the current step, Send, "In progress"
   hotSoft: string;
+  feature: string; // the "Card taking shape" / "How it works" panel (white text on it)
+  featureItem: string; // a captured detail inside that panel
 };
 
 export const colors: { light: Palette; dark: Palette } = {
@@ -73,6 +75,8 @@ export const colors: { light: Palette; dark: Palette } = {
     focus: "#4F64E0",
     hot: "#C2410C",
     hotSoft: "#FCE6DE",
+    feature: "#141A3A",
+    featureItem: "#1F2752",
   },
   dark: {
     background: "#0E1320",
@@ -100,7 +104,42 @@ export const colors: { light: Palette; dark: Palette } = {
     focus: "#9AA8F5",
     hot: "#FB923C",
     hotSoft: "#3A1E10",
+    feature: "#1D2536",
+    featureItem: "#232C4D",
   },
+};
+
+// The covert ops look (Dr. Matt's canvas): the doctor's dashboard and the interview and card pages
+// (SignedInPage tone="dark" adds the "covert" class, which swaps these in). Near-black, red for
+// action and the current step, green for done.
+export const covert: Palette = {
+  background: "#07090C",
+  surface: "#0E1217",
+  surfaceMuted: "#141A21",
+  surfaceZebra: "#0B0E12",
+  foreground: "#E6E9EE",
+  muted: "#8B95A5",
+  border: "#1F2630",
+  borderStrong: "#3A4350",
+  primary: "#EF4444",
+  primaryHover: "#F87171",
+  primaryFg: "#12060A",
+  primarySoft: "#2A1215",
+  accent: "#4ADE80",
+  accentSoft: "#102A1A",
+  success: "#4ADE80",
+  successSoft: "#102A1A",
+  warning: "#FBBF24",
+  warningSoft: "#2B220C",
+  danger: "#F87171",
+  dangerSoft: "#3A1717",
+  info: "#93C5FD",
+  infoSoft: "#13213A",
+  focus: "#FCA5A5",
+  hot: "#F87171",
+  hotSoft: "#2A1215",
+  feature: "#0E1217",
+  featureItem: "#1A2029",
 };
 
 export const font = {
@@ -181,7 +220,7 @@ export function themeCss(): string {
       .map(([k, v]) => `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v};`)
       .join("");
   const sizes = `--max-content:${layout.maxWidth}px;--radius-card:${radius.card}px;--radius-control:${radius.control}px;--control-h:${layout.controlHeight}px;`;
-  return `:root{${vars(colors.light)}${sizes}color-scheme:light;}@media (prefers-color-scheme: dark){:root{${vars(colors.dark)}color-scheme:dark;}}`;
+  return `:root{${vars(colors.light)}${sizes}color-scheme:light;}@media (prefers-color-scheme: dark){:root{${vars(colors.dark)}color-scheme:dark;}}.covert{${vars(covert)}color-scheme:dark;}`;
 }
 
 // "#1E2A6B" -> [0.118, 0.165, 0.42], for pdf-lib's rgb().

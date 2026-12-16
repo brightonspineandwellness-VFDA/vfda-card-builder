@@ -9,7 +9,7 @@ export const maxDuration = 300;
 
 export default function CardPage({ params }: PageProps<"/doctor/b/[slug]/card">) {
   return (
-    <SignedInPage area="Doctor">
+    <SignedInPage area="Doctor" tone="dark">
       <Suspense fallback={<Loading />}>
         <CardView params={params} />
       </Suspense>

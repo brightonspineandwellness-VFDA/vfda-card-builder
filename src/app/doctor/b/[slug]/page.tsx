@@ -9,7 +9,7 @@ export const maxDuration = 300;
 
 export default function BuilderPage({ params }: PageProps<"/doctor/b/[slug]">) {
   return (
-    <SignedInPage area="Doctor">
+    <SignedInPage area="Doctor" tone="dark">
       <Suspense fallback={<Loading />}>
         <Builder params={params} />
       </Suspense>

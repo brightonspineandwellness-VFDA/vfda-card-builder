@@ -267,7 +267,7 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: "md" | "
     size === "md" ? "min-h-11 px-4 py-2 text-[0.9375rem]" : "min-h-8 px-3 py-1 text-sm",
     variant === "primary" && "border-primary bg-primary text-primary-fg hover:border-primary-hover hover:bg-primary-hover",
     variant === "accent" && "border-accent bg-accent text-primary-fg hover:opacity-90",
-    variant === "hot" && "border-hot bg-hot text-white hover:opacity-90",
+    variant === "hot" && "border-hot bg-hot text-primary-fg hover:opacity-90",
     variant === "secondary" && "border-line bg-surface-muted text-foreground hover:border-line-strong hover:bg-surface",
     variant === "danger" && "border-danger bg-surface text-danger hover:bg-danger-soft",
     variant === "ghost" && "border-transparent bg-transparent text-primary hover:bg-primary-soft",
