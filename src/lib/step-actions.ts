@@ -1,0 +1,41 @@
+"use server";
+
+// The doctor (or VFDA viewing as the doctor) ticks a Stage 2 / Stage 3 step on or off.
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { loadClinicAccess } from "@/lib/access";
+import { getCurrentUser } from "@/lib/auth";
+import { isPlanner } from "@/lib/builders";
+import { ALL_STEP_KEYS, getClinicSteps, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { createAdminClient } from "@/lib/supabase/server";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function toggleStepAction(stepKey: string, clinicId: string | undefined, base: string) {
+  const user = await getCurrentUser();
+  if (!user?.role) redirect("/login");
+  const cid = user.role === "doctor" ? user.clinicId : clinicId;
+  if (!cid || !UUID.test(cid)) redirect("/");
+  if (base !== "/doctor" && base !== `/admin/clinics/${cid}/doctor-view`) redirect("/");
+  if (!ALL_STEP_KEYS.has(stepKey)) redirect(base);
+
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, cid);
+  if (!loaded) redirect(base);
+  const core = loaded.access.filter((a) => !a.builder.repeatable && !isPlanner(a.builder));
+  const done = await getClinicSteps(db, cid);
+  const stage1Done = core.length > 0 && core.every((a) => a.status === "pushed");
+  const stage2Done = STAGE2_KEYS.every((k) => done.has(k));
+  // A step can only be ticked once its stage is open (unticking is always allowed).
+  const open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
+
+  if (done.has(stepKey)) {
+    const { error } = await db.from("clinic_steps").delete().eq("clinic_id", cid).eq("step_key", stepKey);
+    if (error) console.error("untick step:", error.message);
+  } else if (open) {
+    const { error } = await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: stepKey, done_by: user.id, done_at: new Date().toISOString() });
+    if (error) console.error("tick step:", error.message);
+  }
+  revalidatePath(base);
+}

@@ -1,0 +1,505 @@
+// The doctor's dashboard, "covert ops" look (Dr. Matt's design canvas, Covert version).
+//   Mission 01: the 7 core cards (operations) + The Lab (custom SOPs)
+//   Mission 02: set up & pre-hire checklist   (doctor ticks; opens when Mission 01 is done)
+//   Mission 03: hire & onboard checklist      (doctor ticks; opens when Mission 02 is done)
+//   Monthly ops: the bonus planners (Flux, Kova, Beacon, Axel), released by VFDA per clinic.
+
+import { JetBrains_Mono, Oswald } from "next/font/google";
+import type { CSSProperties, ReactNode } from "react";
+import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
+import { startSopAction } from "@/lib/interview-actions";
+import { toggleStepAction } from "@/lib/step-actions";
+import { HIRE, ONBOARDING, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
+
+const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
+
+const RED = "#ef4444";
+const GRN = "#4ade80";
+const DIM = "#8b95a5";
+const LINE = "#1f2630";
+const PANEL = "#0e1217";
+
+const OSW: CSSProperties = { fontFamily: "var(--font-oswald), sans-serif", textTransform: "uppercase" };
+const MONO: CSSProperties = { fontFamily: "var(--font-mono-ops), monospace" };
+
+// The operations, by the core cards' order.
+const OPS: { name: string; phase: string; objective: string }[] = [
+  { name: "Fluent", phase: "KNOW", objective: "Your philosophy, in their words, before the first call." },
+  { name: "Voice", phase: "KNOW", objective: "Sounds like your office, not a call center." },
+  { name: "Compass", phase: "KNOW", objective: "Every patient, every stage, one map." },
+  { name: "Pulse", phase: "RUN", objective: "The office is running before you walk in." },
+  { name: "Tempo", phase: "RUN", objective: "A full schedule that stays full." },
+  { name: "Renew", phase: "KEEP", objective: "No re-exam slips through." },
+  { name: "Endgame", phase: "KEEP", objective: "The full operation, first call to fully on board." },
+];
+
+const BONUS: Record<string, { role: string; power: string }> = {
+  flux: { role: "SOCIAL", power: "A month of posts, captions and visuals, ready to schedule." },
+  kova: { role: "INTERNAL", power: "Turns your current patients into referrals and return visits." },
+  beacon: { role: "GOOGLE", power: "Keeps your Google profile fresh, reviewed and found." },
+  axel: { role: "OUTREACH", power: "Builds your referral partner pipeline, one meeting at a time." },
+};
+
+// "Core Info: Basics of Chiropractic" -> "Basics of Chiropractic"
+const shortName = (name: string) => name.replace(/^(core info|how to)\s*:\s*/i, "");
+const opOf = (a: BuilderAccess, i: number) => OPS[i] ?? { name: shortName(a.builder.name), phase: "", objective: a.version?.blurb ?? "" };
+
+function Stamp({ color, children, rotate = -5, size = 13 }: { color: string; children: ReactNode; rotate?: number; size?: number }) {
+  return (
+    <span
+      style={{ ...MONO, fontWeight: 600, fontSize: size, letterSpacing: "0.14em", color, border: `2px solid ${color}`, padding: "3px 8px", transform: `rotate(${rotate}deg)`, whiteSpace: "nowrap" }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function SectionHead({ kicker, title, note }: { kicker: string; title: string; note: string }) {
+  return (
+    <div className="mt-20 mb-6 flex flex-wrap items-end justify-between gap-3 border-t pt-7" style={{ borderColor: LINE }}>
+      <div>
+        <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#f87171" }}>{kicker}</div>
+        <h2 className="mt-2.5" style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#e6e9ee" }}>
+          {title}
+        </h2>
+      </div>
+      <div style={{ ...MONO, fontSize: 13, color: DIM }}>{note}</div>
+    </div>
+  );
+}
+
+// One checklist line: a submit button that ticks the step on or off.
+function StepRow({ step, done, next, open, action }: { step: Step; done: boolean; next: boolean; open: boolean; action: () => Promise<void> }) {
+  const can = done || open;
+  return (
+    <form action={action}>
+      <button
+        type="submit"
+        disabled={!can}
+        aria-pressed={done}
+        className="flex min-h-[44px] w-full items-center gap-3 text-left disabled:cursor-not-allowed"
+        style={{ background: "transparent", border: 0, padding: 0, cursor: can ? "pointer" : "not-allowed" }}
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-[20px] w-[20px] shrink-0 items-center justify-center"
+          style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
+        >
+          {done && (
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#07090c" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+          )}
+        </span>
+        <span style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>{step.name}</span>
+      </button>
+    </form>
+  );
+}
+
+export function CovertDashboard({
+  clinicName,
+  access,
+  steps,
+  base,
+  clinicId,
+}: {
+  clinicName: string;
+  access: BuilderAccess[]; // core cards, repeatable builders and planners
+  steps: Set<string>;
+  base: string;
+  clinicId?: string; // set when VFDA views as the doctor
+}) {
+  const core = access.filter((a) => !a.builder.repeatable && a.builder.kind !== "planner");
+  const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
+  const planners = access.filter((a) => a.builder.kind === "planner");
+
+  const s1 = core.filter((a) => a.status === "pushed").length;
+  const s1Done = core.length > 0 && s1 === core.length;
+  const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
+  const s2Done = s2 === STAGE2_KEYS.length;
+  const hired = steps.has(HIRE.key);
+  const ob = ONBOARDING.filter((s) => steps.has(s.key)).length;
+  const s3 = (hired ? 1 : 0) + ob;
+  const s3Total = 1 + ONBOARDING.length;
+  const s3Done = s3 === s3Total;
+
+  const totalAll = core.length + STAGE2_KEYS.length + s3Total;
+  const total = s1 + s2 + s3;
+  const pct = totalAll ? Math.round((total / totalAll) * 100) : 0;
+  const stageNum = !s1Done ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
+
+  const nextCore = core.findIndex((a) => a.status !== "pushed");
+  const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
+  const nextS3 = !hired ? HIRE : ONBOARDING.find((s) => !steps.has(s.key));
+  const nextName =
+    stageNum === 1 ? `Operation ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
+  const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
+
+  const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
+  const mission = (n: number, name: string, done: number, of: number) => {
+    const cur = stageNum === n;
+    return { n, name, done, of, pct: of ? Math.round((done / of) * 100) : 0, stamp: done === of && of > 0 ? "CLEARED" : cur ? "IN PROGRESS" : "SEALED", color: done === of && of > 0 ? GRN : cur ? RED : DIM, cur };
+  };
+  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Systems check", s2, STAGE2_KEYS.length), mission(3, "Recruit your asset", s3, s3Total)];
+
+  return (
+    <div
+      className={`${oswald.variable} ${mono.variable} rounded-[20px] px-5 pb-16 sm:px-10`}
+      style={{ background: "#07090c", color: "#e6e9ee", fontFamily: "var(--font-inter), Inter, system-ui, sans-serif" }}
+    >
+      {/* Top bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b py-5" style={{ borderColor: LINE, ...MONO, fontSize: 13, letterSpacing: "0.08em" }}>
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: RED, boxShadow: `0 0 12px ${RED}` }} />
+          <span style={{ fontWeight: 600 }}>VFDA {"//"} COVERT OPERATIONS</span>
+        </div>
+        <div style={{ color: DIM }}>
+          AGENT FILE: {clinicName.toUpperCase()} · {stageNum ? `MISSION 0${stageNum}` : "ALL MISSIONS COMPLETE"}
+        </div>
+      </div>
+
+      {/* Briefing + mission status */}
+      <div className="flex flex-wrap items-stretch justify-between gap-10 pt-14 pb-10">
+        <div className="min-w-0 flex-[1_1_520px]">
+          <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#f87171" }}>BRIEFING 001 · EYES ONLY</div>
+          <h1 className="mt-4 text-[2.6rem] sm:text-[5rem]" style={{ ...OSW, fontWeight: 700, lineHeight: 0.95, letterSpacing: "0.01em", color: "#e6e9ee" }}>
+            Operation:
+            <br />
+            Virtual
+            <br />
+            Front Desk.
+          </h1>
+          <p className="mt-6 max-w-[560px]" style={{ fontSize: 18, lineHeight: 1.55, color: "#aab3c2" }}>
+            Build the framework. Run the systems check. Recruit your field-trained human asset. Each mission unlocks the next.
+          </p>
+        </div>
+        <div className="flex flex-[0_1_420px] flex-col gap-4 rounded-md border p-7" style={{ background: PANEL, borderColor: LINE }}>
+          <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+            <span>MISSION STATUS</span>
+            <span>
+              {total}/{totalAll}
+            </span>
+          </div>
+          <div style={{ ...OSW, fontWeight: 700, fontSize: 96, lineHeight: 1 }}>
+            {pct}
+            <span style={{ fontSize: 48, color: DIM }}>%</span>
+          </div>
+          <div aria-hidden="true" className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.max(totalAll, 1)}, minmax(0, 1fr))` }}>
+            {Array.from({ length: totalAll }, (_, i) => (
+              <div key={i} style={{ height: 18, background: i < total ? RED : LINE }} />
+            ))}
+          </div>
+          <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.1em", color: "#f87171" }}>
+            {stageNum ? `MISSION 0${stageNum} OF 03 · IN PROGRESS` : "ALL MISSIONS COMPLETE"}
+          </div>
+          <div>
+            <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>NEXT OBJECTIVE</div>
+            {nextHref ? (
+              <a href={nextHref} className="mt-1.5 block hover:underline" style={{ ...OSW, fontWeight: 500, fontSize: 26, color: "#e6e9ee" }}>
+                {nextName} →
+              </a>
+            ) : (
+              <div className="mt-1.5" style={{ ...OSW, fontWeight: 500, fontSize: 26 }}>
+                {nextName}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* The three missions */}
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(260px,1fr))]">
+        {missions.map((m) => (
+          <div key={m.n} className="flex flex-col gap-2.5 overflow-hidden rounded-md border px-6 py-5" style={{ background: PANEL, borderColor: m.cur ? RED : LINE }}>
+            <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>MISSION 0{m.n}</div>
+            <div style={{ ...OSW, fontWeight: 700, fontSize: 28 }}>{m.name}</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="h-1.5 flex-1" style={{ background: LINE }}>
+                <div className="h-1.5" style={{ width: `${m.pct}%`, background: m.done === m.of ? GRN : RED }} />
+              </div>
+              <Stamp color={m.color} rotate={-4} size={12}>
+                {m.stamp}
+              </Stamp>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Mission 01: the core cards */}
+      <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. Answer in your own words, or upload your SOP if you have one." />
+      <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
+        {core.map((a, i) => {
+          const op = opOf(a, i);
+          const locked = a.status === "locked";
+          const done = a.status === "pushed";
+          const live = a.status === "in_progress" || (a.status === "open" && i === nextCore);
+          const prev = i > 0 ? opOf(core[i - 1], i - 1).name.toUpperCase() : "";
+          const href = `${base}/b/${a.builder.slug}`;
+          return (
+            <li
+              key={a.builder.id}
+              className="relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6"
+              style={{ background: PANEL, borderColor: live ? RED : LINE }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>
+                  FILE 0{i + 1}
+                  {op.phase ? ` · ${op.phase}` : ""}
+                </span>
+                <span style={{ color: done ? GRN : locked ? DIM : RED }}>{done ? "CLEARED" : locked ? "SEALED" : a.status === "in_progress" ? "ACTIVE" : "READY"}</span>
+              </div>
+              <div>
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
+                <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
+                <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: locked ? DIM : "#c3cad6" }}>
+                  {shortName(a.builder.name)}
+                </div>
+              </div>
+              {locked ? (
+                <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
+                  <div style={{ height: 14, width: "92%", background: "#262d38" }} />
+                  <div style={{ height: 14, width: "64%", background: "#262d38" }} />
+                  <span className="absolute top-3 right-1 opacity-85">
+                    <Stamp color={RED} rotate={-10} size={14}>
+                      CLASSIFIED
+                    </Stamp>
+                  </span>
+                </div>
+              ) : (
+                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{op.objective}</p>
+              )}
+              <div className="mt-auto">
+                {locked ? (
+                  <div
+                    className="flex min-h-[48px] items-center justify-center rounded px-3 text-center"
+                    style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12, letterSpacing: "0.06em" }}
+                  >
+                    {prev && /finish/i.test(a.waitingOn ?? "") ? `LOCKED UNTIL ${prev}` : (a.waitingOn ?? "Locked").toUpperCase()}
+                  </div>
+                ) : done ? (
+                  <a
+                    href={href}
+                    className="flex h-12 items-center justify-center rounded"
+                    style={{ border: `1px solid #22c55e`, color: GRN, ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                  >
+                    DEBRIEF COMPLETE ✓
+                  </a>
+                ) : (
+                  <a
+                    href={href}
+                    className="flex h-12 items-center justify-center rounded"
+                    style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                  >
+                    {a.status === "in_progress" ? "CONTINUE DEBRIEF" : "START DEBRIEF"}
+                  </a>
+                )}
+              </div>
+            </li>
+          );
+        })}
+
+        {/* The Lab: the custom SOP builder(s) */}
+        {labs.map((a, j) => {
+          const locked = a.status === "locked";
+          return (
+            <li key={a.builder.id} className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
+                <span>FILE 0{core.length + 1 + j} · ANY TIME</span>
+                <span>{locked ? "SEALED" : "OPEN"}</span>
+              </div>
+              <div>
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>DIVISION</div>
+                <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>The Lab</h3>
+                <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: "#c3cad6" }}>
+                  {shortName(a.builder.name)}
+                </div>
+              </div>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Anything else your office does, turned into a field manual.</p>
+              <div className="mt-auto flex flex-col gap-2.5">
+                {locked ? (
+                  <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
+                    {(a.waitingOn ?? "Locked").toUpperCase()}
+                  </div>
+                ) : (
+                  <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
+                    <button
+                      type="submit"
+                      className="h-12 w-full cursor-pointer rounded border-0"
+                      style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                    >
+                      BUILD A NEW MANUAL
+                    </button>
+                  </form>
+                )}
+                {a.sops.length > 0 && (
+                  <a href={`${base}/b/${a.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                    View my manuals ({a.sops.length})
+                  </a>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Mission 02: set up & pre-hire */}
+      <SectionHead
+        kicker="MISSION 02 · SYSTEMS CHECK"
+        title="Secure the base"
+        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED · TICK EACH ONE WHEN IT'S DONE` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+      />
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+        {STAGE2.map((g) => {
+          const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
+          const hasNext = s1Done && !!nextS2 && g.steps.some((s) => s.key === nextS2.key);
+          return (
+            <section
+              key={g.code}
+              aria-label={g.name}
+              className="flex flex-col gap-3 rounded-md border p-6"
+              style={{ background: PANEL, borderColor: hasNext ? RED : LINE, opacity: s1Done ? 1 : 0.8 }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>DOSSIER {g.code}</span>
+                <span>
+                  {doneCount}/{g.steps.length}
+                </span>
+              </div>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05 }}>{g.name}</h3>
+              <div className="flex flex-col">
+                {g.steps.map((s) => {
+                  const done = steps.has(s.key);
+                  const next = s1Done && s.key === nextS2?.key;
+                  return <StepRow key={s.key} step={s} done={done} next={next} open={s1Done} action={tick(s.key)} />;
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : LINE }}>
+        <div>
+          <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
+          <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
+            Complete Mission 02 and your office is ready for its human asset.
+          </div>
+        </div>
+        <Stamp color={s2Done ? GRN : DIM} size={14}>
+          {s2Done ? "GRANTED" : `${STAGE2_KEYS.length - s2} TO GO`}
+        </Stamp>
+      </div>
+
+      {/* Mission 03: hire & onboard */}
+      <SectionHead
+        kicker="MISSION 03 · RECRUIT YOUR ASSET"
+        title="Your agent goes live"
+        note={s2Done ? `${s3}/${s3Total} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 02 IS COMPLETE"}
+      />
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+        {[
+          { code: "FILE R-1", name: "Recruit your asset", desc: "Bring on the VA your office is now set up for.", list: [HIRE], open: s2Done, active: s2Done && !hired, cleared: hired, count: "" },
+          {
+            code: "FILE R-2",
+            name: "Field training",
+            desc: "Deep cover: sounds like they've worked your front desk for years.",
+            list: ONBOARDING,
+            open: s2Done && hired,
+            active: s2Done && hired && ob < ONBOARDING.length,
+            cleared: ob === ONBOARDING.length,
+            count: ` ${ob}/${ONBOARDING.length}`,
+          },
+        ].map((c) => {
+          return (
+            <section
+              key={c.code}
+              aria-label={c.name}
+              className="flex flex-col gap-3.5 rounded-md border p-7"
+              style={{ background: PANEL, borderColor: c.active ? RED : LINE, opacity: c.open || c.cleared ? 1 : 0.8 }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>{c.code}</span>
+                <span style={{ color: c.cleared ? GRN : c.active ? RED : DIM }}>{c.cleared ? "CLEARED" : c.active ? `ACTIVE${c.count}` : "SEALED"}</span>
+              </div>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05 }}>{c.name}</h3>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{c.desc}</p>
+              <div className="flex flex-col">
+                {c.list.map((s) => {
+                  const done = steps.has(s.key);
+                  const next = c.open && s.key === nextS3?.key;
+                  return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Monthly ops: the bonus planners */}
+      {planners.length > 0 && (
+        <>
+          <SectionHead kicker="BONUS · RELEASED MONTHLY" title="Monthly ops" note="A new op each month, delivered as a plan your asset runs." />
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
+            {planners.map((a) => {
+              const locked = a.status === "locked";
+              const b = BONUS[a.builder.slug];
+              const latest = [...a.sops].sort((x, y) => y.seq - x.seq)[0];
+              const name = a.builder.name.replace(/^VFDA\s+/i, "").replace(/:.*$/, "");
+              return (
+                <li
+                  key={a.builder.id}
+                  className="relative flex min-h-[240px] flex-col gap-3 overflow-hidden rounded-md p-6"
+                  style={{ background: locked ? "#0b0e12" : PANEL, border: locked ? "1px dashed #2a313c" : `1px solid ${LINE}` }}
+                >
+                  <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>OP · {b?.role ?? a.builder.label_name.toUpperCase()}</div>
+                  <h3 style={{ ...OSW, fontWeight: 700, fontSize: 40, lineHeight: 1.05 }}>{name}</h3>
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>{b?.power ?? a.version?.blurb}</p>
+                  <div className="mt-auto flex flex-col gap-2">
+                    {locked ? (
+                      <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>RELEASED BY VFDA FOR YOUR OFFICE</div>
+                    ) : (
+                      <>
+                        {latest && latest.status !== "pushed" ? (
+                          <a
+                            href={`${base}/b/${sopKey(a.builder.slug, latest.seq)}`}
+                            className="flex h-12 items-center justify-center rounded"
+                            style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                          >
+                            CONTINUE {sopTitle(latest, "Plan").toUpperCase()}
+                          </a>
+                        ) : (
+                          <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
+                            <button
+                              type="submit"
+                              className="h-12 w-full cursor-pointer rounded border-0"
+                              style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                            >
+                              START THIS MONTH&apos;S OP
+                            </button>
+                          </form>
+                        )}
+                        {a.sops.length > 0 && (
+                          <a href={`${base}/b/${a.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                            View my saved plans ({a.sops.length})
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {locked && (
+                    <span aria-hidden="true" className="absolute top-3.5 right-3.5">
+                      <Stamp color="#f87171" rotate={-6} size={11}>
+                        CLASSIFIED
+                      </Stamp>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
