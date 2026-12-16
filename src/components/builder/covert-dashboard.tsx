@@ -82,12 +82,12 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
         type="submit"
         disabled={!can}
         aria-pressed={done}
-        className="flex min-h-[44px] w-full items-center gap-3 text-left disabled:cursor-not-allowed"
+        className="flex min-h-[34px] w-full items-center gap-3 text-left disabled:cursor-not-allowed"
         style={{ background: "transparent", border: 0, padding: 0, cursor: can ? "pointer" : "not-allowed" }}
       >
         <span
           aria-hidden="true"
-          className="flex h-[20px] w-[20px] shrink-0 items-center justify-center"
+          className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
           style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
         >
           {done && (
@@ -96,9 +96,8 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
             </svg>
           )}
         </span>
-        <span className="flex flex-col">
-          <span style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>{step.name}</span>
-          {step.real && <span style={{ fontSize: 12, color: DIM }}>{step.real}</span>}
+        <span title={step.real} style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>
+          {step.name}
         </span>
       </button>
     </form>
@@ -197,7 +196,7 @@ export function CovertDashboard({
 
   return (
     <div
-      className={`${oswald.variable} ${mono.variable} rounded-[20px] px-5 pb-16 sm:px-10`}
+      className={`${oswald.variable} ${mono.variable} pb-20`}
       style={{ background: "#07090c", color: "#e6e9ee", fontFamily: "var(--font-inter), Inter, system-ui, sans-serif" }}
     >
       {/* Top bar */}
@@ -230,7 +229,7 @@ export function CovertDashboard({
           </p>
           <div className="mt-7 flex flex-wrap gap-2.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.1em" }}>
             <div className="border px-3 py-2" style={{ borderColor: "#2a313c" }}>
-              <span style={{ color: DIM }}>START TO LIVE:</span> 90 DAYS
+              <span style={{ color: DIM }}>START TO LIVE:</span> 90–120 DAYS
             </div>
             <div className="border px-3 py-2" style={{ borderColor: "#2a313c" }}>
               <span style={{ color: DIM }}>EACH DEBRIEF:</span> ~30 MIN OF YOUR TIME
@@ -296,6 +295,7 @@ export function CovertDashboard({
       <DeadDrop files={deadDrop} clinicId={clinicId} base={base} />
 
       {/* Mission 01: the core cards */}
+      <div id="mission-01" />
       <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. It checks your Dead Drop first, then asks only what is missing." />
       <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
         {core.map((a, i) => {
@@ -320,10 +320,7 @@ export function CovertDashboard({
               </div>
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 style={{ ...OSW, fontWeight: 700, fontSize: op.name.length > 8 ? 38 : 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
-                <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: locked ? DIM : "#c3cad6" }}>
-                  {shortName(a.builder.name)}
-                </div>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: op.name.length > 8 ? 38 : 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
               </div>
               {locked ? (
                 <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
@@ -371,7 +368,7 @@ export function CovertDashboard({
       </ul>
 
 
-      {labs.length > 0 && (
+      {(
         <>
           <div className="mt-7 mb-3.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74" }}>
             SPECIAL EQUIPMENT · AVAILABLE ANY TIME
@@ -389,9 +386,6 @@ export function CovertDashboard({
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>SPECIAL EQUIPMENT</div>
                 <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>The Lab</h3>
-                <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: "#c3cad6" }}>
-                  {shortName(a.builder.name)}
-                </div>
               </div>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Only your office does it. Now your asset can too.</p>
               <div className="mt-auto flex flex-col gap-2.5">
@@ -419,6 +413,31 @@ export function CovertDashboard({
             </li>
           );
         })}
+        {/* Standing Orders: the employee handbook builder (designed, not built yet) */}
+        <li className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
+          <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
+            <span>EQUIPMENT 0{labs.length + 1}</span>
+            <span>COMING SOON</span>
+          </div>
+          <div>
+            <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>EMPLOYEE HANDBOOK</div>
+            <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>Standing Orders</h3>
+          </div>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Start from field-tested examples. Finish with a handbook that is all yours.</p>
+          <div className="mt-auto flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled
+              className="h-12 w-full cursor-not-allowed rounded border-0 opacity-60"
+              style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+            >
+              BUILD YOUR HANDBOOK
+            </button>
+            <span className="text-center" style={{ fontSize: 14, color: DIM }}>
+              VFDA is loading the field-tested examples
+            </span>
+          </div>
+        </li>
           </ul>
         </>
       )}
@@ -428,7 +447,7 @@ export function CovertDashboard({
         kicker="MISSION 02 · BUILD THE SAFEHOUSE"
         title="Build the safehouse"
         sub="Everything they'll run on, secured before day one. Like they work down the hall."
-        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED · TICK EACH ONE WHEN IT'S DONE` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
       />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {STAGE2.map((g) => {
@@ -542,7 +561,7 @@ export function CovertDashboard({
             title="Monthly ops"
             note="It starts with a 30-day handoff. Then a new op each month, delivered as a plan your asset runs."
           />
-          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
             <li className="flex min-h-[240px] flex-col gap-3 rounded-md p-6" style={{ background: PANEL, border: "1px solid #22c55e" }}>
               <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>OP · HANDOFF</div>
               <h3 style={{ ...OSW, fontWeight: 700, fontSize: 40, lineHeight: 1.05 }}>Shadow</h3>
@@ -590,7 +609,7 @@ export function CovertDashboard({
                             <button
                               type="submit"
                               className="h-12 w-full cursor-pointer rounded border-0"
-                              style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                              style={{ background: RED, color: "#12060a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.04em" }}
                             >
                               START THIS MONTH&apos;S OP
                             </button>
@@ -605,7 +624,7 @@ export function CovertDashboard({
                     )}
                   </div>
                   {locked && (
-                    <span aria-hidden="true" className="absolute top-3.5 right-3.5">
+                    <span aria-hidden="true" className="self-start" style={{ marginTop: 2 }}>
                       <Stamp color="#f87171" rotate={-6} size={11}>
                         CLASSIFIED
                       </Stamp>

@@ -17,6 +17,9 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
   const [sentAt, setSentAt] = useState(0);
   const chosen = picked.at > sentAt ? picked.names : [];
   const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // Picking or dropping files sends them straight away (no second button).
+  const send = () => setTimeout(() => form.current?.requestSubmit(), 0);
   const [over, setOver] = useState(false);
 
   return (
@@ -59,6 +62,7 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
       </div>
 
       <form
+        ref={form}
         action={upload}
         onSubmit={() => setSentAt(picked.at)}
         onDragOver={(e) => {
@@ -72,6 +76,7 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
           if (input.current && e.dataTransfer.files.length) {
             input.current.files = e.dataTransfer.files;
             setChosen(Array.from(e.dataTransfer.files).map((f) => f.name));
+            send();
           }
         }}
         className="flex min-w-0 flex-[1_1_340px] flex-col items-center justify-center gap-3.5 rounded-md p-7 text-center"
@@ -80,8 +85,8 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
         </svg>
-        <div style={{ ...MONO, fontWeight: 600, fontSize: 14, letterSpacing: "0.1em", color: "#e6e9ee" }}>{chosen.length ? `${chosen.length} FILE${chosen.length === 1 ? "" : "S"} READY` : "DROP FILES HERE"}</div>
-        <div style={{ fontSize: 14, color: DIM }}>{chosen.length ? chosen.join(", ") : "PDF, Word (.docx) or plain text · up to 5 at a time"}</div>
+        <div style={{ ...MONO, fontWeight: 600, fontSize: 14, letterSpacing: "0.1em", color: "#e6e9ee" }}>{pending && chosen.length ? `SENDING ${chosen.length} FILE${chosen.length === 1 ? "" : "S"}` : "DROP FILES HERE"}</div>
+        <div style={{ fontSize: 14, color: DIM }}>{pending && chosen.length ? chosen.join(", ") : "PDF, Word (.docx) or plain text · up to 5 at a time"}</div>
         <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: "#fbbf24" }}>NO PATIENT INFO · PROCEDURES AND TEMPLATES ONLY</div>
         <input
           ref={input}
@@ -91,24 +96,32 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
           multiple
           accept=".pdf,.docx,.txt,.md"
           className="sr-only"
-          onChange={(e) => setChosen(Array.from(e.target.files ?? []).map((f) => f.name))}
+          onChange={(e) => {
+            setChosen(Array.from(e.target.files ?? []).map((f) => f.name));
+            if (e.target.files?.length) send();
+          }}
         />
         <div className="flex flex-wrap justify-center gap-2.5">
-          <label
-            htmlFor="dead-drop-files"
-            className="flex h-11 cursor-pointer items-center rounded px-5"
-            style={{ border: "1px solid #3a4350", color: "#c3cad6", ...MONO, fontSize: 13, letterSpacing: "0.08em" }}
+          {pending ? (
+            <span className="flex h-11 items-center rounded px-5" style={{ background: "#ef4444", color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", opacity: 0.7 }}>
+              READING YOUR FILES…
+            </span>
+          ) : (
+            <label
+              htmlFor="dead-drop-files"
+              className="flex h-11 cursor-pointer items-center rounded px-5"
+              style={{ background: "#ef4444", color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+            >
+              BROWSE FILES
+            </label>
+          )}
+          <a
+            href="#mission-01"
+            className="flex h-11 items-center rounded px-5 no-underline"
+            style={{ border: "1px solid #3a4350", color: "#c3cad6", ...MONO, fontSize: 13, fontWeight: 500, letterSpacing: "0.08em" }}
           >
-            BROWSE FILES
-          </label>
-          <button
-            type="submit"
-            disabled={pending || !chosen.length}
-            className="h-11 cursor-pointer rounded border-0 px-5 disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ background: "#ef4444", color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
-          >
-            {pending ? "READING YOUR FILES…" : "DROP THEM OFF"}
-          </button>
+            SKIP FOR NOW
+          </a>
         </div>
         <div role="status" aria-live="polite" style={{ fontSize: 13 }}>
           {state.added?.length ? <span style={{ color: "#4ade80" }}>Added: {state.added.join(", ")}. </span> : null}
