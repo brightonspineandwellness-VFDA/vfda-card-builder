@@ -4,38 +4,39 @@
 
 import type { Db } from "@/lib/builders";
 
-export type Step = { key: string; name: string };
+// name: the code name on the dashboard (Dr. Matt's covert canvas); real: what the step actually is.
+export type Step = { key: string; name: string; real?: string };
 export type StepGroup = { code: string; name: string; steps: Step[] };
 
 export const STAGE2: StepGroup[] = [
   {
     code: "A",
-    name: "Tech setup",
+    name: "Secure Comms",
     steps: [
-      { key: "s2-1password", name: "1Password" },
-      { key: "s2-slack", name: "Slack" },
+      { key: "s2-1password", name: "Digital keys to your office", real: "1Password" },
+      { key: "s2-slack", name: "Private line to your team", real: "Slack" },
+      { key: "s2-connectwise", name: "Remote access to your office computers", real: "ConnectWise" },
     ],
   },
   {
     code: "B",
-    name: "Systems & logins",
+    name: "Inside Access",
     steps: [
-      { key: "s2-connectwise", name: "ConnectWise" },
-      { key: "s2-scripts", name: "Phone & text scripts" },
-      { key: "s2-texting", name: "Texting platform login & training" },
-      { key: "s2-ehr-logins", name: "EHR logins for training" },
-      { key: "s2-using-slack", name: "Using Slack" },
-      { key: "s2-email", name: "Managing email" },
+      { key: "s2-scripts", name: "Secret handshake", real: "Phone & text scripts" },
+      { key: "s2-texting", name: "Patient messaging keys", real: "Texting platform login & training" },
+      { key: "s2-ehr-logins", name: "Records vault keys", real: "EHR logins for training" },
+      { key: "s2-using-slack", name: "Back-channel drills", real: "Using Slack" },
+      { key: "s2-email", name: "Inbox command", real: "Managing email" },
     ],
   },
   {
     code: "C",
-    name: "Pre-hire",
+    name: "Final Briefing",
     steps: [
-      { key: "s2-csw", name: "CSW format" },
-      { key: "s2-eod", name: "EOD reporting" },
-      { key: "s2-decision-wheel", name: "Decision wheel" },
-      { key: "s2-modules", name: "Access to Modules 4 & 5" },
+      { key: "s2-csw", name: "Clean transmission", real: "CSW format" },
+      { key: "s2-eod", name: "End-of-day debrief", real: "EOD reporting" },
+      { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel" },
+      { key: "s2-modules", name: "Advanced clearance", real: "Access to Modules 4 & 5" },
     ],
   },
 ];
