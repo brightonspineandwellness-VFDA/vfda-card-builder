@@ -127,6 +127,15 @@ create table public.clinic_builders (
   primary key (clinic_id, builder_id)
 );
 
+-- Stage 2 and 3 steps a clinic has ticked off on the doctor's dashboard (src/lib/steps.ts).
+create table public.clinic_steps (
+  clinic_id  uuid not null references public.clinics (id) on delete cascade,
+  step_key   text not null,
+  done_at    timestamptz not null default now(),
+  done_by    uuid references auth.users (id) on delete set null,
+  primary key (clinic_id, step_key)
+);
+
 -- One doctor interview = one card for one clinic.
 create table public.interviews (
   id              uuid primary key default gen_random_uuid(),
@@ -169,6 +178,7 @@ alter table public.builder_versions enable row level security;
 alter table public.knowledge_files  enable row level security;
 alter table public.clinic_builders  enable row level security;
 alter table public.interviews       enable row level security;
+alter table public.clinic_steps     enable row level security;
 
 create policy "own profile" on public.profiles for select to authenticated using (id = (select auth.uid()) or private.is_admin());
 create policy "admin reads clinics" on public.clinics for select to authenticated using (private.is_admin());
@@ -177,4 +187,5 @@ create policy "admin reads versions" on public.builder_versions for select to au
 create policy "admin reads knowledge" on public.knowledge_files for select to authenticated using (private.is_admin());
 create policy "admin reads access" on public.clinic_builders for select to authenticated using (private.is_admin());
 create policy "admin reads interviews" on public.interviews for select to authenticated using (private.is_admin());
+create policy "admin reads steps" on public.clinic_steps for select to authenticated using (private.is_admin());
 -- No insert/update/delete policies: all writes go through the server.
