@@ -47,6 +47,14 @@ which the app now reads). It adds four monthly planners: **VFDA Flux** (social m
   Mandatory Standards. "Build my plan PDF" compiles what was approved in the chat into a branded PDF with a weekly VA
   checklist. No Trello push, no completeness check. Edit their prompts under Builders like any other.
 
+## Quiz reports (Field training)
+
+The dashboard's Field training card shows each VA's quiz results from the VFDA VA Quiz app: best score per
+quiz, a RETAKEN mark, and the quiz app's doctor report PDF. The quiz app finds the office by the clinic's
+doctor emails. Set `QUIZ_APP_API_KEY` here to the same value as `CARD_BUILDER_API_KEY` in the quiz app's
+Vercel project (optional `QUIZ_APP_URL`, default https://vfda-va-quiz.vercel.app). Without it, the card
+just shows the ticks.
+
 ## VFDA references (interview method and standards)
 
 `references/VFDA-Master-Interviewer-V2.1.md` (how builders interview) and `references/VFDA-Mandatory-Standards-V1.0.md`

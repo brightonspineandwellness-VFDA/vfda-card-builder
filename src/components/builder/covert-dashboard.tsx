@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
+import type { QuizVa } from "@/lib/quiz-app";
 import { HIRE, ONBOARDING, STAGE2, STAGE2_KEYS, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
@@ -98,18 +99,59 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
   );
 }
 
+// One week's quizzes (from the quiz app), as they're done: best score, retaken, the doctor report PDF.
+function QuizList({ vas, week }: { vas: QuizVa[]; week: number }) {
+  const withWeek = vas.map((v) => ({ ...v, quizzes: v.quizzes.filter((q) => q.week === week).sort((a, b) => a.day - b.day) })).filter((v) => v.quizzes.length);
+  if (!withWeek.length) return null;
+  return (
+    <div className="mt-1 flex flex-col gap-2 border-t pt-3" style={{ borderColor: LINE }}>
+      {withWeek.map((v) => (
+        <div key={v.name} className="flex flex-col gap-1.5">
+          <div className="flex justify-between" style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: DIM }}>
+            <span>QUIZ REPORTS{vas.length > 1 ? ` · ${v.name.toUpperCase()}` : ""}</span>
+            <span>{v.quizzes.length}/5 TAKEN</span>
+          </div>
+          {v.quizzes.map((q) => (
+            <div key={q.day} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={{ background: "#141a21", border: `1px solid ${LINE}` }}>
+              <span style={{ ...MONO, fontSize: 12, color: DIM, letterSpacing: "0.08em" }}>Q{q.day}</span>
+              <span className="min-w-0 flex-1" style={{ fontSize: 14, color: "#c3cad6" }}>
+                {q.title}
+              </span>
+              <span style={{ ...OSW, fontWeight: 700, fontSize: 20 }}>{q.best}%</span>
+              {q.retaken && (
+                <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: "#fbbf24", border: "1px solid #fbbf24", padding: "1px 6px" }}>
+                  RETAKEN
+                </span>
+              )}
+              {q.report_pdf ? (
+                <a href={q.report_pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
+                  REPORT PDF ↗
+                </a>
+              ) : (
+                <span style={{ ...MONO, fontSize: 11, color: DIM }}>REPORT PENDING</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CovertDashboard({
   clinicName,
   access,
   steps,
   base,
   clinicId,
+  quizzes = [],
 }: {
   clinicName: string;
   access: BuilderAccess[]; // core cards, repeatable builders and planners
   steps: Set<string>;
   base: string;
   clinicId?: string; // set when VFDA views as the doctor
+  quizzes?: QuizVa[]; // the VA's quiz results from the quiz app
 }) {
   const core = access.filter((a) => !a.builder.repeatable && a.builder.kind !== "planner");
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
@@ -399,12 +441,24 @@ export function CovertDashboard({
       />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {[
-          { code: "FILE R-1", name: "Recruit your asset", desc: "Bring on the VA your office is now set up for.", list: [HIRE], open: s2Done, active: s2Done && !hired, cleared: hired, count: "" },
+          {
+            code: "FILE R-1",
+            name: "Recruit your asset",
+            desc: "Bring on the VA your office is now set up for.",
+            weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
+            open: s2Done,
+            active: s2Done && !hired,
+            cleared: hired,
+            count: "",
+          },
           {
             code: "FILE R-2",
             name: "Field training",
             desc: "Deep cover: sounds like they've worked your front desk for years.",
-            list: ONBOARDING,
+            weeks: [
+              { label: "WEEK 1 · EHR AND TRELLO", list: ONBOARDING.slice(0, 2), quizWeek: 1 },
+              { label: "WEEK 2 · PHONE AND TEXT", list: ONBOARDING.slice(2), quizWeek: 2 },
+            ],
             open: s2Done && hired,
             active: s2Done && hired && ob < ONBOARDING.length,
             cleared: ob === ONBOARDING.length,
@@ -424,13 +478,17 @@ export function CovertDashboard({
               </div>
               <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05 }}>{c.name}</h3>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{c.desc}</p>
-              <div className="flex flex-col">
-                {c.list.map((s) => {
-                  const done = steps.has(s.key);
-                  const next = c.open && s.key === nextS3?.key;
-                  return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
-                })}
-              </div>
+              {c.weeks.map((w) => (
+                <div key={w.label || "steps"} className="flex flex-col">
+                  {w.label && <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#f87171", marginTop: 4 }}>{w.label}</div>}
+                  {w.list.map((s) => {
+                    const done = steps.has(s.key);
+                    const next = c.open && s.key === nextS3?.key;
+                    return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
+                  })}
+                  {w.quizWeek > 0 && <QuizList vas={quizzes} week={w.quizWeek} />}
+                </div>
+              ))}
             </section>
           );
         })}
