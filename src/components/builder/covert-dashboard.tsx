@@ -1,5 +1,5 @@
 // The doctor's dashboard, "covert ops" look (Dr. Matt's design canvas, Covert version).
-//   Mission 01: the 7 core cards (operations) + The Lab (custom SOPs)
+//   Mission 01: the 7 core cards (operations); Special equipment: The Lab (custom SOPs)
 //   Mission 02: set up & pre-hire checklist   (doctor ticks; opens when Mission 01 is done)
 //   Mission 03: hire & onboard checklist      (doctor ticks; opens when Mission 02 is done)
 //   Monthly ops: the bonus planners (Flux, Kova, Beacon, Axel), released by VFDA per clinic.
@@ -28,11 +28,11 @@ const MONO: CSSProperties = { fontFamily: "var(--font-mono-ops), monospace" };
 // The operations, by the core cards' order.
 const OPS: { name: string; phase: string; objective: string }[] = [
   { name: "Fluent", phase: "KNOW", objective: "Your philosophy, in their words, before the first call." },
-  { name: "Voice", phase: "KNOW", objective: "Sounds like your office, not a call center." },
-  { name: "Compass", phase: "KNOW", objective: "Every patient, every stage, one map." },
-  { name: "Pulse", phase: "RUN", objective: "The office is running before you walk in." },
-  { name: "Tempo", phase: "RUN", objective: "A full schedule that stays full." },
-  { name: "Renew", phase: "KEEP", objective: "No re-exam slips through." },
+  { name: "Protocol", phase: "KNOW", objective: "Briefed on your standards. Accountable to your mission." },
+  { name: "Recon", phase: "KNOW", objective: "The 30,000-ft view: every stage of care, and who owns it." },
+  { name: "Phantom", phase: "RUN", objective: "Opened and closed virtually. Ready before you arrive, buttoned up after you leave." },
+  { name: "Rendezvous", phase: "RUN", objective: "Patients stay on track. The schedule stays full. By your rules." },
+  { name: "Checkpoint", phase: "KEEP", objective: "Progress checked. Plan renewed. No patient slips through." },
   { name: "Endgame", phase: "KEEP", objective: "The full operation, first call to fully on board." },
 ];
 
@@ -58,7 +58,7 @@ function Stamp({ color, children, rotate = -5, size = 13 }: { color: string; chi
   );
 }
 
-function SectionHead({ kicker, title, note }: { kicker: string; title: string; note: string }) {
+function SectionHead({ kicker, title, note, sub }: { kicker: string; title: string; note: string; sub?: string }) {
   return (
     <div className="mt-20 mb-6 flex flex-wrap items-end justify-between gap-3 border-t pt-7" style={{ borderColor: LINE }}>
       <div>
@@ -66,6 +66,7 @@ function SectionHead({ kicker, title, note }: { kicker: string; title: string; n
         <h2 className="mt-2.5" style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#e6e9ee" }}>
           {title}
         </h2>
+        {sub && <p style={{ margin: "8px 0 0", fontSize: 16, color: "#aab3c2" }}>{sub}</p>}
       </div>
       <div style={{ ...MONO, fontSize: 13, color: DIM }}>{note}</div>
     </div>
@@ -95,7 +96,10 @@ function StepRow({ step, done, next, open, action }: { step: Step; done: boolean
             </svg>
           )}
         </span>
-        <span style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>{step.name}</span>
+        <span className="flex flex-col">
+          <span style={{ fontSize: 15, color: done ? "#aab3c2" : next ? "#ffffff" : can ? "#c3cad6" : DIM, fontWeight: next ? 600 : 400 }}>{step.name}</span>
+          {step.real && <span style={{ fontSize: 12, color: DIM }}>{step.real}</span>}
+        </span>
       </button>
     </form>
   );
@@ -189,7 +193,7 @@ export function CovertDashboard({
     const cur = stageNum === n;
     return { n, name, done, of, pct: of ? Math.round((done / of) * 100) : 0, stamp: done === of && of > 0 ? "CLEARED" : cur ? "IN PROGRESS" : "SEALED", color: done === of && of > 0 ? GRN : cur ? RED : DIM, cur };
   };
-  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Systems check", s2, STAGE2_KEYS.length), mission(3, "Recruit your asset", s3, s3Total)];
+  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Build the safehouse", s2, STAGE2_KEYS.length), mission(3, "Recruit your asset", s3, s3Total)];
 
   return (
     <div
@@ -219,7 +223,22 @@ export function CovertDashboard({
             Front Desk.
           </h1>
           <p className="mt-6 max-w-[560px]" style={{ fontSize: 18, lineHeight: 1.55, color: "#aab3c2" }}>
-            Build the framework. Run the systems check. Recruit your field-trained human asset. Each mission unlocks the next.
+            Build the framework. Secure the safehouse. Recruit your field-trained human asset. Each mission unlocks the next.
+          </p>
+          <p className="mt-3.5 max-w-[560px]" style={{ fontSize: 16, lineHeight: 1.55, color: DIM }}>
+            In plain English: we build your playbook, set up your systems, then hire and train your virtual front desk.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-2.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.1em" }}>
+            <div className="border px-3 py-2" style={{ borderColor: "#2a313c" }}>
+              <span style={{ color: DIM }}>START TO LIVE:</span> 90 DAYS
+            </div>
+            <div className="border px-3 py-2" style={{ borderColor: "#2a313c" }}>
+              <span style={{ color: DIM }}>EACH DEBRIEF:</span> ~30 MIN OF YOUR TIME
+            </div>
+          </div>
+          <p className="mt-5 max-w-[560px]" style={{ fontSize: 18, lineHeight: 1.5, color: "#e6e9ee" }}>
+            <span style={{ ...MONO, fontSize: 14, letterSpacing: "0.14em", color: GRN }}>END STATE · </span>
+            You focus on patients. Your front desk runs itself, and reports to you.
           </p>
         </div>
         <div className="flex flex-[0_1_420px] flex-col gap-4 rounded-md border p-7" style={{ background: PANEL, borderColor: LINE }}>
@@ -277,7 +296,7 @@ export function CovertDashboard({
       <DeadDrop files={deadDrop} clinicId={clinicId} base={base} />
 
       {/* Mission 01: the core cards */}
-      <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. Answer in your own words, or upload your SOP if you have one." />
+      <SectionHead kicker="MISSION 01 · BUILD THE FRAMEWORK" title={`${core.length === 7 ? "Seven" : core.length} operations`} note="Each one is a short debrief. It checks your Dead Drop first, then asks only what is missing." />
       <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
         {core.map((a, i) => {
           const op = opOf(a, i);
@@ -289,7 +308,7 @@ export function CovertDashboard({
           return (
             <li
               key={a.builder.id}
-              className="relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6"
+              className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 ? "sm:[grid-column:span_2]" : ""}`}
               style={{ background: PANEL, borderColor: live ? RED : LINE }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
@@ -301,7 +320,7 @@ export function CovertDashboard({
               </div>
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
+                <h3 style={{ ...OSW, fontWeight: 700, fontSize: op.name.length > 8 ? 38 : 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
                 <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: locked ? DIM : "#c3cad6" }}>
                   {shortName(a.builder.name)}
                 </div>
@@ -349,23 +368,32 @@ export function CovertDashboard({
           );
         })}
 
+      </ul>
+
+
+      {labs.length > 0 && (
+        <>
+          <div className="mt-7 mb-3.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74" }}>
+            SPECIAL EQUIPMENT · AVAILABLE ANY TIME
+          </div>
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
         {/* The Lab: the custom SOP builder(s) */}
         {labs.map((a, j) => {
           const locked = a.status === "locked";
           return (
             <li key={a.builder.id} className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
-                <span>FILE 0{core.length + 1 + j} · ANY TIME</span>
+                <span>EQUIPMENT 0{j + 1}</span>
                 <span>{locked ? "SEALED" : "OPEN"}</span>
               </div>
               <div>
-                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>DIVISION</div>
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>SPECIAL EQUIPMENT</div>
                 <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>The Lab</h3>
                 <div className="mt-1" style={{ fontSize: 14, fontWeight: 600, color: "#c3cad6" }}>
                   {shortName(a.builder.name)}
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Anything else your office does, turned into a field manual.</p>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Only your office does it. Now your asset can too.</p>
               <div className="mt-auto flex flex-col gap-2.5">
                 {locked ? (
                   <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
@@ -378,25 +406,28 @@ export function CovertDashboard({
                       className="h-12 w-full cursor-pointer rounded border-0"
                       style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
                     >
-                      BUILD A NEW MANUAL
+                      REQUEST NEW GEAR
                     </button>
                   </form>
                 )}
                 {a.sops.length > 0 && (
                   <a href={`${base}/b/${a.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
-                    View my manuals ({a.sops.length})
+                    Open my kit ({a.sops.length})
                   </a>
                 )}
               </div>
             </li>
           );
         })}
-      </ul>
+          </ul>
+        </>
+      )}
 
       {/* Mission 02: set up & pre-hire */}
       <SectionHead
-        kicker="MISSION 02 · SYSTEMS CHECK"
-        title="Secure the base"
+        kicker="MISSION 02 · BUILD THE SAFEHOUSE"
+        title="Build the safehouse"
+        sub="Everything they'll run on, secured before day one. Like they work down the hall."
         note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED · TICK EACH ONE WHEN IT'S DONE` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
       />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
@@ -443,15 +474,15 @@ export function CovertDashboard({
       {/* Mission 03: hire & onboard */}
       <SectionHead
         kicker="MISSION 03 · RECRUIT YOUR ASSET"
-        title="Your agent goes live"
+        title="Your asset goes live"
         note={s2Done ? `${s3}/${s3Total} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 02 IS COMPLETE"}
       />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {[
           {
-            code: "FILE R-1",
+            code: "FILE R-1 · SELECTION",
             name: "Recruit your asset",
-            desc: "Bring on the VA your office is now set up for.",
+            desc: "We know the tells that separate good from great. You make the final call.",
             weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
             open: s2Done,
             active: s2Done && !hired,
@@ -459,7 +490,7 @@ export function CovertDashboard({
             count: "",
           },
           {
-            code: "FILE R-2",
+            code: "FILE R-2 · TRAINING",
             name: "Field training",
             desc: "Deep cover: sounds like they've worked your front desk for years.",
             weeks: QUIZ_WEEKS.map((w) => ({ label: w.label.toUpperCase(), list: [] as Step[], quizWeek: w.week })),
