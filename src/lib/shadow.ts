@@ -23,7 +23,7 @@ type Va = { id?: string; program?: Program | null } | undefined;
 type Row = { program_key: string; drills: Drill[]; briefings: (BriefingSheet | null)[] | null };
 
 // Bump when the base drills or briefing layout change, so every office's Shadow is rewritten on its next visit.
-const DRILLS_VERSION = 3;
+const DRILLS_VERSION = 4;
 
 const keyOf = (va: Va) =>
   createHash("sha256")
