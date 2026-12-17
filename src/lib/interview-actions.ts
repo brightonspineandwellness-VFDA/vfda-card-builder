@@ -474,10 +474,21 @@ export async function reopenCardAction(slug: string, clinicId: string, back: str
 }
 
 // The doctor asks VFDA to reopen a sealed operation: a private Slack message to VFDA, once a day per card.
-export async function requestClearanceAction(slug: string, back: string) {
+export async function requestClearanceAction(slug: string, back: string, testClinicId?: string) {
   const user = await getCurrentUser();
-  if (user?.role !== "doctor" || !user.clinicId) redirect(back);
   const db = createAdminClient();
+  // VFDA in View as doctor: sends the same message marked TEST, so you can see where it lands. Stores nothing.
+  if (user?.role === "vfda_admin" && testClinicId && UUID.test(testClinicId)) {
+    const [{ data: clinic }, { data: builder }] = await Promise.all([
+      db.from("clinics").select("name").eq("id", testClinicId).single(),
+      db.from("builders").select("name").eq("slug", slug).maybeSingle(),
+    ]);
+    await dmVfda(
+      `[TEST, sent from admin] Clearance request: *${clinic?.name ?? "A clinic"}* (doctor) asks to reopen *${builder?.name ?? slug}*.\nReopen it here: ${appUrl()}/admin/clinics/${testClinicId}/doctor-view/b/${slug}`,
+    );
+    redirect(`${back}?requested=1`);
+  }
+  if (user?.role !== "doctor" || !user.clinicId) redirect(back);
   const key = `clearance-req:${slug}`;
   const { data: prev } = await db.from("clinic_steps").select("done_at").eq("clinic_id", user.clinicId).eq("step_key", key).maybeSingle();
   const recent = prev?.done_at && Date.now() - new Date(prev.done_at as string).getTime() < 24 * 3600 * 1000;

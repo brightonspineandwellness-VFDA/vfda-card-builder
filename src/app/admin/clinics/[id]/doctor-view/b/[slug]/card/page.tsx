@@ -22,7 +22,8 @@ export default function AdminCardViewPage({ params, searchParams }: PageProps<"/
 async function View({ params, searchParams }: { params: Promise<{ id: string; slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireRole("vfda_admin");
   const { id, slug } = await params;
-  const editing = (await searchParams).edit === "1";
+  const sp = await searchParams;
+  const editing = sp.edit === "1";
   if (!UUID.test(id)) notFound();
-  return <CardPageView clinicId={id} base={`/admin/clinics/${id}/doctor-view`} slug={slug} asAdmin editing={editing} />;
+  return <CardPageView clinicId={id} base={`/admin/clinics/${id}/doctor-view`} slug={slug} asAdmin editing={editing} testSent={sp.requested === "1"} />;
 }
