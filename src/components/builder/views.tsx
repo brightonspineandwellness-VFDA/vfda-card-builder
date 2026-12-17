@@ -7,7 +7,7 @@ import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { isCore, isPlanner } from "@/lib/builders";
-import { reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
+import { pushSealedAction, reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { canPushToTrello, trelloConfigured } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
@@ -165,8 +165,22 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, tes
       </Notice>
     );
   const requested = asAdmin ? !!testSent : await isRecentRequest(clinicId, entry.builder.slug);
+  // Downloaded before it was pushed: let them push it now (Mission 02 needs every operation on Trello).
+  const { data: board } = await createAdminClient().from("clinics").select("trello_board_id").eq("id", clinicId).single();
+  const notOnTrello = !!board?.trello_board_id && canPushToTrello(entry.builder) && !entry.interview?.trello_card_url;
   return (
     <>
+      {notOnTrello && (
+        <section className="rounded-md border px-6 py-5" style={{ background: "#0e1217", borderColor: "#ef4444" }}>
+          <div style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.14em", color: "#f87171" }}>ONE STEP LEFT · PUSH TO TRELLO</div>
+          <p className="mt-2" style={{ fontSize: 15, lineHeight: 1.5 }}>This file isn&apos;t on your Trello board yet. Push it so your VA has it. Mission 02 opens when all seven are pushed and downloaded.</p>
+          <form className="mt-4" action={pushSealedAction.bind(null, entry.builder.slug, `${base}/b/${slug}`, asAdmin ? clinicId : undefined)}>
+            <button type="submit" className="rounded px-5 py-2.5" style={{ background: "#ef4444", color: "#12060a", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}>
+              PUSH TO TRELLO
+            </button>
+          </form>
+        </section>
+      )}
       <section className="rounded-md border px-6 py-6" style={{ background: "#0e1217", borderColor: "#22c55e" }}>
         <div style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.14em", color: "#4ade80" }}>OPERATION CLEARED · FILE SEALED</div>
         <p className="mt-3" style={{ fontSize: 17, lineHeight: 1.5 }}>Your field manual has been issued, so this file is now sealed to protect the record.</p>

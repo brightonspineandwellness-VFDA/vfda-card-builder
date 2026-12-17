@@ -180,7 +180,11 @@ export function CovertDashboard({
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
   const planners = access.filter((a) => a.builder.kind === "planner");
 
-  const s1 = core.filter((a) => a.status === "pushed").length;
+  // An operation is cleared when it's finished, on the office's Trello board (if one is linked) and its field
+  // manual is downloaded (sealed). Mission 02 opens when all 7 are cleared.
+  const cleared = (a: BuilderAccess) =>
+    a.status === "pushed" && steps.has(sealedKey(a.builder.slug)) && !needsPush.has(a.builder.slug) && !needsCheck.has(a.builder.slug);
+  const s1 = core.filter(cleared).length;
   const s1Done = core.length > 0 && s1 === core.length;
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
   const s2Done = s2 === STAGE2_KEYS.length;
@@ -201,7 +205,7 @@ export function CovertDashboard({
   const pct = totalAll ? Math.round((total / totalAll) * 100) : 0;
   const stageNum = !s1Done ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
 
-  const nextCore = core.findIndex((a) => a.status !== "pushed");
+  const nextCore = core.findIndex((a) => !cleared(a));
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
@@ -329,7 +333,7 @@ export function CovertDashboard({
           const locked = a.status === "locked";
           const done = a.status === "pushed";
           // Complete = finished and its field manual (PDF) downloaded, which seals it.
-          const complete = done && steps.has(sealedKey(a.builder.slug));
+          const complete = cleared(a);
           // Edited after it was finished and not re-checked: its PDF would be a DRAFT, which doesn't seal. Send them back in.
           const recheck = done && !complete && needsCheck.has(a.builder.slug);
           const toPush = done && !complete && !recheck && needsPush.has(a.builder.slug);

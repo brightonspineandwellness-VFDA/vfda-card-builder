@@ -42,7 +42,8 @@ type Ctx = {
 // The caller, their clinic and this card's access entry. `slug` is the card key
 // ("slug", or "slug~N" for one SOP). Doctors: their own clinic only, and only if
 // the builder isn't locked. Admins: any clinic.
-async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error: string }> {
+// allowSealed: pushing to Trello doesn't change a sealed card, so it's allowed after the field manual is out.
+async function authorize(slug: string, clinicId?: string, allowSealed = false): Promise<Ctx | { error: string }> {
   const user = await getCurrentUser();
   if (!user?.role) return { error: "Please sign in again." };
   const cid = user.role === "doctor" ? user.clinicId : clinicId;
@@ -53,7 +54,7 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
   const entry = resolveEntry(loaded.access, slug);
   if (!entry || !entry.version) return { error: "Card not found." };
   if (user.role === "doctor" && entry.status === "locked") return { error: "This card is locked. " + (entry.waitingOn ?? "") };
-  if (user.role === "doctor" && isCore(entry.builder) && (await isSealed(db, cid, entry.builder.slug)))
+  if (!allowSealed && user.role === "doctor" && isCore(entry.builder) && (await isSealed(db, cid, entry.builder.slug)))
     return { error: "This operation is cleared and locked. Need a change? Ask your VFDA coach to reopen it." };
   return {
     db,
@@ -398,7 +399,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
 }
 
 export async function listTrelloLists(slug: string, clinicId?: string): Promise<ActionResult<{ id: string; name: string }[]>> {
-  const ctx = await authorize(slug, clinicId);
+  const ctx = await authorize(slug, clinicId, true);
   if ("error" in ctx) return fail(ctx.error);
   if (!canPushToTrello(ctx.entry.builder)) return fail("push-off");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
@@ -416,7 +417,7 @@ export async function pushCardAction(
   listId: string,
   clinicId?: string,
 ): Promise<ActionResult<{ url: string; updated: boolean; unlocked: string | null; coverIssue: string | null }>> {
-  const ctx = await authorize(slug, clinicId);
+  const ctx = await authorize(slug, clinicId, true);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
@@ -504,4 +505,19 @@ export async function requestClearanceAction(slug: string, back: string, testCli
   }
   revalidatePath(back);
   redirect(`${back}?requested=1`);
+}
+
+// Sealed operation that never made it to Trello (field manual downloaded first): push it to the builder's
+// default list from the sealed page, no reopen needed.
+export async function pushSealedAction(slug: string, back: string, clinicId?: string) {
+  const r = await listTrelloLists(slug, clinicId);
+  if (!r.ok || !r.data.length) redirect(`${back}?push=failed`);
+  const lists = r.data;
+  const ctx = await authorize(slug, clinicId, true);
+  if ("error" in ctx) redirect(back);
+  const want = (ctx.entry.builder.default_list ?? "").trim().toLowerCase();
+  const list = (want && (lists.find((l) => l.name.toLowerCase() === want) ?? lists.find((l) => l.name.toLowerCase().startsWith(want)))) || lists[0];
+  const p = await pushCardAction(slug, list.id, clinicId);
+  revalidatePath(back);
+  redirect(`${back}?push=${p.ok ? "done" : "failed"}`);
 }
