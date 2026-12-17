@@ -70,6 +70,8 @@ export function CardEditor({
   const [conflicts, setConflicts] = useState<string[]>(finished?.conflicts ?? []);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
+  // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation).
+  const pushFirst = pushEnabled && !planner && !trelloError && !pushedUrl && !pushed;
 
   useEffect(() => {
     if (!pushEnabled || planner) return;
@@ -160,7 +162,7 @@ export function CardEditor({
         <p className="text-muted">
           {planner
             ? "I'll gather everything you approved in the chat (strategy, calendar and every post or piece) into your monthly plan, with a weekly checklist for your VA. You can edit it, then download the PDF. This can take a couple of minutes."
-            : "I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish and download your PDF. This takes about a minute."}
+            : `I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish${pushEnabled ? ", push it to Trello" : ""} and download your PDF. This takes about a minute.`}
         </p>
         {message && (
           <Notice tone={message.tone} role="alert">
@@ -311,10 +313,30 @@ export function CardEditor({
                   </ul>
                 </Notice>
               )}
-              <a href={pdfHref} className={buttonClass("primary")} download>
-                Download PDF
-              </a>
-              <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
+              {pushFirst ? (
+                <>
+                  <p className="text-sm font-semibold">Step 1 of 2: push your card to Trello</p>
+                  <Button variant="hot" onClick={push} disabled={pending || !listId}>
+                    {pending ? "Pushing…" : !trelloLists ? "Loading your board…" : "Push card to Trello"}
+                  </Button>
+                  <p className="text-sm text-muted">
+                    It goes to <strong>{trelloLists?.find((l) => l.id === listId)?.name ?? "your board"}</strong>. Change the list under Push to Trello if needed.
+                  </p>
+                  <p className="text-sm font-semibold text-muted">Step 2 of 2: download your PDF</p>
+                  <span className={buttonClass("secondary", "md", "pointer-events-none self-start opacity-50")} aria-disabled="true">
+                    Download PDF (after the push)
+                  </span>
+                  <p className="text-sm text-muted">Trello first, PDF last. Once you download the PDF, a finished operation is sealed, so it can&apos;t be pushed after that.</p>
+                </>
+              ) : (
+                <>
+                  {pushEnabled && !planner && (pushed || pushedUrl) && <p className="text-sm font-semibold">Step 2 of 2: download your PDF</p>}
+                  <a href={pdfHref} className={buttonClass("primary")} download>
+                    Download PDF
+                  </a>
+                  <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
+                </>
+              )}
             </>
           ) : (
             <>
@@ -324,7 +346,7 @@ export function CardEditor({
                 </Notice>
               )}
               <p className="text-sm text-muted">
-                VFDA checks your card, then you download your PDF. Gaps, answers that don&apos;t match and safety items are listed on the PDF for VFDA to go over with you.
+                VFDA checks your card, then you {pushEnabled ? "push it to Trello and " : ""}download your PDF. Gaps, answers that don&apos;t match and safety items are listed on the PDF for VFDA to go over with you.
               </p>
               <Button variant="hot" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
@@ -352,7 +374,7 @@ export function CardEditor({
                   <p className="text-sm">
                     The builder has these questions waiting for you. Rough answers are fine, and if your office doesn&apos;t have a process yet, just
                     say so (&quot;we don&apos;t have a process for this&quot;). Then come back here: <strong>Rebuild from my answers</strong>, then{" "}
-                    <strong>Check &amp; finish card</strong>, then <strong>Download PDF</strong>.
+                    <strong>Check &amp; finish card</strong>, then {pushEnabled && <><strong>Push card to Trello</strong>, then </>}<strong>Download PDF</strong>.
                   </p>
                   <p>
                     <a href={interviewHref} className={buttonClass("primary", "sm")}>
@@ -374,7 +396,7 @@ export function CardEditor({
                   Finish anyway (VFDA only)
                 </Button>
               )}
-              {dirty ? null : (
+              {dirty || pushEnabled ? null : (
                 <a href={pdfHref} className={buttonClass("ghost", "sm", "self-start")} download>
                   Download draft PDF
                 </a>
