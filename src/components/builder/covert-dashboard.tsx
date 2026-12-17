@@ -49,10 +49,10 @@ const BONUS: Record<string, { name: string; role: string; power: string }> = {
 const shortName = (name: string) => name.replace(/^(core info|how to)\s*:\s*/i, "");
 const opOf = (a: BuilderAccess, i: number) => OPS[i] ?? { name: shortName(a.builder.name), phase: "", objective: a.version?.blurb ?? "" };
 
-function Stamp({ color, children, rotate = -5, size = 13 }: { color: string; children: ReactNode; rotate?: number; size?: number }) {
+function Stamp({ color, children, rotate = -5, size = 13, bg }: { color: string; children: ReactNode; rotate?: number; size?: number; bg?: string }) {
   return (
     <span
-      style={{ ...MONO, fontWeight: 600, fontSize: size, letterSpacing: "0.14em", color, border: `2px solid ${color}`, padding: "3px 8px", transform: `rotate(${rotate}deg)`, whiteSpace: "nowrap" }}
+      style={{ ...MONO, fontWeight: 600, fontSize: size, letterSpacing: "0.14em", color, border: `2px solid ${color}`, padding: "3px 8px", transform: `rotate(${rotate}deg)`, whiteSpace: "nowrap", background: bg, display: "inline-block" }}
     >
       {children}
     </span>
@@ -323,31 +323,31 @@ export function CovertDashboard({
           const op = opOf(a, i);
           const locked = a.status === "locked";
           const done = a.status === "pushed";
-          const live = a.status === "in_progress" || (a.status === "open" && i === nextCore);
+          // Complete = finished and its field manual (PDF) downloaded, which seals it.
+          const complete = done && steps.has(sealedKey(a.builder.slug));
+          const live = a.status === "in_progress" || (a.status === "open" && i === nextCore) || (done && !complete);
+          const nextOp = i + 1 < core.length ? { name: opOf(core[i + 1], i + 1).name.toUpperCase(), href: `${base}/b/${core[i + 1].builder.slug}` } : null;
           const prev = i > 0 ? opOf(core[i - 1], i - 1).name.toUpperCase() : "";
           const href = `${base}/b/${a.builder.slug}`;
           return (
             <li
               key={a.builder.id}
               className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 ? "sm:[grid-column:span_2]" : ""}`}
-              style={{ background: done ? "#12161c" : PANEL, borderColor: live ? RED : done ? "#2a313c" : LINE }}
+              style={{ background: PANEL, borderColor: live ? RED : complete ? "#22c55e" : LINE }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>
                   FILE 0{i + 1}
                   {op.phase ? ` · ${op.phase}` : ""}
                 </span>
-                {!done && <span style={{ color: locked ? DIM : RED }}>{locked ? "SEALED" : a.status === "in_progress" ? "ACTIVE" : "READY"}</span>}
-              </div>
-              {done && (
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ opacity: 0.5 }}>
-                  <ClearedStamp id={`stamp-${i}`} size={250} />
+                <span style={{ color: complete ? GRN : locked ? DIM : RED }}>
+                  {complete ? "CLEARED" : locked ? "SEALED" : done ? "DONE" : a.status === "in_progress" ? "ACTIVE" : "READY"}
                 </span>
-              )}
+              </div>
 
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : done ? "#aab3c2" : "#e6e9ee" }}>{op.name}</h3>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
               </div>
               {locked ? (
                 <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
@@ -359,8 +359,17 @@ export function CovertDashboard({
                     </Stamp>
                   </span>
                 </div>
+              ) : complete ? (
+                <div className="relative pt-1">
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#8b95a5" }}>{op.objective}</p>
+                  <span className="absolute top-3 right-1 opacity-90">
+                    <Stamp color={GRN} rotate={-10} size={14} bg={PANEL}>
+                      OPERATION COMPLETE
+                    </Stamp>
+                  </span>
+                </div>
               ) : (
-                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: done ? "#8b95a5" : "#c3cad6" }}>{op.objective}</p>
+                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{op.objective}</p>
               )}
               <div className="mt-auto">
                 {locked ? (
@@ -370,13 +379,21 @@ export function CovertDashboard({
                   >
                     {prev && /finish/i.test(a.waitingOn ?? "") ? `LOCKED UNTIL ${prev}` : (a.waitingOn ?? "Locked").toUpperCase()}
                   </div>
+                ) : complete ? (
+                  <a
+                    href={nextOp ? nextOp.href : "#mission-02"}
+                    className="flex min-h-[48px] items-center justify-center rounded px-3 py-2 text-center"
+                    style={{ border: `1px solid #22c55e`, color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", lineHeight: 1.4 }}
+                  >
+                    {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
+                  </a>
                 ) : done ? (
                   <a
-                    href={href}
+                    href={`${href}/card/pdf`}
                     className="flex h-12 items-center justify-center rounded"
-                    style={{ border: `1px solid #22c55e`, color: GRN, ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                    style={{ background: "#22c55e", color: "#04140a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
                   >
-                    {steps.has(sealedKey(a.builder.slug)) ? "LOCKED" : "DEBRIEF COMPLETE ✓"}
+                    DOWNLOAD FIELD MANUAL ↓
                   </a>
                 ) : (
                   <a
@@ -395,9 +412,159 @@ export function CovertDashboard({
       </ul>
 
 
+      {/* Mission 02: set up & pre-hire */}
+      <SectionHead
+        kicker="MISSION 02 · BUILD THE SAFEHOUSE"
+        title="Build the safehouse"
+        sub="Everything they'll run on, secured before day one. Like they work down the hall."
+        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+      />
+      <div id="mission-02" />
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+        {STAGE2.map((g, gi) => {
+          const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
+          const complete = doneCount === g.steps.length;
+          // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
+          const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key)));
+          const hasNext = open && !complete;
+          const nextD = STAGE2[gi + 1];
+          return (
+            <section
+              key={g.code}
+              aria-label={g.name}
+              className="relative flex min-h-[300px] flex-col gap-3 rounded-md border p-6"
+              style={{ background: PANEL, borderColor: hasNext ? RED : complete ? "#22c55e" : LINE }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>DOSSIER {g.code}</span>
+                <span style={{ color: complete ? GRN : open ? DIM : DIM }}>{complete ? "CLEARED" : open ? `${doneCount}/${g.steps.length}` : "SEALED"}</span>
+              </div>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05, color: open ? "#e6e9ee" : "#5f6876" }}>{g.name}</h3>
+              {open ? (
+                <div className="relative flex flex-col">
+                  {g.steps.map((s) => {
+                    const done = steps.has(s.key);
+                    const next = s.key === nextS2?.key;
+                    return <StepRow key={s.key} step={s} done={done} next={next} open={open} action={tick(s.key)} />;
+                  })}
+                  {complete && (
+                    <span className="pointer-events-none absolute top-2 right-1 opacity-90">
+                      <Stamp color={GRN} rotate={-10} size={14} bg={PANEL}>
+                        DOSSIER COMPLETE
+                      </Stamp>
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div aria-hidden="true" className="relative flex flex-col gap-2.5 pt-1">
+                  {g.steps.map((s, k) => (
+                    <div key={s.key} style={{ height: 14, width: `${[88, 70, 80, 62, 75][k % 5]}%`, background: "#262d38" }} />
+                  ))}
+                  <span className="absolute top-3 right-1 opacity-85">
+                    <Stamp color={RED} rotate={-10} size={14}>
+                      CLASSIFIED
+                    </Stamp>
+                  </span>
+                </div>
+              )}
+              <div className="mt-auto">
+                {!open ? (
+                  <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
+                    {gi === 0 ? "LOCKED UNTIL MISSION 01 IS COMPLETE" : `LOCKED UNTIL ${STAGE2[gi - 1].name.toUpperCase()}`}
+                  </div>
+                ) : complete ? (
+                  <a
+                    href={nextD ? `#dossier-${nextD.code}` : "#mission-03"}
+                    className="flex min-h-[48px] items-center justify-center rounded px-3 py-2 text-center"
+                    style={{ border: "1px solid #22c55e", color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", lineHeight: 1.4 }}
+                  >
+                    {nextD ? `DOSSIER COMPLETE. PROCEED TO ${nextD.name.toUpperCase()}.` : "DONE WITH MISSION 2. PROCEED TO MISSION 3."}
+                  </a>
+                ) : (
+                  <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: `1px solid ${RED}`, color: "#f87171", ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
+                    TICK EACH ONE WHEN IT&apos;S DONE
+                  </div>
+                )}
+              </div>
+              <span id={`dossier-${g.code}`} className="absolute -top-24" aria-hidden="true" />
+            </section>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : LINE }}>
+        <div>
+          <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
+          <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
+            Complete Mission 02 and your office is ready for its human asset.
+          </div>
+        </div>
+        <Stamp color={s2Done ? GRN : DIM} size={14}>
+          {s2Done ? "GRANTED" : `${STAGE2_KEYS.length - s2} TO GO`}
+        </Stamp>
+      </div>
+
+      {/* Mission 03: hire & onboard */}
+      <div id="mission-03" />
+      <SectionHead
+        kicker="MISSION 03 · RECRUIT YOUR ASSET"
+        title="Your asset goes live"
+        note={s2Done ? `${s3}/${s3Total} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 02 IS COMPLETE"}
+      />
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+        {[
+          {
+            code: "FILE R-1 · SELECTION",
+            name: "Recruit your asset",
+            desc: "We know the tells that separate good from great. You make the final call.",
+            weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
+            open: s2Done,
+            active: s2Done && !hired,
+            cleared: hired,
+            count: "",
+          },
+          {
+            code: "FILE R-2 · TRAINING",
+            name: "Field training",
+            desc: "Deep cover: sounds like they've worked your front desk for years.",
+            weeks: QUIZ_WEEKS.map((w) => ({ label: w.label.toUpperCase(), list: [] as Step[], quizWeek: w.week })),
+            open: s2Done && hired,
+            active: s2Done && hired && ob < QUIZ_WEEKS.length,
+            cleared: ob === QUIZ_WEEKS.length,
+            count: ` ${ob}/${QUIZ_WEEKS.length}`,
+          },
+        ].map((c) => {
+          return (
+            <section
+              key={c.code}
+              aria-label={c.name}
+              className="flex flex-col gap-3.5 rounded-md border p-7"
+              style={{ background: PANEL, borderColor: c.active ? RED : LINE, opacity: c.open || c.cleared ? 1 : 0.8 }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>{c.code}</span>
+                <span style={{ color: c.cleared ? GRN : c.active ? RED : DIM }}>{c.cleared ? "CLEARED" : c.active ? `ACTIVE${c.count}` : "SEALED"}</span>
+              </div>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05 }}>{c.name}</h3>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{c.desc}</p>
+              {c.weeks.map((w) => (
+                <div key={w.label || "steps"} className="flex flex-col">
+                  {w.label && <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#f87171", marginTop: 4 }}>{w.label}</div>}
+                  {w.list.map((s) => {
+                    const done = steps.has(s.key);
+                    const next = c.open && s.key === nextS3?.key;
+                    return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
+                  })}
+                  {w.quizWeek > 0 && <WeekReports vas={quizzes} week={w.quizWeek} base={base} />}
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+
       {(
         <>
-          <div className="mt-7 mb-3.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74" }}>
+          <div className="mt-20 mb-3.5 border-t pt-7" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74", borderColor: LINE }}>
             SPECIAL EQUIPMENT · AVAILABLE ANY TIME
           </div>
           <ul className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
@@ -489,112 +656,6 @@ export function CovertDashboard({
           </ul>
         </>
       )}
-
-      {/* Mission 02: set up & pre-hire */}
-      <SectionHead
-        kicker="MISSION 02 · BUILD THE SAFEHOUSE"
-        title="Build the safehouse"
-        sub="Everything they'll run on, secured before day one. Like they work down the hall."
-        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
-      />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-        {STAGE2.map((g) => {
-          const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
-          const hasNext = s1Done && !!nextS2 && g.steps.some((s) => s.key === nextS2.key);
-          return (
-            <section
-              key={g.code}
-              aria-label={g.name}
-              className="flex flex-col gap-3 rounded-md border p-6"
-              style={{ background: PANEL, borderColor: hasNext ? RED : LINE, opacity: s1Done ? 1 : 0.8 }}
-            >
-              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
-                <span>DOSSIER {g.code}</span>
-                <span>
-                  {doneCount}/{g.steps.length}
-                </span>
-              </div>
-              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05 }}>{g.name}</h3>
-              <div className="flex flex-col">
-                {g.steps.map((s) => {
-                  const done = steps.has(s.key);
-                  const next = s1Done && s.key === nextS2?.key;
-                  return <StepRow key={s.key} step={s} done={done} next={next} open={s1Done} action={tick(s.key)} />;
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : LINE }}>
-        <div>
-          <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
-          <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
-            Complete Mission 02 and your office is ready for its human asset.
-          </div>
-        </div>
-        <Stamp color={s2Done ? GRN : DIM} size={14}>
-          {s2Done ? "GRANTED" : `${STAGE2_KEYS.length - s2} TO GO`}
-        </Stamp>
-      </div>
-
-      {/* Mission 03: hire & onboard */}
-      <SectionHead
-        kicker="MISSION 03 · RECRUIT YOUR ASSET"
-        title="Your asset goes live"
-        note={s2Done ? `${s3}/${s3Total} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 02 IS COMPLETE"}
-      />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-        {[
-          {
-            code: "FILE R-1 · SELECTION",
-            name: "Recruit your asset",
-            desc: "We know the tells that separate good from great. You make the final call.",
-            weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
-            open: s2Done,
-            active: s2Done && !hired,
-            cleared: hired,
-            count: "",
-          },
-          {
-            code: "FILE R-2 · TRAINING",
-            name: "Field training",
-            desc: "Deep cover: sounds like they've worked your front desk for years.",
-            weeks: QUIZ_WEEKS.map((w) => ({ label: w.label.toUpperCase(), list: [] as Step[], quizWeek: w.week })),
-            open: s2Done && hired,
-            active: s2Done && hired && ob < QUIZ_WEEKS.length,
-            cleared: ob === QUIZ_WEEKS.length,
-            count: ` ${ob}/${QUIZ_WEEKS.length}`,
-          },
-        ].map((c) => {
-          return (
-            <section
-              key={c.code}
-              aria-label={c.name}
-              className="flex flex-col gap-3.5 rounded-md border p-7"
-              style={{ background: PANEL, borderColor: c.active ? RED : LINE, opacity: c.open || c.cleared ? 1 : 0.8 }}
-            >
-              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
-                <span>{c.code}</span>
-                <span style={{ color: c.cleared ? GRN : c.active ? RED : DIM }}>{c.cleared ? "CLEARED" : c.active ? `ACTIVE${c.count}` : "SEALED"}</span>
-              </div>
-              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05 }}>{c.name}</h3>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{c.desc}</p>
-              {c.weeks.map((w) => (
-                <div key={w.label || "steps"} className="flex flex-col">
-                  {w.label && <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#f87171", marginTop: 4 }}>{w.label}</div>}
-                  {w.list.map((s) => {
-                    const done = steps.has(s.key);
-                    const next = c.open && s.key === nextS3?.key;
-                    return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
-                  })}
-                  {w.quizWeek > 0 && <WeekReports vas={quizzes} week={w.quizWeek} base={base} />}
-                </div>
-              ))}
-            </section>
-          );
-        })}
-      </div>
 
       {/* Monthly ops: the bonus planners */}
       {planners.length > 0 && (
@@ -703,45 +764,6 @@ function BriefingRow({ b }: { b: ShadowBriefing }) {
         BRIEFING PDF ↗
       </a>
     </div>
-  );
-}
-
-// A finished operation's clearance badge: a round rubber stamp, "CLEARED" around the ring and across a banner.
-function ClearedStamp({ size = 84, id }: { size?: number; id: string }) {
-  const c = "#22c55e";
-  const star = (x: number, y: number, r: number) =>
-    Array.from({ length: 10 }, (_, k) => {
-      const a = (Math.PI / 5) * k - Math.PI / 2;
-      const rr = k % 2 ? r * 0.45 : r;
-      return `${(x + rr * Math.cos(a)).toFixed(1)},${(y + rr * Math.sin(a)).toFixed(1)}`;
-    }).join(" ");
-  return (
-    <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label="Cleared" className="shrink-0" style={{ transform: "rotate(-8deg)", opacity: 0.95 }}>
-      <defs>
-        <path id={`${id}-top`} d="M 22 60 A 38 38 0 0 1 98 60" />
-        <path id={`${id}-bot`} d="M 20 62 A 40 40 0 0 0 100 62" />
-      </defs>
-      <circle cx="60" cy="60" r="56" fill="none" stroke={c} strokeWidth="4" />
-      <circle cx="60" cy="60" r="47" fill="none" stroke={c} strokeWidth="1.5" />
-      <text style={{ fontFamily: "var(--font-oswald), sans-serif", fontWeight: 700, fontSize: 15, letterSpacing: "0.12em" }} fill={c}>
-        <textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">CLEARED</textPath>
-      </text>
-      <text style={{ fontFamily: "var(--font-oswald), sans-serif", fontWeight: 700, fontSize: 15, letterSpacing: "0.12em" }} fill={c} dominantBaseline="hanging">
-        <textPath href={`#${id}-bot`} startOffset="50%" textAnchor="middle">CLEARED</textPath>
-      </text>
-      <polygon points={star(44, 43, 4)} fill={c} />
-      <polygon points={star(60, 40, 5)} fill={c} />
-      <polygon points={star(76, 43, 4)} fill={c} />
-      <polygon points={star(44, 78, 4)} fill={c} />
-      <polygon points={star(60, 81, 5)} fill={c} />
-      <polygon points={star(76, 78, 4)} fill={c} />
-      <g transform="rotate(-14 60 60)">
-        <rect x="6" y="47" width="108" height="27" fill="#12161c" fillOpacity="0.85" stroke={c} strokeWidth="3.5" rx="2" />
-        <text x="60" y="68" textAnchor="middle" style={{ fontFamily: "var(--font-oswald), sans-serif", fontWeight: 700, fontSize: 21, letterSpacing: "0.06em" }} fill={c}>
-          CLEARED
-        </text>
-      </g>
-    </svg>
   );
 }
 

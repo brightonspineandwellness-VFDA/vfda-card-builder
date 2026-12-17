@@ -8,7 +8,7 @@ import { loadClinicAccess } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { isCore } from "@/lib/builders";
 import { clinicQuizzes } from "@/lib/quiz-app";
-import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, SHADOW_KEYS, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,6 +32,9 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
   const stage2Done = STAGE2_KEYS.every((k) => done.has(k));
   // A step can only be ticked once its stage is open (unticking is always allowed).
   let open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
+  // Mission 02's dossiers open one after another.
+  const di = STAGE2.findIndex((d) => d.steps.some((x) => x.key === stepKey));
+  if (di > 0) open = open && STAGE2.slice(0, di).every((d) => d.steps.every((x) => done.has(x.key)));
   const si = SHADOW_KEYS.indexOf(stepKey);
   if (si >= 0) {
     // Shadow: one day at a time, after field training (all quizzes). Only the last passed day can be unpassed.

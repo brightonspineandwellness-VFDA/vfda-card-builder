@@ -7,9 +7,9 @@ import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { isCore, isPlanner } from "@/lib/builders";
-import { reopenCardAction, startSopAction } from "@/lib/interview-actions";
+import { reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
-import { trelloPushEnabled } from "@/lib/trello";
+import { canPushToTrello, trelloConfigured } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
 import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed } from "@/lib/steps";
@@ -49,9 +49,9 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
-      {trelloPushEnabled() && !clinic.trello_board_id && (
+      {trelloConfigured() && !clinic.trello_board_id && (
         <Notice tone="info" title="Your Trello board isn't linked yet">
-          You can start building now. VFDA links your board before you push your first card.
+          You can start building now. VFDA links your board before you push your first Lab SOP to Trello.
         </Notice>
       )}
       {access.length === 0 ? (
@@ -136,6 +136,11 @@ function SavedSops({ entry, base, clinicId, banner }: { entry: BuilderAccess; ba
   );
 }
 
+async function isRecentRequest(clinicId: string, slug: string) {
+  const { data } = await createAdminClient().from("clinic_steps").select("done_at").eq("clinic_id", clinicId).eq("step_key", `clearance-req:${slug}`).maybeSingle();
+  return !!data?.done_at && Date.now() - new Date(data.done_at as string).getTime() < 24 * 3600 * 1000;
+}
+
 // A cleared operation whose PDF the doctor downloaded: read-only for the doctor; VFDA sees it with a Reopen button.
 async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: BuilderAccess; clinicId: string; base: string; asAdmin?: boolean; slug: string }) {
   if (!isCore(entry.builder) || !(await isSealed(createAdminClient(), clinicId, entry.builder.slug))) return null;
@@ -150,19 +155,29 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: B
         </form>
       </Notice>
     );
+  const requested = await isRecentRequest(clinicId, entry.builder.slug);
   return (
     <>
-      <Notice tone="success" title="Cleared and locked">
-        <p>This operation is cleared and you&apos;ve downloaded its PDF, so it&apos;s locked. Need a change? Ask your VFDA coach to reopen it.</p>
-      </Notice>
-      <div className="flex flex-wrap gap-3">
-        <ButtonLink href={`${base}/b/${slug}/card/pdf`} variant="primary">
-          Download the PDF again
-        </ButtonLink>
-        <ButtonLink href={base}>
-          Back to your dashboard
-        </ButtonLink>
-      </div>
+      <section className="rounded-md border px-6 py-6" style={{ background: "#0e1217", borderColor: "#22c55e" }}>
+        <div style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.14em", color: "#4ade80" }}>OPERATION CLEARED · FILE SEALED</div>
+        <p className="mt-3" style={{ fontSize: 17, lineHeight: 1.5 }}>Your field manual has been issued, so this file is now sealed to protect the record.</p>
+        <p className="mt-1" style={{ fontSize: 15, lineHeight: 1.5, color: "#8b95a5" }}>Need a change? Request clearance from your VFDA Coach to reopen it.</p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          {requested ? (
+            <span className="rounded px-4 py-2.5" style={{ border: "1px solid #3a4350", color: "#c3cad6", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.08em" }}>
+              CLEARANCE REQUESTED · VFDA HAS BEEN NOTIFIED
+            </span>
+          ) : (
+            <form action={requestClearanceAction.bind(null, entry.builder.slug, `${base}/b/${slug}`)}>
+              <button type="submit" className="rounded px-5 py-2.5" style={{ background: "#ef4444", color: "#12060a", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}>
+                REQUEST CLEARANCE
+              </button>
+            </form>
+          )}
+          <ButtonLink href={`${base}/b/${slug}/card/pdf`}>Download the field manual again</ButtonLink>
+          <ButtonLink href={base}>Back to your dashboard</ButtonLink>
+        </div>
+      </section>
     </>
   );
 }
@@ -212,7 +227,7 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
   if (sealedNote && !asAdmin)
     return (
       <>
-        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Cleared operation" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
     );
@@ -310,7 +325,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
   if (sealedNote && !asAdmin)
     return (
       <>
-        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Cleared operation" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
     );
@@ -332,7 +347,7 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
         boardName={loaded.clinic.trello_board_name}
         defaultList={entry.builder.default_list}
         pushedUrl={entry.interview.trello_card_url}
-        pushEnabled={trelloPushEnabled()}
+        pushEnabled={canPushToTrello(entry.builder)}
         done={entry.interview.status === "pushed"}
         pdfHref={`${base}/b/${slug}/card/pdf`}
         passed={qualityPassed(entry.interview)}

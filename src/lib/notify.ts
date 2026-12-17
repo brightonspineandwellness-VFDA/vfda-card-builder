@@ -61,3 +61,36 @@ export async function postToSlack(text: string) {
     console.error("Slack post failed:", e instanceof Error ? e.message : e);
   }
 }
+
+// Private Slack messages to VFDA's people (clearance requests, inactive offices).
+// SLACK_BOT_TOKEN: a Slack app bot token (xoxb-...) with chat:write, im:write and users:read.email.
+// SLACK_ALERT_USERS: who gets them, comma-separated Slack member IDs (U...) or their Slack emails.
+// Until both are set, the message goes to VFDA's channel (SLACK_WEBHOOK_URL) instead. Never throws.
+export async function dmVfda(text: string): Promise<void> {
+  const token = process.env.SLACK_BOT_TOKEN?.trim();
+  const who = (process.env.SLACK_ALERT_USERS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!token || !who.length) return postToSlack(text);
+  const call = async (method: string, body: Record<string, string>) => {
+    const res = await fetch(`https://slack.com/api/${method}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    const json = (await res.json()) as { ok: boolean; error?: string; user?: { id: string }; channel?: { id: string } };
+    if (!json.ok) throw new Error(`${method}: ${json.error}`);
+    return json;
+  };
+  let sent = 0;
+  for (const w of who) {
+    try {
+      const id = w.includes("@") ? (await call("users.lookupByEmail", { email: w })).user!.id : w;
+      const channel = (await call("conversations.open", { users: id })).channel!.id;
+      await call("chat.postMessage", { channel, text });
+      sent++;
+    } catch (e) {
+      console.error("Slack DM failed:", e instanceof Error ? e.message : e);
+    }
+  }
+  if (!sent) await postToSlack(text);
+}
