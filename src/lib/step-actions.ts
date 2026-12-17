@@ -8,7 +8,8 @@ import { loadClinicAccess } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { isCore } from "@/lib/builders";
 import { clinicQuizzes } from "@/lib/quiz-app";
-import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, sealedKey, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { canPushToTrello } from "@/lib/trello";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +29,9 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
   if (!loaded) redirect(base);
   const core = loaded.access.filter((a) => isCore(a.builder));
   const done = await getClinicSteps(db, cid);
-  const stage1Done = core.length > 0 && core.every((a) => a.status === "pushed");
+  // Same rule as the dashboard: every operation finished, on the linked Trello board, and its field manual downloaded.
+  const onTrello = (a: (typeof core)[number]) => !loaded.clinic.trello_board_id || !canPushToTrello(a.builder) || !!a.interview?.trello_card_url;
+  const stage1Done = core.length > 0 && core.every((a) => a.status === "pushed" && done.has(sealedKey(a.builder.slug)) && onTrello(a));
   const stage2Done = STAGE2_KEYS.every((k) => done.has(k));
   // A step can only be ticked once its stage is open (unticking is always allowed).
   let open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
