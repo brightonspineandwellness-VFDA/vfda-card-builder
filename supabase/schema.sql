@@ -152,6 +152,7 @@ create table public.shadow_paths (
   clinic_id   uuid primary key references public.clinics (id) on delete cascade,
   program_key text not null,
   drills      jsonb not null,
+  briefings   jsonb,
   created_at  timestamptz not null default now()
 );
 
