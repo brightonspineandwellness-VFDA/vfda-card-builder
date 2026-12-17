@@ -62,7 +62,7 @@ export function CardEditor({
   const [trelloLists, setTrelloLists] = useState<{ id: string; name: string }[] | null>(null);
   const [trelloError, setTrelloError] = useState<string | null>(null);
   const [listId, setListId] = useState("");
-  const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null } | null>(null);
+  const [pushed, setPushed] = useState<{ url: string; updated: boolean; unlocked: string | null; coverIssue?: string | null } | null>(null);
   const [passed, setPassed] = useState(passedInitially);
   const [unlocked, setUnlocked] = useState<string | null>(null);
   const [critical, setCritical] = useState<string[]>(finished?.critical ?? []);
@@ -415,6 +415,12 @@ export function CardEditor({
                 <Notice tone="success" title={pushed.updated ? "Card updated" : "Card created"} role="status">
                   <p>
                     It&apos;s on your board. VFDA&apos;s team was notified.
+                    {pushed.coverIssue && (
+                      <>
+                        <br />
+                        <strong>Color:</strong> {pushed.coverIssue}
+                      </>
+                    )}
                     {pushed.unlocked && (
                       <>
                         <br />

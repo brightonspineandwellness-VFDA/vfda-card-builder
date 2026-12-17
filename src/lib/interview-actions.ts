@@ -415,7 +415,7 @@ export async function pushCardAction(
   slug: string,
   listId: string,
   clinicId?: string,
-): Promise<ActionResult<{ url: string; updated: boolean; unlocked: string | null }>> {
+): Promise<ActionResult<{ url: string; updated: boolean; unlocked: string | null; coverIssue: string | null }>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
@@ -457,7 +457,7 @@ export async function pushCardAction(
     void postToSlack(
       `${firstPush ? "New card pushed" : "Card updated"}: *${cardName(ctx)}* for *${ctx.clinicName}* by ${ctx.userName}.\n${result.url}\nTranscript: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
     );
-    return { ok: true, data: { url: result.url, updated: result.updated, unlocked } };
+    return { ok: true, data: { url: result.url, updated: result.updated, unlocked, coverIssue: result.coverIssue ? `Pushed, but the card color didn't stick (${result.coverIssue}).` : null } };
   } catch (e) {
     console.error("pushCard:", e);
     return fail(`Pushing to Trello didn't work: ${e instanceof Error ? e.message : String(e)}`);
