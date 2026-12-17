@@ -90,6 +90,19 @@ export const BASE_DRILLS: Drill[] = [
 ];
 export const SHADOW_KEYS = SHADOW.flatMap((w) => w.steps.map((s) => s.key));
 
+// Briefings: 8 half-hour sessions with the VA, twice a week, each one before the drills it prepares for
+// (drill numbers, first to last). Briefing 1 comes right after field training; drills then run daily.
+export const BRIEFINGS: { number: number; week: number; drills: [number, number] }[] = [
+  { number: 1, week: 1, drills: [1, 2] },
+  { number: 2, week: 1, drills: [3, 5] },
+  { number: 3, week: 2, drills: [6, 7] },
+  { number: 4, week: 2, drills: [8, 10] },
+  { number: 5, week: 3, drills: [11, 12] },
+  { number: 6, week: 3, drills: [13, 14] },
+  { number: 7, week: 4, drills: [15, 16] },
+  { number: 8, week: 4, drills: [17, 18] },
+];
+
 export const STAGE2_KEYS = STAGE2.flatMap((g) => g.steps.map((s) => s.key));
 export const STAGE3_KEYS = [HIRE.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);

@@ -12,10 +12,10 @@ import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { fieldTrainingDone, getClinicSteps } from "@/lib/steps";
+import { BRIEFINGS, fieldTrainingDone, getClinicSteps } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
-import { shadowDrills } from "@/lib/shadow";
+import { shadowPlan } from "@/lib/shadow";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
 // and VFDA's "view as doctor" pages (base "/admin/clinics/[id]/doctor-view").
@@ -311,16 +311,11 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const [steps, quizzes] = await Promise.all([getClinicSteps(db, clinicId), clinicQuizzes(db, clinicId)]);
-  // The VA with a training program (the first one, when an office has several).
+  // The VA with a training program (the first one, when an office has several). Writes this office's drills and
+  // briefings on the first visit (kept after), so each sheet opens quickly.
   const va = quizzes.find((v) => v.program?.sessions.length);
-  // Writes this office's drills on the first visit (kept after), so each drill sheet opens quickly.
-  await shadowDrills(db, clinicId, loaded.clinic.name, va);
-  const briefings = (va?.program?.sessions ?? []).map((x) => ({
-    number: x.number,
-    week: x.week,
-    status: x.status,
-    pdf: x.sheet && va?.id ? `${base}/quiz-pdf?kind=session&va=${va.id}&n=${x.number}` : null,
-  }));
+  await shadowPlan(db, clinicId, loaded.clinic.name, va);
+  const briefings = BRIEFINGS.map((b) => ({ number: b.number, week: b.week, before: b.drills[0], pdf: `${base}/shadow/briefing/${b.number}` }));
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}

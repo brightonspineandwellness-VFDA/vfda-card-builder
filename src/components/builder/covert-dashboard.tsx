@@ -684,7 +684,18 @@ export function CovertDashboard({
 }
 
 // Shadow: the VA's first 30 days live (Viktor's Show Me Path). One demo a day, passed by the doctor; each pass unlocks the next.
-export type ShadowBriefing = { number: number; week: number; status: string; pdf: string | null };
+function BriefingRow({ b }: { b: ShadowBriefing }) {
+  return (
+    <div className="mb-2.5 flex flex-col gap-1 rounded px-3 py-2.5" style={{ background: "#141a21", border: "1px solid #2a3a55" }}>
+      <span style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: "#93c5fd" }}>BRIEFING {b.number} · 30 MIN</span>
+      <a href={b.pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
+        BRIEFING PDF ↗
+      </a>
+    </div>
+  );
+}
+
+export type ShadowBriefing = { number: number; week: number; before: number; pdf: string };
 export function ShadowView({
   clinicName,
   steps,
@@ -722,6 +733,14 @@ export function ShadowView({
           <p className="mt-5" style={{ fontSize: 18, lineHeight: 1.55, color: "#aab3c2" }}>
             Your first 30 days live. One drill a day, written for your office from your asset&apos;s training results: they post a short Loom in your end-of-day Slack channel. Watch it, then pass it here. Each pass unlocks the next drill.
           </p>
+          <div className="mt-5 rounded px-4 py-3" style={{ border: "1px solid #2a3a55", background: "#0e1522" }}>
+            <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: "#93c5fd" }}>HOW IT RUNS</div>
+            <ol className="mt-1.5 flex list-decimal flex-col gap-1 pl-5" style={{ fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>
+              <li>Briefing 1 as soon as field training is done: 30 minutes with your asset.</li>
+              <li>Drills every day after that: send the drill, watch the Loom, pass it here.</li>
+              <li>Briefings twice a week, each one right before the drills it prepares for.</li>
+            </ol>
+          </div>
           <p className="mt-3" style={{ fontSize: 15, lineHeight: 1.5, color: DIM }}>
             Already proven in Trello or a Loom? Pass it and move on. A pass is knowledge only: live phones, kiosk and payments still need their own sign-off.
           </p>
@@ -762,8 +781,11 @@ export function ShadowView({
               <div className="flex flex-col">
                 {w.steps.map((st) => {
                   const isNext = st.key === nextKey;
+                  // A briefing sits right before the first drill it prepares for (steps.ts BRIEFINGS).
+                  const here = briefings.find((x) => x.before === SHADOW_KEYS.indexOf(st.key) + 1);
                   return (
                     <div key={st.key} className="flex flex-col pb-2">
+                      {here && <BriefingRow b={here} />}
                       <StepRow step={st} done={steps.has(st.key)} next={isNext} open={isNext} canUndo={st.key === lastKey} action={toggleStepAction.bind(null, st.key, clinicId, base, back)} />
                       <a
                         href={`${base}/shadow/drill/${SHADOW_KEYS.indexOf(st.key) + 1}`}
@@ -778,28 +800,6 @@ export function ShadowView({
                   );
                 })}
               </div>
-              {briefings.some((b) => b.week === Number(w.code)) && (
-                <div className="mt-1 flex flex-col gap-1.5 border-t pt-3" style={{ borderColor: LINE }}>
-                  <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: DIM }}>THIS WEEK&apos;S BRIEFINGS · 30 MIN WITH YOUR ASSET</div>
-                  {briefings
-                    .filter((b) => b.week === Number(w.code))
-                    .map((b) => (
-                      <div key={b.number} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={{ background: "#141a21", border: `1px solid ${LINE}` }}>
-                        <span className="flex-1 whitespace-nowrap" style={{ fontSize: 14, color: "#c3cad6" }}>
-                          Briefing {b.number}
-                        </span>
-                        <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: b.status === "done" ? GRN : DIM }}>
-                          {b.status === "done" ? "DONE" : b.status === "sent" ? "SENT" : "SCHEDULED"}
-                        </span>
-                        {b.pdf && (
-                          <a href={b.pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
-                            SHEET PDF ↗
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              )}
             </section>
           );
         })}

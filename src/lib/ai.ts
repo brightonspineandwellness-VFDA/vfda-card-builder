@@ -711,3 +711,56 @@ export async function writeShadowDrills(input: {
   const out = await askStructured(DrillsSchema, { model: CHAT_MODEL, system: SHADOW_SYSTEM, content: [{ type: "text", text }], maxTokens: 8000, effort: "low" });
   return out.drills;
 }
+
+// ---------------------------------------------------------------------------
+// Shadow: one briefing (30 minutes with the VA) for the drills it leads into (src/lib/shadow.ts)
+// ---------------------------------------------------------------------------
+
+const BriefingSchema = z.object({
+  title: z.string().describe("What this briefing prepares for, 3-8 words"),
+  summary: z.string().describe("2-3 sentences to the doctor: what the coming drills test and what to get across today"),
+  explain: z.array(z.string()).describe("2-3 short points for the 5-minute explanation"),
+  scenarios: z
+    .array(
+      z.object({
+        ask: z.string().describe("What the doctor reads out, with fake patient names and concrete times"),
+        listenFor: z.array(z.string()).describe("3-4 short points"),
+        followUp: z.string().describe("One follow-up question"),
+      }),
+    )
+    .describe("Exactly 5 scenarios"),
+  wrapUp: z.array(z.string()).describe("Exactly 2 check-understanding questions"),
+});
+export type BriefingSheet = z.infer<typeof BriefingSchema>;
+
+const BRIEFING_SYSTEM = `You write one 30-minute briefing for a chiropractic office's doctor to run with their new virtual assistant (VA)
+during the VA's first 30 days. A briefing prepares the VA for the next few daily drills: after it, the VA records a short
+video (Loom) for each drill and the doctor passes it. So the briefing teaches and rehearses exactly what those drills test.
+
+Write for the doctor ("you"), about "your VA" (no names, never "she" or "he"). Plain, warm, practical; a busy doctor reads it
+in two minutes.
+- title: what the briefing prepares for (the topics of its drills).
+- summary: what the coming drills test and the one thing to get across today. Use the VA's quiz results on these topics
+  when given (what they already do well, what to tighten), without scores.
+- explain: 2-3 short points for a 5-minute explanation of the rules behind the drills.
+- scenarios: exactly 5, covering every drill this briefing leads into (at least one each), as realistic situations at a
+  chiropractic office. Fake patients only (e.g. "Ms. Ramos", "a patient named Tom Fake"); never a real patient. Each has
+  what to ask, 3-4 "listen for" points, and one follow-up question.
+- wrapUp: exactly 2 short questions that check understanding.
+Never name any training program, course, checklist, sheet or person. Never mention quiz scores. The end-of-day report is
+VFDA's format: don't invent what it contains beyond done, pending and blockers.`;
+
+export async function writeBriefing(input: {
+  clinicName: string;
+  number: number;
+  week: number;
+  drills: { n: number; show: string; pass: string; look: string[] }[];
+  sessions: { focus: { title: string; text: string; why: string }; strength: string }[];
+}): Promise<BriefingSheet> {
+  const drills = input.drills.map((d) => `Drill ${d.n}: show: ${esc(d.show)} | pass: ${esc(d.pass)} | look for: ${d.look.map(esc).join("; ")}`).join("\n");
+  const results = input.sessions.length
+    ? input.sessions.map((s) => `- To tighten: ${esc(s.focus.title)}. ${esc(s.focus.text)}\n  Does well: ${esc(s.strength)}`).join("\n")
+    : "(none yet)";
+  const text = `<office>${esc(input.clinicName)}</office>\n<briefing number="${input.number}" week="${input.week}" />\n\n<drills_it_leads_into>\n${drills}\n</drills_it_leads_into>\n\n<va_quiz_results>\n${clip(results, 12000)}\n</va_quiz_results>`;
+  return askStructured(BriefingSchema, { model: CHAT_MODEL, system: BRIEFING_SYSTEM, content: [{ type: "text", text }], maxTokens: 6000, effort: "low" });
+}
