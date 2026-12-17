@@ -1,4 +1,5 @@
-import { appUrl, dmVfda } from "@/lib/notify";
+import { inactivityMessage, INACTIVE_DAYS, quietSpell } from "@/lib/inactivity";
+import { dmVfda } from "@/lib/notify";
 import { loadDoctors } from "@/lib/people";
 import { STAGE2_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -8,7 +9,6 @@ import { createAdminClient } from "@/lib/supabase/server";
 // Vercel calls it with Authorization: Bearer <CRON_SECRET>.
 
 export const maxDuration = 300;
-const DAYS = 9;
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -23,17 +23,12 @@ export async function GET(request: Request) {
     if (STAGE2_KEYS.every((k) => steps.has(k))) continue; // past Mission 02: not watched
     const doctors = await loadDoctors(db, c.id).catch(() => []);
     if (!doctors.length) continue;
-    const last = doctors.map((d) => d.lastSignIn).filter(Boolean).sort().at(-1) ?? null;
-    const since = last ?? c.created_at;
-    const days = Math.floor((Date.now() - new Date(since).getTime()) / 86_400_000);
-    if (days < DAYS) continue;
+    const { last, since, days } = quietSpell(doctors, c.created_at);
+    if (days < INACTIVE_DAYS) continue;
     const key = `inactive-flag:${since.slice(0, 19)}`;
     if (steps.has(key)) continue; // already flagged for this quiet spell
     await db.from("clinic_steps").upsert({ clinic_id: c.id, step_key: key }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
-    const who = doctors.map((d) => d.full_name || d.email).join(", ");
-    await dmVfda(
-      `Inactive office: *${c.name}* hasn't signed in for ${days} days (${last ? `last sign-in ${new Date(last).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}` : "never signed in"}). Still building Missions 01-02. Doctor: ${who}.\n${appUrl()}/admin/clinics/${c.id}/doctor-view`,
-    );
+    await dmVfda(inactivityMessage(c, doctors, days, last));
     flagged.push(c.name);
   }
   return Response.json({ flagged });

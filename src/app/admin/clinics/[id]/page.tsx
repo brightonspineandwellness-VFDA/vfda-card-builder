@@ -12,6 +12,7 @@ import {
   removeDoctorAction,
   resendDoctorLink,
   resetInterview,
+  sendInactivityTest,
   setAllOverrides,
   setOverride,
   setUnlockMode,
@@ -202,7 +203,11 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         )}
       </Card>
 
-      <Card title="Doctors" description="Each doctor has their own login for this clinic and sees the same cards.">
+      <Card
+        title="Doctors"
+        description="Each doctor has their own login for this clinic and sees the same cards. If no doctor signs in for 9 days during Missions 01-02, VFDA gets a Slack alert."
+        actions={<ActionButton action={sendInactivityTest.bind(null, id)}>Send test inactivity alert</ActionButton>}
+      >
         {doctors.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {doctors.map((d) => (

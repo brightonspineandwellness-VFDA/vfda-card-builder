@@ -18,7 +18,9 @@ import {
   type LabelColor,
 } from "@/lib/builders";
 import { extractText } from "@/lib/extract";
-import { inviteDoctor, removeDoctor, resendLink, type InviteResult } from "@/lib/people";
+import { inviteDoctor, loadDoctors, removeDoctor, resendLink, type InviteResult } from "@/lib/people";
+import { inactivityMessage, quietSpell } from "@/lib/inactivity";
+import { dmVfda } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { boardRef, getBoard, trelloConfigured, whoAmI } from "@/lib/trello";
 
@@ -410,4 +412,16 @@ export async function importPromptDoc(form: FormData): Promise<Result<{ name: st
   const r = await extractText(file);
   if (!r.ok) return fail(r.error);
   return { ok: true, data: { name: file.name, text: r.text.slice(0, 60_000) } };
+}
+
+// Sends this office's inactivity alert now, marked TEST, whatever the days, so VFDA can see where it lands. Stores nothing.
+export async function sendInactivityTest(clinicId: string): Promise<Result> {
+  const a = await admin();
+  if (!a || !UUID.test(clinicId)) return fail("Not allowed.");
+  const { data: clinic } = await a.db.from("clinics").select("id, name, created_at").eq("id", clinicId).single();
+  if (!clinic) return fail("Clinic not found.");
+  const doctors = await loadDoctors(a.db, clinicId);
+  const { last, days } = quietSpell(doctors, clinic.created_at);
+  await dmVfda(inactivityMessage(clinic, doctors, days, last, true));
+  return okd;
 }
