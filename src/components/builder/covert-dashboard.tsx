@@ -390,7 +390,7 @@ export function CovertDashboard({
                   </a>
                 ) : done ? (
                   <SealDownload
-                    href={`${href}/card/pdf?seal=1`}
+                    href={`${href}/card/pdf`}
                     className="flex h-12 items-center justify-center rounded"
                     style={{ background: "#22c55e", color: "#04140a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
                   >
@@ -424,9 +424,9 @@ export function CovertDashboard({
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {STAGE2.map((g, gi) => {
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
-          const complete = doneCount === g.steps.length;
           // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
           const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key)));
+          const complete = open && doneCount === g.steps.length; // a locked dossier never shows as cleared
           const hasNext = open && !complete;
           const nextD = STAGE2[gi + 1];
           return (
