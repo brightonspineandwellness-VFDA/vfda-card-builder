@@ -6,15 +6,17 @@
 
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
-import { getKnowledge, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
+import { getKnowledge, isCore, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createSop, ensureInterview } from "@/lib/interviews";
+import { isSealed, sealedKey } from "@/lib/steps";
 import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -51,6 +53,8 @@ async function authorize(slug: string, clinicId?: string): Promise<Ctx | { error
   const entry = resolveEntry(loaded.access, slug);
   if (!entry || !entry.version) return { error: "Card not found." };
   if (user.role === "doctor" && entry.status === "locked") return { error: "This card is locked. " + (entry.waitingOn ?? "") };
+  if (user.role === "doctor" && isCore(entry.builder) && (await isSealed(db, cid, entry.builder.slug)))
+    return { error: "This operation is cleared and locked. Need a change? Ask your VFDA coach to reopen it." };
   return {
     db,
     userId: user.id,
@@ -458,4 +462,13 @@ export async function pushCardAction(
     console.error("pushCard:", e);
     return fail(`Pushing to Trello didn't work: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+// VFDA reopens a cleared, locked operation so the doctor can change it again.
+export async function reopenCardAction(slug: string, clinicId: string, back: string) {
+  const user = await getCurrentUser();
+  if (user?.role !== "vfda_admin" || !UUID.test(clinicId)) redirect(back);
+  await createAdminClient().from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", sealedKey(slug));
+  revalidatePath(back);
+  redirect(back);
 }

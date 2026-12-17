@@ -2,7 +2,8 @@ import "server-only";
 
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, resolveEntry, runNoun, sopTitle } from "@/lib/access";
-import { isPlanner } from "@/lib/builders";
+import { isCore, isPlanner } from "@/lib/builders";
+import { sealedKey } from "@/lib/steps";
 import { cardPdf } from "@/lib/card-pdf";
 import { qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -44,6 +45,10 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 120) || "VFDA card";
+  // A cleared operation is locked for the doctor once they download its PDF (VFDA can reopen it).
+  if (user.role === "doctor" && isCore(entry.builder) && entry.status === "pushed" && !draft) {
+    await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: sealedKey(entry.builder.slug), done_by: user.id }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
+  }
   return new Response(new Blob([bytes as BlobPart], { type: "application/pdf" }), {
     headers: {
       "Content-Type": "application/pdf",
