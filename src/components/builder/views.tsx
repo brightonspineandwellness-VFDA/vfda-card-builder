@@ -51,7 +51,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
       {trelloConfigured() && !clinic.trello_board_id && (
         <Notice tone="info" title="Your Trello board isn't linked yet">
-          You can start building now. VFDA links your board before you push your first Lab SOP to Trello.
+          You can start building now. VFDA links your board before you push your first card to Trello.
         </Notice>
       )}
       {access.length === 0 ? (

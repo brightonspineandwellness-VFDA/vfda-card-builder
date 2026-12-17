@@ -13,7 +13,8 @@ export const trelloConfigured = () => !!(process.env.TRELLO_API_KEY && process.e
 // Doctors' "Push to Trello" is off until TRELLO_PUSH=on is set in Vercel (then redeploy).
 // Until then they download the card as a PDF and mark it done.
 // Lab SOPs (repeatable card builders) push to the clinic's Trello board; the 7 operations finish as a PDF.
-export const canPushToTrello = (b: { repeatable: boolean; kind: string }) => trelloConfigured() && b.repeatable && b.kind === "card";
+// The 7 operations and Lab SOPs push to the doctor's board; planners and the handbook finish as PDFs.
+export const canPushToTrello = (b: { repeatable: boolean; kind: string }) => trelloConfigured() && b.kind === "card";
 export const trelloPushEnabled = () => trelloConfigured() && (process.env.TRELLO_PUSH ?? "").trim().toLowerCase() === "on";
 
 async function call<T>(
@@ -101,7 +102,7 @@ export async function pushCard(input: {
   existingCardId: string | null;
   card: CardDraft;
   coverColor: LabelColor;
-}): Promise<{ id: string; url: string; updated: boolean }> {
+}): Promise<{ id: string; url: string; updated: boolean; coverIssue: string | null }> {
   const fields = { name: input.card.title, desc: input.card.description, idList: input.listId };
 
   let card: { id: string; url: string } | null = null;
@@ -122,16 +123,28 @@ export async function pushCard(input: {
   }
   const done: { id: string; url: string } = card ?? (await call("POST", "/cards", { ...fields, pos: "bottom" }));
 
-  // The cover is cosmetic: never fail the push over it.
-  // Trello only takes the cover as a JSON body.
-  await call("PUT", `/cards/${done.id}`, {}, { cover: { color: input.coverColor, size: "full", brightness: "light" } }).catch((e) =>
-    console.error("Trello cover:", e instanceof Error ? e.message : e),
-  );
+  // The cover is cosmetic: never fail the push over it, but say so if Trello didn't take it.
+  // Trello only takes the cover as a JSON body. Try the full-size cover, then the plain one, then check it stuck.
+  let coverIssue: string | null = null;
+  for (const cover of [{ color: input.coverColor, size: "full", brightness: "light" }, { color: input.coverColor, size: "full" }, { color: input.coverColor }]) {
+    try {
+      await call("PUT", `/cards/${done.id}`, {}, { cover });
+      const got = await call<{ cover?: { color?: string | null } }>("GET", `/cards/${done.id}`, { fields: "cover" });
+      if (got.cover?.color === input.coverColor) {
+        coverIssue = null;
+        break;
+      }
+      coverIssue = `Trello kept the cover as ${got.cover?.color ?? "none"}`;
+    } catch (e) {
+      coverIssue = e instanceof Error ? e.message : String(e);
+    }
+  }
+  if (coverIssue) console.error("Trello cover:", coverIssue);
 
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
   for (const list of [...lists, REVIEW]) {
     const cl = await call<{ id: string }>("POST", "/checklists", { idCard: done.id, name: list.name });
     for (const item of list.items) await call("POST", `/checklists/${cl.id}/checkItems`, { name: item, pos: "bottom" });
   }
-  return { id: done.id, url: done.url, updated };
+  return { id: done.id, url: done.url, updated, coverIssue };
 }
