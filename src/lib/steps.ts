@@ -127,3 +127,10 @@ export function vaBadgesOf(fieldTrainingCleared: boolean, done: Set<string>): Va
     { code: "30", name: "Shadow complete", sub: "DAY 30 SIGN-OFF", earned: SHADOW_KEYS.every((k) => done.has(k)) },
   ];
 }
+
+// A finished operation is locked for the doctor once its PDF has been downloaded (VFDA can reopen it).
+export const sealedKey = (slug: string) => `sealed:${slug}`;
+export async function isSealed(db: Db, clinicId: string, slug: string): Promise<boolean> {
+  const { data, error } = await db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).eq("step_key", sealedKey(slug)).maybeSingle();
+  return !error && !!data;
+}

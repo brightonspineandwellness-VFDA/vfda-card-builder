@@ -6,13 +6,13 @@ import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboa
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
-import { isPlanner } from "@/lib/builders";
-import { startSopAction } from "@/lib/interview-actions";
+import { isCore, isPlanner } from "@/lib/builders";
+import { reopenCardAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { trelloPushEnabled } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { BRIEFINGS, fieldTrainingDone, getClinicSteps } from "@/lib/steps";
+import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
 import { shadowPlan } from "@/lib/shadow";
@@ -136,6 +136,37 @@ function SavedSops({ entry, base, clinicId, banner }: { entry: BuilderAccess; ba
   );
 }
 
+// A cleared operation whose PDF the doctor downloaded: read-only for the doctor; VFDA sees it with a Reopen button.
+async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: BuilderAccess; clinicId: string; base: string; asAdmin?: boolean; slug: string }) {
+  if (!isCore(entry.builder) || !(await isSealed(createAdminClient(), clinicId, entry.builder.slug))) return null;
+  if (asAdmin)
+    return (
+      <Notice tone="warning" title="Locked for the doctor">
+        <p>This operation is cleared and the doctor downloaded its PDF, so it&apos;s locked on their side. You can still edit it here.</p>
+        <form action={reopenCardAction.bind(null, entry.builder.slug, clinicId, `${base}/b/${slug}`)}>
+          <button type="submit" className="mt-2 rounded-full border border-line px-4 py-2 font-semibold hover:border-line-strong">
+            Reopen for the doctor
+          </button>
+        </form>
+      </Notice>
+    );
+  return (
+    <>
+      <Notice tone="success" title="Cleared and locked">
+        <p>This operation is cleared and you&apos;ve downloaded its PDF, so it&apos;s locked. Need a change? Ask your VFDA coach to reopen it.</p>
+      </Notice>
+      <div className="flex flex-wrap gap-3">
+        <ButtonLink href={`${base}/b/${slug}/card/pdf`} variant="primary">
+          Download the PDF again
+        </ButtonLink>
+        <ButtonLink href={base}>
+          Back to your dashboard
+        </ButtonLink>
+      </div>
+    </>
+  );
+}
+
 export async function BuilderView({ clinicId, base, asAdmin, slug, userId, doctorName }: View & { slug: string; userId: string; doctorName: string }) {
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, clinicId);
@@ -177,6 +208,14 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
     );
   }
 
+  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug });
+  if (sealedNote && !asAdmin)
+    return (
+      <>
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Cleared operation" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        {sealedNote}
+      </>
+    );
   const interview = await ensureInterview(db, clinicId, entry, userId);
   const sections = entry.version.sections;
   if (plan)
@@ -215,7 +254,8 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
         }
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
-      {interview.status === "pushed" && (
+      {sealedNote}
+      {interview.status === "pushed" && !sealedNote && (
         <Notice tone="success" title={interview.trello_card_url ? "This card is on your Trello board" : "This card is done"}>
           <p>
             {interview.trello_card_url
@@ -266,9 +306,18 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
       </>
     );
   }
+  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug });
+  if (sealedNote && !asAdmin)
+    return (
+      <>
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Cleared operation" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        {sealedNote}
+      </>
+    );
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
+      {sealedNote}
       <OptionBHeader
         back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
         title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
