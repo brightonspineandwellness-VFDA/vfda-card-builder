@@ -3,6 +3,7 @@
 // The Dead Drop on the dashboard: upload existing documents once; every debrief reads them first.
 
 import { useActionState, useRef, useState } from "react";
+import { SAFE_BYTES, shrinkForUpload } from "@/lib/client-upload";
 import { removeDeadDropAction, uploadDeadDropAction, type DeadDropState } from "@/lib/dead-drop-actions";
 
 const MONO = { fontFamily: "var(--font-mono-ops), monospace" } as const;
@@ -18,8 +19,38 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
   const chosen = picked.at > sentAt ? picked.names : [];
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  // Picking or dropping files sends them straight away (no second button).
-  const send = () => setTimeout(() => form.current?.requestSubmit(), 0);
+  // Picking or dropping files sends them straight away (no second button). Big PDFs are turned into text
+  // first (Vercel refuses requests over ~4.5 MB).
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const send = async () => {
+    setLocalError(null);
+    const el = input.current;
+    if (!el?.files?.length) return;
+    setPreparing(true);
+    try {
+      const dt = new DataTransfer();
+      for (const f of Array.from(el.files)) {
+        const r = await shrinkForUpload(f);
+        if (!r.ok) {
+          setLocalError(r.error);
+          el.value = "";
+          return;
+        }
+        dt.items.add(r.file);
+      }
+      const total = Array.from(dt.files).reduce((n, f) => n + f.size, 0);
+      if (total > SAFE_BYTES) {
+        setLocalError("Those files are too big to send together. Send them one or two at a time.");
+        el.value = "";
+        return;
+      }
+      el.files = dt.files;
+      form.current?.requestSubmit();
+    } finally {
+      setPreparing(false);
+    }
+  };
   const [over, setOver] = useState(false);
 
   return (
@@ -76,7 +107,7 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
           if (input.current && e.dataTransfer.files.length) {
             input.current.files = e.dataTransfer.files;
             setChosen(Array.from(e.dataTransfer.files).map((f) => f.name));
-            send();
+            void send();
           }
         }}
         className="flex min-w-0 flex-[1_1_340px] flex-col items-center justify-center gap-3.5 rounded-md p-7 text-center"
@@ -98,11 +129,11 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
           className="sr-only"
           onChange={(e) => {
             setChosen(Array.from(e.target.files ?? []).map((f) => f.name));
-            if (e.target.files?.length) send();
+            if (e.target.files?.length) void send();
           }}
         />
         <div className="flex flex-wrap justify-center gap-2.5">
-          {pending ? (
+          {pending || preparing ? (
             <span className="flex h-11 items-center rounded px-5" style={{ background: "#ef4444", color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", opacity: 0.7 }}>
               READING YOUR FILES…
             </span>
@@ -126,6 +157,7 @@ export function DeadDrop({ files, clinicId, base }: { files: { id: string; name:
         <div role="status" aria-live="polite" style={{ fontSize: 13 }}>
           {state.added?.length ? <span style={{ color: "#4ade80" }}>Added: {state.added.join(", ")}. </span> : null}
           {state.error ? <span style={{ color: "#f87171" }}>{state.error}</span> : null}
+          {localError ? <span style={{ color: "#f87171" }}>{localError}</span> : null}
         </div>
       </form>
     </section>

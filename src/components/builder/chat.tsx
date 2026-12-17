@@ -11,6 +11,7 @@ import { RichText } from "@/components/rich-text";
 import { buttonClass, Notice } from "@/components/ui";
 import type { Message, Section } from "@/lib/builders";
 import { sendMessage, uploadDoc, type ChatState } from "@/lib/interview-actions";
+import { shrinkForUpload } from "@/lib/client-upload";
 
 const ACCEPT = ".docx,.pdf,.txt,.md";
 
@@ -149,18 +150,26 @@ export function Chat({
     });
   }
 
-  function upload(file: File | undefined) {
-    if (!file || pending) return;
+  function upload(picked: File | undefined) {
+    if (!picked || pending) return;
     setError(null);
-    const form = new FormData();
-    form.set("file", file);
     setWaiting("upload");
     start(async () => {
-      const r = await uploadDoc(slug, form, clinicId);
-      setWaiting(null);
-      if (fileRef.current) fileRef.current.value = "";
-      if (r.ok) setState(r.data);
-      else setError(r.error);
+      try {
+        const small = await shrinkForUpload(picked);
+        if (!small.ok) return setError(small.error);
+        const form = new FormData();
+        form.set("file", small.file);
+        const r = await uploadDoc(slug, form, clinicId);
+        if (r.ok) setState(r.data);
+        else setError(r.error);
+      } catch (e) {
+        console.error("upload:", e);
+        setError("The upload didn't go through (it may be too big or took too long). Reload the page: if your file isn't in the chat, try again or split it.");
+      } finally {
+        setWaiting(null);
+        if (fileRef.current) fileRef.current.value = "";
+      }
     });
   }
 
