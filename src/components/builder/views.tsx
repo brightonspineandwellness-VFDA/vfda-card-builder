@@ -57,7 +57,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {access.length === 0 ? (
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
-        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} />
+        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && isCore(a.builder) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} />
       )}
     </>
   );

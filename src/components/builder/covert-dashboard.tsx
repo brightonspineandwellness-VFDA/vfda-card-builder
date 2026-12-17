@@ -162,7 +162,9 @@ export function CovertDashboard({
   clinicId,
   quizzes = [],
   deadDrop = [],
+  needsCheck = new Set<string>(),
 }: {
+  needsCheck?: Set<string>; // finished operations whose latest card hasn't passed the check (PDF would be a draft)
   clinicName: string;
   access: BuilderAccess[]; // core cards, repeatable builders and planners
   steps: Set<string>;
@@ -326,6 +328,8 @@ export function CovertDashboard({
           const done = a.status === "pushed";
           // Complete = finished and its field manual (PDF) downloaded, which seals it.
           const complete = done && steps.has(sealedKey(a.builder.slug));
+          // Edited after it was finished and not re-checked: its PDF would be a DRAFT, which doesn't seal. Send them back in.
+          const recheck = done && !complete && needsCheck.has(a.builder.slug);
           const live = a.status === "in_progress" || (a.status === "open" && i === nextCore) || (done && !complete);
           const nextOp = i + 1 < core.length ? { name: opOf(core[i + 1], i + 1).name.toUpperCase(), href: `${base}/b/${core[i + 1].builder.slug}` } : null;
           const prev = i > 0 ? opOf(core[i - 1], i - 1).name.toUpperCase() : "";
@@ -342,7 +346,7 @@ export function CovertDashboard({
                   {op.phase ? ` · ${op.phase}` : ""}
                 </span>
                 <span style={{ color: complete ? GRN : locked ? DIM : RED }}>
-                  {complete ? "CLEARED" : locked ? "SEALED" : done ? "DONE" : a.status === "in_progress" ? "ACTIVE" : "READY"}
+                  {complete ? "CLEARED" : locked ? "SEALED" : recheck ? "ACTIVE" : done ? "DONE" : a.status === "in_progress" ? "ACTIVE" : "READY"}
                 </span>
               </div>
 
@@ -387,6 +391,14 @@ export function CovertDashboard({
                     style={{ border: `1px solid #22c55e`, color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", lineHeight: 1.4 }}
                   >
                     {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
+                  </a>
+                ) : recheck ? (
+                  <a
+                    href={href}
+                    className="flex h-12 items-center justify-center rounded"
+                    style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
+                  >
+                    FINISH THE DEBRIEF
                   </a>
                 ) : done ? (
                   <SealDownload
