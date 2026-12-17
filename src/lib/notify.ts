@@ -46,19 +46,24 @@ export async function sendEmail(to: string, subject: string, html: string, text:
   return "couldn't send";
 }
 
-// Fire-and-forget post to VFDA's Slack channel. Never throws.
-export async function postToSlack(text: string) {
-  const url = process.env.SLACK_WEBHOOK_URL;
-  if (!url) return;
+// Post to VFDA's Slack channel. Never throws; returns what happened (shown on the admin test button).
+export async function postToSlack(text: string): Promise<string> {
+  const url = process.env.SLACK_WEBHOOK_URL?.trim();
+  if (!url) return "Not sent: SLACK_WEBHOOK_URL is not set in Vercel.";
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
       signal: AbortSignal.timeout(8000),
     });
+    if (res.ok) return "Sent to the Slack channel set in SLACK_WEBHOOK_URL.";
+    const why = (await res.text().catch(() => "")).slice(0, 80);
+    console.error("Slack post failed:", res.status, why);
+    return `Not sent: Slack refused the webhook (${res.status}${why ? `: ${why}` : ""}). The webhook may be deleted or mistyped.`;
   } catch (e) {
     console.error("Slack post failed:", e instanceof Error ? e.message : e);
+    return "Not sent: couldn't reach Slack.";
   }
 }
 
@@ -66,7 +71,7 @@ export async function postToSlack(text: string) {
 // SLACK_BOT_TOKEN: a Slack app bot token (xoxb-...) with chat:write, im:write and users:read.email.
 // SLACK_ALERT_USERS: who gets them, comma-separated Slack member IDs (U...) or their Slack emails.
 // Until both are set, the message goes to VFDA's channel (SLACK_WEBHOOK_URL) instead. Never throws.
-export async function dmVfda(text: string): Promise<void> {
+export async function dmVfda(text: string): Promise<string> {
   const token = process.env.SLACK_BOT_TOKEN?.trim();
   const who = (process.env.SLACK_ALERT_USERS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   if (!token || !who.length) return postToSlack(text);
@@ -92,5 +97,6 @@ export async function dmVfda(text: string): Promise<void> {
       console.error("Slack DM failed:", e instanceof Error ? e.message : e);
     }
   }
-  if (!sent) await postToSlack(text);
+  if (!sent) return `Private messages failed, so: ${await postToSlack(text)}`;
+  return `Sent privately to ${sent} of ${who.length} people.`;
 }

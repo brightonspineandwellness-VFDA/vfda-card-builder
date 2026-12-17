@@ -415,13 +415,13 @@ export async function importPromptDoc(form: FormData): Promise<Result<{ name: st
 }
 
 // Sends this office's inactivity alert now, marked TEST, whatever the days, so VFDA can see where it lands. Stores nothing.
-export async function sendInactivityTest(clinicId: string): Promise<Result> {
+export async function sendInactivityTest(clinicId: string): Promise<FormState> {
   const a = await admin();
-  if (!a || !UUID.test(clinicId)) return fail("Not allowed.");
+  if (!a || !UUID.test(clinicId)) return { ok: false, message: "Not allowed." };
   const { data: clinic } = await a.db.from("clinics").select("id, name, created_at").eq("id", clinicId).single();
-  if (!clinic) return fail("Clinic not found.");
+  if (!clinic) return { ok: false, message: "Clinic not found." };
   const doctors = await loadDoctors(a.db, clinicId);
   const { last, days } = quietSpell(doctors, clinic.created_at);
-  await dmVfda(inactivityMessage(clinic, doctors, days, last, true));
-  return okd;
+  const how = await dmVfda(inactivityMessage(clinic, doctors, days, last, true));
+  return { ok: !how.startsWith("Not sent") && !how.startsWith("Private messages failed"), message: how };
 }
