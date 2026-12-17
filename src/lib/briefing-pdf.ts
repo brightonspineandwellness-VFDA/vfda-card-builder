@@ -56,8 +56,17 @@ export async function briefingPdf(b: BriefingDoc): Promise<Uint8Array> {
     ]);
   });
 
+  if (b.sheet.nextSkills?.length) {
+    pdf.heading("Next 3 skills: confirm with your VA", { keep: 90 });
+    pdf.text("Suggested from your VA's training results. Keep them or swap any, then write down the final 3: your VA plans them in the next drill.", { size: 10, color: muted, gap: 6 });
+    pdf.box("success", b.sheet.nextSkills.map((x, i) => ({ text: `${i + 1}. ${x}`, size: 10.5, gap: 4 })));
+  }
+
   pdf.heading("4. Wrap-up", { keep: 70 });
   pdf.bullets(b.sheet.wrapUp.map((q) => `"${q}"`), { size: 10.5 });
-  pdf.text(`Next: send your VA the message on Drill ${dn(b.drills[0])}'s sheet. Drills run every day; the next briefing comes later this week.`, { size: 10.5, gap: 4 });
+  pdf.text(
+    `Next: send your VA the message on Drill ${dn(b.drills[0])}'s sheet. Drills run every day; ${b.number === b.total ? "this was the last briefing." : "the next briefing comes later this week."}`,
+    { size: 10.5, gap: 4 },
+  );
   return pdf.save();
 }

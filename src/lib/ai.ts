@@ -692,7 +692,15 @@ Rewrite the drills for THIS VA and office:
   "look": 3-4 short things the doctor checks while watching the video, specific to this drill and office (one line each,
   plain words, no jargon), so a busy doctor knows exactly what good looks like.
 - Never name any training program, course, checklist, sheet or person (no "Show Me", no session names, no team names).
-  Never mention quiz scores.`;
+  Never mention quiz scores.
+- Every drill must be complete on its own: when it uses a scenario, sample day, patient, fee or message, write the full
+  details into "show" (fictional names, numbers and times), so the doctor can send it as is.
+- Drill 1 is the end-of-day report. The end-of-day report is VFDA's format: Date, VA name, then 5 questions: 1. What did you work on today? (completed
+  tasks, with measurable results) 2. What are your challenges? 3. What do you need help with? 4. What is still outstanding?
+  5. What are your priorities for tomorrow? Use exactly these; don't invent other parts.
+- The tools drill lists the office's tools: 1Password, Slack, ConnectWise, the EHR, the texting platform, Trello and the
+  office email; the VA opens each and says what it's for.
+- The next-skills drill uses the 3 next skills the doctor confirmed in Briefing 8.`;
 
 export async function writeShadowDrills(input: {
   clinicName: string;
@@ -730,6 +738,7 @@ const BriefingSchema = z.object({
     )
     .describe("Exactly 5 scenarios"),
   wrapUp: z.array(z.string()).describe("Exactly 2 check-understanding questions"),
+  nextSkills: z.array(z.string()).describe("Briefing 8 only: exactly 3 suggested next skills, one line each with why; empty otherwise"),
 });
 export type BriefingSheet = z.infer<typeof BriefingSchema>;
 
@@ -747,8 +756,15 @@ in two minutes.
   chiropractic office. Fake patients only (e.g. "Ms. Ramos", "a patient named Tom Fake"); never a real patient. Each has
   what to ask, 3-4 "listen for" points, and one follow-up question.
 - wrapUp: exactly 2 short questions that check understanding.
-Never name any training program, course, checklist, sheet or person. Never mention quiz scores. The end-of-day report is
-VFDA's format: don't invent what it contains beyond done, pending and blockers.`;
+Never name any training program, course, checklist, sheet or person. Never mention quiz scores.
+The end-of-day report is VFDA's format: Date, VA name, then 5 questions: 1. What did you work on today? (completed
+tasks, with measurable results) 2. What are your challenges? 3. What do you need help with? 4. What is still outstanding?
+5. What are your priorities for tomorrow? Use exactly these; don't invent other parts.
+Briefing 8 only (it leads into the drill where the VA plans their next skills): fill nextSkills with exactly 3 next skills
+for this VA, picked from their quiz results (things they're strong at and ready to grow into, or gaps worth a focused
+skill) and what a chiropractic front desk needs (e.g. insurance verification, reactivation calls, Google reviews, billing
+follow-up, new patient follow-up). One short line each with why. The doctor confirms or swaps them during the briefing.
+For every other briefing, nextSkills is empty.`;
 
 export async function writeBriefing(input: {
   clinicName: string;

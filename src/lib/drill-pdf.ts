@@ -3,6 +3,7 @@ import "server-only";
 // One Shadow drill as a one-page PDF for the doctor: the message to send the VA, what they show,
 // what to look for, when it passes, and what to do if it isn't there yet. Branded like the card PDFs.
 
+import { PDFDocument } from "pdf-lib";
 import { muted, Pdf } from "@/lib/pdf-kit";
 
 export type DrillSheet = {
@@ -16,12 +17,23 @@ export type DrillSheet = {
   clinicName: string;
 };
 
+// One page when it fits: redrawn a little smaller if a long drill spills onto a second page.
 export async function drillPdf(d: DrillSheet): Promise<Uint8Array> {
+  let bytes = await draw(d, 1);
+  for (const k of [0.94, 0.88]) {
+    if ((await PDFDocument.load(bytes)).getPageCount() <= 1) break;
+    bytes = await draw(d, k);
+  }
+  return bytes;
+}
+
+async function draw(d: DrillSheet, scale: number): Promise<Uint8Array> {
   const n = String(d.number).padStart(2, "0");
   const pdf = await Pdf.create({
     title: `Drill ${n}`,
     headerTitle: "Virtual Front Desk Academy  ·  Shadow",
     footer: `Virtual Front Desk Academy · ${d.clinicName} · Confidential`,
+    scale,
   });
   pdf.text(`Drill ${n} of ${d.total}`, { font: "bold", size: 20, gap: 4 });
   pdf.text(`${d.clinicName} · Shadow · Week ${d.week}: ${d.weekName}`, { size: 10, color: muted, gap: 10 });
