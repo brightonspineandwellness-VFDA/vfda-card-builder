@@ -59,8 +59,8 @@ export const fieldTrainingDone = (quizzes: QuizVa[]) => QUIZ_WEEKS.every((w) => 
 // EOD Slack channel and the doctor passes it here. Opens when field training is done (all 10 quizzes); one
 // drill at a time; passing the last one completes Shadow. Doctor only. What each drill asks is written for
 // the office from the VA's training program in the quiz app (src/lib/shadow.ts); until there is one, the
-// base drills below are used. Drills are shown by number only.
-export type Drill = { show: string; pass: string };
+// base drills below are used. Drills are shown by number only. Drill 01 is always the end-of-day report.
+export type Drill = { show: string; pass: string; look: string[] };
 const drill = (n: number, key: string): Step => ({ key, name: `Drill ${String(n).padStart(2, "0")}` });
 export const SHADOW: { code: string; name: string; steps: Step[] }[] = [
   { code: "1", name: "Know the office", steps: ["sh-01", "sh-02", "sh-03", "sh-04", "sh-05"].map((k, i) => drill(i + 1, k)) },
@@ -69,24 +69,24 @@ export const SHADOW: { code: string; name: string; steps: Step[] }[] = [
   { code: "4", name: "Prove it, pick what's next", steps: ["sh-16", "sh-17", "sh-18", "sh-20"].map((k, i) => drill(i + 15, k)) },
 ];
 export const BASE_DRILLS: Drill[] = [
-  { show: "Tell me our providers, hours, services and what a new patient experiences.", pass: "Matches the office guide" },
-  { show: "Find the test patient and show demographics, appointments and records. Change nothing.", pass: "Right record, no changes" },
-  { show: "Create a fictional patient from this scenario.", pass: "Required fields right, no duplicate" },
-  { show: "Send or prepare intake forms in test mode, then show how you spot what's missing.", pass: "Right forms, gaps found" },
-  { show: "Book a new patient, a follow-up and a report of findings.", pass: "Right type, length, provider" },
-  { show: "Book, move and cancel a fictional appointment.", pass: "Right slots, status, notes" },
-  { show: "Walk me through Day 1, Day 2 and ongoing care.", pass: "Right order and handoffs" },
-  { show: "Here's a task you haven't done. Find the Trello card and do it.", pass: "Uses the current card, finishes" },
-  { show: "Post one routine question and one urgent issue in Slack where each belongs.", pass: "Right place, clear, escalated" },
-  { show: "Write an end-of-day report for this sample day.", pass: "Done, pending and blockers accurate" },
-  { show: "Open each approved tool and find the approved files.", pass: "No passwords in chat" },
-  { show: "What do you do with this suspicious link? A caller asks for patient info.", pass: "Stops, protects, escalates" },
-  { show: "Explain this sample fee or copay using our rules.", pass: "Right answer or escalates, no guessing" },
-  { show: "Run a fake new patient start to finish (two days). No coaching.", pass: "All steps done, exceptions flagged" },
-  { show: "Review your cards and Looms. List anything not yet corrected.", pass: "All corrections closed" },
-  { show: "Redo every drill that needed a redo.", pass: "All items passed" },
-  { show: "Show how you'd start the doctor's top 3 next skills, with a test list (two days).", pass: "Clear plan, no live work" },
-  { show: "Doctor signs off the first 30 days and VFDA reviews. Next 90-day priorities locked.", pass: "Signed and reviewed" },
+  { show: "Write an end-of-day report for this sample day.", pass: "Done, pending and blockers accurate", look: ["Done, pending and blockers are each listed.", "Nothing is missing from the sample day.", "It's in your end-of-day report format."] },
+  { show: "Tell me our providers, hours, services and what a new patient experiences.", pass: "Matches the office guide", look: ["Providers, office hours and services match what you'd say.", "They describe a new patient's first visit in the right order.", "They know where to find this when a patient asks."] },
+  { show: "Find the test patient and show demographics, appointments and records. Change nothing.", pass: "Right record, no changes", look: ["They find the right test patient quickly.", "They show demographics, appointments and records.", "Nothing is changed or saved."] },
+  { show: "Create a fictional patient from this scenario.", pass: "Required fields right, no duplicate", look: ["Every required field is filled in correctly.", "They check for a duplicate before creating the patient.", "Insurance and referral source are entered the way you do it."] },
+  { show: "Send or prepare intake forms in test mode, then show how you spot what's missing.", pass: "Right forms, gaps found", look: ["The right forms go out for this kind of patient.", "They point out what's missing or incomplete.", "Everything stays in test mode."] },
+  { show: "Book a new patient, a follow-up and a report of findings.", pass: "Right type, length, provider", look: ["Each appointment uses the right type and length.", "The right provider is booked.", "They explain why each type was chosen."] },
+  { show: "Book, move and cancel a fictional appointment.", pass: "Right slots, status, notes", look: ["The new time is in an open slot.", "The status changes correctly (booked, moved, cancelled).", "They leave a clear note on each change."] },
+  { show: "Walk me through Day 1, Day 2 and ongoing care.", pass: "Right order and handoffs", look: ["Day 1, Day 2 and ongoing care are in the right order.", "They say who does what at each step.", "They mention what gets booked before the patient leaves."] },
+  { show: "Here's a task you haven't done. Find the Trello card and do it.", pass: "Uses the current card, finishes", look: ["They find the right Trello card on their own.", "They follow the card's steps in order.", "The task is finished, not left halfway."] },
+  { show: "Post one routine question and one urgent issue in Slack where each belongs.", pass: "Right place, clear, escalated", look: ["The routine question goes to the right channel.", "The urgent issue is flagged as urgent and tags the right person.", "Both posts are short and clear."] },
+  { show: "Open each approved tool and find the approved files.", pass: "No passwords in chat", look: ["They open each approved tool without help.", "They find the approved files.", "No password is typed or pasted in chat."] },
+  { show: "What do you do with this suspicious link? A caller asks for patient info.", pass: "Stops, protects, escalates", look: ["They don't click the suspicious link and report it.", "They don't give patient information to the caller.", "They escalate both to the right person."] },
+  { show: "Explain this sample fee or copay using our rules.", pass: "Right answer or escalates, no guessing", look: ["The explanation follows your fee and copay rules.", "They don't guess: if unsure, they escalate.", "They say it the way you'd want a patient to hear it."] },
+  { show: "Run a fake new patient start to finish (two days). No coaching.", pass: "All steps done, exceptions flagged", look: ["Every step from first call to booked visits is done.", "Exceptions are flagged, not skipped.", "They needed no coaching along the way."] },
+  { show: "Review your cards and Looms. List anything not yet corrected.", pass: "All corrections closed", look: ["They list every correction they were given.", "Each one is fixed and shown fixed.", "Nothing is left open."] },
+  { show: "Redo every drill that needed a redo.", pass: "All items passed", look: ["Every drill that needed a redo is redone.", "Each redo now meets its pass condition.", "They explain what they changed."] },
+  { show: "Show how you'd start the doctor's top 3 next skills, with a test list (two days).", pass: "Clear plan, no live work", look: ["They pick up your top 3 next skills.", "Each has a clear first step and a test list.", "Nothing is done live yet."] },
+  { show: "Doctor signs off the first 30 days and VFDA reviews. Next 90-day priorities locked.", pass: "Signed and reviewed", look: ["Every drill is passed.", "You've signed off the first 30 days and VFDA has reviewed.", "The next 90 days' priorities are agreed."] },
 ];
 export const SHADOW_KEYS = SHADOW.flatMap((w) => w.steps.map((s) => s.key));
 
