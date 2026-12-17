@@ -433,7 +433,7 @@ export function CardEditor({
                       Open card in Trello ↗
                     </a>
                     <a href={home} className="font-medium text-primary underline">
-                      Next card
+                      Back to your dashboard
                     </a>
                   </p>
                 </Notice>
