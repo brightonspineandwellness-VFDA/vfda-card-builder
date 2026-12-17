@@ -664,3 +664,47 @@ export async function pdfToText(base64: string, name: string): Promise<string> {
   });
   return r.text;
 }
+
+// ---------------------------------------------------------------------------
+// Shadow: the office's 30-day drills (src/lib/shadow.ts)
+// ---------------------------------------------------------------------------
+
+const DrillsSchema = z.object({
+  drills: z.array(z.object({ show: z.string(), pass: z.string() })),
+});
+
+const SHADOW_SYSTEM = `You write the 30-day "Shadow" drills for one chiropractic office's new virtual assistant (VA).
+One drill a day: the VA records a 2-5 minute screen video (Loom) showing it, and the doctor passes it.
+You get the base drills (the standard 4-week arc) and this VA's training program: 8 sessions over 4 weeks, each with a focus
+area the VA must tighten and a strength to build on, taken from their quiz results at this office.
+
+Rewrite the drills for THIS VA and office:
+- Exactly the same number of drills, in the same order and the same weeks, keeping each week's theme. Keep the arc: know the
+  office, run the day, protect and run solo, prove it. The last 4 stay: review and close corrections, redo what needed a
+  redo, plan the next skills, final sign-off (doctor signs off the first 30 days; VFDA reviews).
+- Aim the drills at the program's focus areas, in the week each focus area is trained (program week 1 -> drills in week 1,
+  and so on). Every focus area should be proven by at least one drill. Where a base drill already covers a focus area,
+  make it specific to it. Use strengths to keep some drills confidence-building.
+- "show": what the doctor asks the VA to show, one or two plain sentences, written to the VA ("Show me...", "Book...").
+  Fictional patients and test mode only (e.g. "a fictional patient, Jane Test"). Never real patient information.
+  "pass": the pass condition, a short phrase (under 10 words).
+- Never name any training program, course, checklist, sheet or person (no "Show Me", no session names, no team names).
+  Never mention quiz scores.`;
+
+export async function writeShadowDrills(input: {
+  clinicName: string;
+  weeks: { name: string; count: number }[];
+  base: { show: string; pass: string }[];
+  sessions: { number: number; week: number; focus: { title: string; text: string; why: string }; strength: string }[];
+}): Promise<{ show: string; pass: string }[]> {
+  let n = 0;
+  const base = input.weeks
+    .map((w, i) => `Week ${i + 1}: ${w.name}\n${input.base.slice(n, (n += w.count)).map((d, j) => `  Drill ${n - w.count + j + 1}: show: ${d.show} | pass: ${d.pass}`).join("\n")}`)
+    .join("\n");
+  const program = input.sessions
+    .map((s) => `Program week ${s.week}, session ${s.number}\n  Focus: ${esc(s.focus.title)}. ${esc(s.focus.text)} Why: ${esc(s.focus.why)}\n  Strength: ${esc(s.strength)}`)
+    .join("\n");
+  const text = `<office>${esc(input.clinicName)}</office>\n\n<base_drills count="${input.base.length}">\n${base}\n</base_drills>\n\n<training_program>\n${clip(program, 20000)}\n</training_program>`;
+  const out = await askStructured(DrillsSchema, { model: CHAT_MODEL, system: SHADOW_SYSTEM, content: [{ type: "text", text }], maxTokens: 8000, effort: "low" });
+  return out.drills;
+}

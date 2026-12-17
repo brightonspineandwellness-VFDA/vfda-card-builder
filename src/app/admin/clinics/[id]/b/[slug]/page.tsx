@@ -104,16 +104,11 @@ async function View({ params }: { params: Promise<{ id: string; slug: string }> 
                 · {new Date(i.quality.at).toLocaleString("en-US", { timeZone: "America/New_York" })}
               </p>
               <p className="text-sm">{i.quality.summary}</p>
-              {(i.quality.issues.length > 0 || i.quality.invented.length > 0 || (i.quality.critical?.length ?? 0) > 0) && (
+              {(i.quality.issues.length > 0 || i.quality.invented.length > 0) && (
                 <ul className="list-disc pl-5 text-sm">
                   {i.quality.issues.map((q, n) => (
                     <li key={n}>
                       <strong>{q.section}:</strong> {q.problem}
-                    </li>
-                  ))}
-                  {(i.quality.critical ?? []).map((x, n) => (
-                    <li key={`crit${n}`} className="text-danger">
-                      <strong>Critical gap:</strong> {x}
                     </li>
                   ))}
                   {i.quality.invented.map((x, n) => (

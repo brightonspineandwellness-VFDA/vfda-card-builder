@@ -15,6 +15,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { fieldTrainingDone, getClinicSteps } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
+import { shadowDrills } from "@/lib/shadow";
 
 // The doctor's three screens, shared by the doctor's own pages (base "/doctor")
 // and VFDA's "view as doctor" pages (base "/admin/clinics/[id]/doctor-view").
@@ -310,10 +311,19 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const [steps, quizzes] = await Promise.all([getClinicSteps(db, clinicId), clinicQuizzes(db, clinicId)]);
+  // The VA with a training program (the first one, when an office has several).
+  const va = quizzes.find((v) => v.program?.sessions.length);
+  const { drills } = await shadowDrills(db, clinicId, loaded.clinic.name, va);
+  const briefings = (va?.program?.sessions ?? []).map((x) => ({
+    number: x.number,
+    week: x.week,
+    status: x.status,
+    pdf: x.sheet && va?.id ? `${base}/quiz-pdf?kind=session&va=${va.id}&n=${x.number}` : null,
+  }));
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
-      <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} />
+      <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} drills={drills} briefings={briefings} />
     </>
   );
 }

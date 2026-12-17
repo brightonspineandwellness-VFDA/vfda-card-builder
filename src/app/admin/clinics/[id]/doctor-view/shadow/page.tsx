@@ -4,6 +4,9 @@ import { ShadowPageView } from "@/components/builder/views";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { requireRole } from "@/lib/auth";
 
+// Writing the office's drills the first time takes up to a minute.
+export const maxDuration = 300;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // VFDA sees a clinic's Shadow page exactly as its doctor does.

@@ -12,7 +12,7 @@ import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
-import { HIRE, QUIZ_WEEKS, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -76,40 +76,80 @@ function SectionHead({ kicker, title, note, sub, plainNote }: { kicker: string; 
 
 
 // One week's quizzes (from the quiz app), as they're done: retaken, and the doctor report PDF (no scores).
-function QuizList({ vas, week }: { vas: QuizVa[]; week: number }) {
-  const withWeek = vas.map((v) => ({ ...v, quizzes: v.quizzes.filter((q) => q.week === week).sort((a, b) => a.day - b.day) })).filter((v) => v.quizzes.length);
-  if (!withWeek.length) return null;
+// One week of field training: collapsible report lists (quiz reports; week 2 also call practice reports).
+function Drop({ title, count, children }: { title: string; count: string; children: ReactNode }) {
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      {withWeek.map((v) => (
-        <div key={v.name} className="flex flex-col gap-1.5">
-          <div className="flex justify-between" style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: DIM }}>
-            <span>QUIZ REPORTS{vas.length > 1 ? ` · ${v.name.toUpperCase()}` : ""}</span>
-            <span>{v.quizzes.length}/5 TAKEN</span>
-          </div>
-          {v.quizzes.map((q) => (
-            <div key={q.day} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={{ background: "#141a21", border: `1px solid ${LINE}` }}>
-              <span style={{ ...MONO, fontSize: 12, color: DIM, letterSpacing: "0.08em" }}>Q{q.day}</span>
+    <details className="group mt-2 rounded" style={{ border: `1px solid ${LINE}`, background: "#0b0e12" }}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden" style={{ ...MONO, fontSize: 12, letterSpacing: "0.12em", color: "#c3cad6" }}>
+        <span>
+          <span aria-hidden="true" className="mr-2 inline-block w-3 group-open:hidden" style={{ color: "#f87171" }}>
+            ▸
+          </span>
+          <span aria-hidden="true" className="mr-2 hidden w-3 group-open:inline-block" style={{ color: "#f87171" }}>
+            ▾
+          </span>
+          {title}
+        </span>
+        <span style={{ color: DIM }}>{count}</span>
+      </summary>
+      <div className="flex flex-col gap-1.5 px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
+const pdfLink = { ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" } as const;
+const rowBox = { background: "#141a21", border: `1px solid ${LINE}` } as const;
+
+function WeekReports({ vas, week, base }: { vas: QuizVa[]; week: number; base: string }) {
+  const many = vas.length > 1;
+  const quizRows = vas.flatMap((v) => v.quizzes.filter((q) => q.week === week).sort((a, b) => a.day - b.day).map((q) => ({ v, q })));
+  const callRows = week === 2 ? vas.flatMap((v) => (v.calls ?? []).map((c) => ({ v, c }))) : [];
+  return (
+    <>
+      <Drop title="QUIZ REPORTS" count={`${quizRows.length}/${QUIZZES_PER_WEEK * Math.max(vas.length, 1)}`}>
+        {quizRows.length ? (
+          quizRows.map(({ v, q }) => (
+            <div key={`${v.name}-${q.day}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={rowBox}>
               <span className="min-w-0 flex-1" style={{ fontSize: 14, color: "#c3cad6" }}>
-                {q.title}
+                Quiz {(week - 1) * QUIZZES_PER_WEEK + q.day}
+                {many ? ` · ${v.name}` : ""}
               </span>
               {q.retaken && (
-                <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: "#fbbf24", border: "1px solid #fbbf24", padding: "1px 6px" }}>
-                  RETAKEN
-                </span>
+                <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: "#fbbf24", border: "1px solid #fbbf24", padding: "1px 6px" }}>RETAKEN</span>
               )}
               {q.report_pdf ? (
-                <a href={q.report_pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
+                <a href={q.report_pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={pdfLink}>
                   REPORT PDF ↗
                 </a>
               ) : (
                 <span style={{ ...MONO, fontSize: 11, color: DIM }}>REPORT PENDING</span>
               )}
             </div>
-          ))}
-        </div>
-      ))}
-    </div>
+          ))
+        ) : (
+          <div style={{ fontSize: 14, color: DIM }}>Quiz reports appear here as your VA takes them.</div>
+        )}
+      </Drop>
+      {week === 2 && (
+        <Drop title="CALL PRACTICE REPORTS" count={String(callRows.length)}>
+          {callRows.length ? (
+            callRows.map(({ v, c }) => (
+              <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={rowBox}>
+                <span className="min-w-0 flex-1" style={{ fontSize: 14, color: "#c3cad6" }}>
+                  Report {c.sequence} · calls {c.first}–{c.last}
+                  {many ? ` · ${v.name}` : ""}
+                </span>
+                <a href={`${base}/quiz-pdf?kind=call&id=${c.id}`} target="_blank" rel="noopener noreferrer" className="hover:underline" style={pdfLink}>
+                  REPORT PDF ↗
+                </a>
+              </div>
+            ))
+          ) : (
+            <div style={{ fontSize: 14, color: DIM }}>A report appears here after every 10 practice calls.</div>
+          )}
+        </Drop>
+      )}
+    </>
   );
 }
 
@@ -537,12 +577,7 @@ export function CovertDashboard({
                     const next = c.open && s.key === nextS3?.key;
                     return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
                   })}
-                  {w.quizWeek > 0 && <QuizList vas={quizzes} week={w.quizWeek} />}
-                  {w.quizWeek > 0 && !quizzes.some((v) => v.quizzes.some((q) => q.week === w.quizWeek)) && (
-                    <div className="mt-2" style={{ fontSize: 14, color: DIM }}>
-                      Quiz reports appear here as your VA takes them.
-                    </div>
-                  )}
+                  {w.quizWeek > 0 && <WeekReports vas={quizzes} week={w.quizWeek} base={base} />}
                 </div>
               ))}
             </section>
@@ -576,7 +611,7 @@ export function CovertDashboard({
                   </a>
                 ) : null}
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>
-                  {shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DEMOS PASSED` : "STARTS WHEN FIELD TRAINING IS DONE"}
+                  {shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DRILLS PASSED` : "STARTS WHEN FIELD TRAINING IS DONE"}
                 </div>
               </div>
               <span className="self-start">
@@ -649,7 +684,24 @@ export function CovertDashboard({
 }
 
 // Shadow: the VA's first 30 days live (Viktor's Show Me Path). One demo a day, passed by the doctor; each pass unlocks the next.
-export function ShadowView({ clinicName, steps, base, clinicId, open }: { clinicName: string; steps: Set<string>; base: string; clinicId?: string; open: boolean }) {
+export type ShadowBriefing = { number: number; week: number; status: string; pdf: string | null };
+export function ShadowView({
+  clinicName,
+  steps,
+  base,
+  clinicId,
+  open,
+  drills,
+  briefings,
+}: {
+  clinicName: string;
+  steps: Set<string>;
+  base: string;
+  clinicId?: string;
+  open: boolean;
+  drills: { show: string; pass: string }[];
+  briefings: ShadowBriefing[];
+}) {
   const passed = SHADOW_KEYS.filter((k) => steps.has(k)).length;
   const done = passed === SHADOW_KEYS.length;
   const nextKey = open && !done ? SHADOW_KEYS[passed] : null;
@@ -670,7 +722,7 @@ export function ShadowView({ clinicName, steps, base, clinicId, open }: { clinic
             Shadow
           </h1>
           <p className="mt-5" style={{ fontSize: 18, lineHeight: 1.55, color: "#aab3c2" }}>
-            Your first 30 days live. One demo a day: your asset posts a short Loom in your end-of-day Slack channel. Watch it, then pass it here. Each pass unlocks the next day.
+            Your first 30 days live. One drill a day, written for your office from your asset&apos;s training results: they post a short Loom in your end-of-day Slack channel. Watch it, then pass it here. Each pass unlocks the next drill.
           </p>
           <p className="mt-3" style={{ fontSize: 15, lineHeight: 1.5, color: DIM }}>
             Already proven in Trello or a Loom? Pass it and move on. A pass is knowledge only: live phones, kiosk and payments still need their own sign-off.
@@ -682,7 +734,7 @@ export function ShadowView({ clinicName, steps, base, clinicId, open }: { clinic
             <span style={{ fontSize: 32, color: DIM }}>/{SHADOW_KEYS.length}</span>
           </div>
           <Stamp color={done ? GRN : open ? RED : DIM} rotate={-4} size={12}>
-            {done ? "SHADOW COMPLETE" : open ? "DEMOS PASSED" : "SEALED"}
+            {done ? "SHADOW COMPLETE" : open ? "DRILLS PASSED" : "SEALED"}
           </Stamp>
         </div>
       </div>
@@ -710,18 +762,46 @@ export function ShadowView({ clinicName, steps, base, clinicId, open }: { clinic
               </div>
               <h2 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05 }}>{w.name}</h2>
               <div className="flex flex-col">
-                {w.steps.map((st) => (
-                  <StepRow
-                    key={st.key}
-                    step={st}
-                    done={steps.has(st.key)}
-                    next={st.key === nextKey}
-                    open={st.key === nextKey}
-                    canUndo={st.key === lastKey}
-                    action={toggleStepAction.bind(null, st.key, clinicId, base, back)}
-                  />
-                ))}
+                {w.steps.map((st) => {
+                  const d = drills[SHADOW_KEYS.indexOf(st.key)];
+                  const isNext = st.key === nextKey;
+                  return (
+                    <div key={st.key} className="flex flex-col pb-2">
+                      <StepRow step={st} done={steps.has(st.key)} next={isNext} open={isNext} canUndo={st.key === lastKey} action={toggleStepAction.bind(null, st.key, clinicId, base, back)} />
+                      {d && (
+                        <div className="pl-[30px]" style={{ fontSize: 13, lineHeight: 1.45, color: isNext ? "#c3cad6" : DIM }}>
+                          {d.show}
+                          <span className="block" style={{ ...MONO, fontSize: 11, letterSpacing: "0.06em", color: isNext ? "#4ade80" : DIM, marginTop: 2 }}>
+                            PASS: {d.pass.toUpperCase()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+              {briefings.some((b) => b.week === Number(w.code)) && (
+                <div className="mt-1 flex flex-col gap-1.5 border-t pt-3" style={{ borderColor: LINE }}>
+                  <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", color: DIM }}>THIS WEEK&apos;S BRIEFINGS · 30 MIN WITH YOUR ASSET</div>
+                  {briefings
+                    .filter((b) => b.week === Number(w.code))
+                    .map((b) => (
+                      <div key={b.number} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-3 py-2" style={{ background: "#141a21", border: `1px solid ${LINE}` }}>
+                        <span className="flex-1 whitespace-nowrap" style={{ fontSize: 14, color: "#c3cad6" }}>
+                          Briefing {b.number}
+                        </span>
+                        <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: b.status === "done" ? GRN : DIM }}>
+                          {b.status === "done" ? "DONE" : b.status === "sent" ? "SENT" : "SCHEDULED"}
+                        </span>
+                        {b.pdf && (
+                          <a href={b.pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
+                            SHEET PDF ↗
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              )}
             </section>
           );
         })}
