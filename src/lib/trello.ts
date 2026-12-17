@@ -12,6 +12,8 @@ export const trelloConfigured = () => !!(process.env.TRELLO_API_KEY && process.e
 
 // Doctors' "Push to Trello" is off until TRELLO_PUSH=on is set in Vercel (then redeploy).
 // Until then they download the card as a PDF and mark it done.
+// Lab SOPs (repeatable card builders) push to the clinic's Trello board; the 7 operations finish as a PDF.
+export const canPushToTrello = (b: { repeatable: boolean; kind: string }) => trelloConfigured() && b.repeatable && b.kind === "card";
 export const trelloPushEnabled = () => trelloConfigured() && (process.env.TRELLO_PUSH ?? "").trim().toLowerCase() === "on";
 
 async function call<T>(

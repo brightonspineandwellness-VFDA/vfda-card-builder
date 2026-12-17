@@ -13,11 +13,11 @@ import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
 import { getKnowledge, isCore, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
-import { appUrl, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
+import { appUrl, dmVfda, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { createSop, ensureInterview } from "@/lib/interviews";
 import { isSealed, sealedKey } from "@/lib/steps";
-import { getLists, pushCard, trelloConfigured, trelloPushEnabled } from "@/lib/trello";
+import { canPushToTrello, getLists, pushCard, trelloConfigured } from "@/lib/trello";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 export type ChatState = { messages: Message[]; sectionsDone: string[]; allDone: boolean; sopName: string | null };
@@ -400,7 +400,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
 export async function listTrelloLists(slug: string, clinicId?: string): Promise<ActionResult<{ id: string; name: string }[]>> {
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
-  if (!trelloPushEnabled() || isPlanner(ctx.entry.builder)) return fail("push-off");
+  if (!canPushToTrello(ctx.entry.builder)) return fail("push-off");
   const { data: clinic } = await ctx.db.from("clinics").select("trello_board_id").eq("id", ctx.clinicId).single();
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");
   if (!trelloConfigured()) return fail("Trello isn't connected yet. VFDA has been told.");
@@ -421,7 +421,7 @@ export async function pushCardAction(
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
   if (isPlanner(ctx.entry.builder)) return fail("Plans finish as a PDF, not a Trello card.");
-  if (!trelloPushEnabled()) return fail("Pushing to Trello is coming soon. Download your card as a PDF for now.");
+  if (!canPushToTrello(ctx.entry.builder)) return fail("This card finishes as a PDF. Download it from this page.");
   if (!qualityPassed(interview)) {
     const q = await check(ctx, { ...interview, card: interview.card }).catch(() => null);
     if (!q?.passed) return fail('This card hasn\'t passed the completeness check yet. Click "Check & finish" to see what\'s missing.');
@@ -468,7 +468,29 @@ export async function pushCardAction(
 export async function reopenCardAction(slug: string, clinicId: string, back: string) {
   const user = await getCurrentUser();
   if (user?.role !== "vfda_admin" || !UUID.test(clinicId)) redirect(back);
-  await createAdminClient().from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", sealedKey(slug));
+  await createAdminClient().from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", [sealedKey(slug), `clearance-req:${slug}`]);
   revalidatePath(back);
   redirect(back);
+}
+
+// The doctor asks VFDA to reopen a sealed operation: a private Slack message to VFDA, once a day per card.
+export async function requestClearanceAction(slug: string, back: string) {
+  const user = await getCurrentUser();
+  if (user?.role !== "doctor" || !user.clinicId) redirect(back);
+  const db = createAdminClient();
+  const key = `clearance-req:${slug}`;
+  const { data: prev } = await db.from("clinic_steps").select("done_at").eq("clinic_id", user.clinicId).eq("step_key", key).maybeSingle();
+  const recent = prev?.done_at && Date.now() - new Date(prev.done_at as string).getTime() < 24 * 3600 * 1000;
+  if (!recent) {
+    const [{ data: clinic }, { data: builder }] = await Promise.all([
+      db.from("clinics").select("name").eq("id", user.clinicId).single(),
+      db.from("builders").select("name").eq("slug", slug).maybeSingle(),
+    ]);
+    await db.from("clinic_steps").upsert({ clinic_id: user.clinicId, step_key: key, done_at: now(), done_by: user.id }, { onConflict: "clinic_id,step_key" });
+    await dmVfda(
+      `Clearance request: *${clinic?.name ?? "A clinic"}* (${user.fullName || user.email}) asks to reopen *${builder?.name ?? slug}*.\nReopen it here: ${appUrl()}/admin/clinics/${user.clinicId}/doctor-view/b/${slug}`,
+    );
+  }
+  revalidatePath(back);
+  redirect(`${back}?requested=1`);
 }
