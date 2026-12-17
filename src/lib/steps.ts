@@ -55,52 +55,38 @@ export const QUIZZES_PER_WEEK = 5;
 export const weekDone = (quizzes: QuizVa[], week: number) => quizzes.some((v) => v.quizzes.filter((q) => q.week === week).length >= QUIZZES_PER_WEEK);
 export const fieldTrainingDone = (quizzes: QuizVa[]) => QUIZ_WEEKS.every((w) => weekDone(quizzes, w.week));
 
-// Shadow (Monthly ops, days 1-30): Viktor's VA First 30 Days Show Me Path. One demo a day; the VA posts a Loom in
-// the office's EOD Slack channel and the doctor passes it here. Opens when field training is done (all 10 quizzes);
-// one day at a time; passing the last day (Day 30 sign-off) completes Shadow. Doctor only.
+// Shadow (Monthly ops, days 1-30): 18 drills over 4 weeks, one a day. The VA posts a short Loom in the office's
+// EOD Slack channel and the doctor passes it here. Opens when field training is done (all 10 quizzes); one
+// drill at a time; passing the last one completes Shadow. Doctor only. What each drill asks is written for
+// the office from the VA's training program in the quiz app (src/lib/shadow.ts); until there is one, the
+// base drills below are used. Drills are shown by number only.
+export type Drill = { show: string; pass: string };
+const drill = (n: number, key: string): Step => ({ key, name: `Drill ${String(n).padStart(2, "0")}` });
 export const SHADOW: { code: string; name: string; steps: Step[] }[] = [
-  {
-    code: "1",
-    name: "Know the office",
-    steps: [
-      { key: "sh-01", name: "Day 1 · Practice knowledge" },
-      { key: "sh-02", name: "Day 2 · EHR navigation" },
-      { key: "sh-03", name: "Day 3 · New patient creation" },
-      { key: "sh-04", name: "Day 4 · Intake paperwork" },
-      { key: "sh-05", name: "Day 5 · Appointment types" },
-    ],
-  },
-  {
-    code: "2",
-    name: "Run the day",
-    steps: [
-      { key: "sh-06", name: "Day 6 · Schedule changes" },
-      { key: "sh-07", name: "Day 7 · Patient journey" },
-      { key: "sh-08", name: "Day 8 · Trello SOPs" },
-      { key: "sh-09", name: "Day 9 · Slack" },
-      { key: "sh-10", name: "Day 10 · Daily reporting" },
-    ],
-  },
-  {
-    code: "3",
-    name: "Protect and run solo",
-    steps: [
-      { key: "sh-11", name: "Day 11 · Technology access" },
-      { key: "sh-12", name: "Day 12 · Privacy" },
-      { key: "sh-13", name: "Day 13 · Financial rules" },
-      { key: "sh-14", name: "Days 14-15 · Run it solo" },
-    ],
-  },
-  {
-    code: "4",
-    name: "Prove it, pick what's next",
-    steps: [
-      { key: "sh-16", name: "Day 16 · Training evidence" },
-      { key: "sh-17", name: "Day 17 · Retest day" },
-      { key: "sh-18", name: "Days 18-19 · Next-90 preview" },
-      { key: "sh-20", name: "Day 20 · Day 30 sign-off" },
-    ],
-  },
+  { code: "1", name: "Know the office", steps: ["sh-01", "sh-02", "sh-03", "sh-04", "sh-05"].map((k, i) => drill(i + 1, k)) },
+  { code: "2", name: "Run the day", steps: ["sh-06", "sh-07", "sh-08", "sh-09", "sh-10"].map((k, i) => drill(i + 6, k)) },
+  { code: "3", name: "Protect and run solo", steps: ["sh-11", "sh-12", "sh-13", "sh-14"].map((k, i) => drill(i + 11, k)) },
+  { code: "4", name: "Prove it, pick what's next", steps: ["sh-16", "sh-17", "sh-18", "sh-20"].map((k, i) => drill(i + 15, k)) },
+];
+export const BASE_DRILLS: Drill[] = [
+  { show: "Tell me our providers, hours, services and what a new patient experiences.", pass: "Matches the office guide" },
+  { show: "Find the test patient and show demographics, appointments and records. Change nothing.", pass: "Right record, no changes" },
+  { show: "Create a fictional patient from this scenario.", pass: "Required fields right, no duplicate" },
+  { show: "Send or prepare intake forms in test mode, then show how you spot what's missing.", pass: "Right forms, gaps found" },
+  { show: "Book a new patient, a follow-up and a report of findings.", pass: "Right type, length, provider" },
+  { show: "Book, move and cancel a fictional appointment.", pass: "Right slots, status, notes" },
+  { show: "Walk me through Day 1, Day 2 and ongoing care.", pass: "Right order and handoffs" },
+  { show: "Here's a task you haven't done. Find the Trello card and do it.", pass: "Uses the current card, finishes" },
+  { show: "Post one routine question and one urgent issue in Slack where each belongs.", pass: "Right place, clear, escalated" },
+  { show: "Write an end-of-day report for this sample day.", pass: "Done, pending and blockers accurate" },
+  { show: "Open each approved tool and find the approved files.", pass: "No passwords in chat" },
+  { show: "What do you do with this suspicious link? A caller asks for patient info.", pass: "Stops, protects, escalates" },
+  { show: "Explain this sample fee or copay using our rules.", pass: "Right answer or escalates, no guessing" },
+  { show: "Run a fake new patient start to finish (two days). No coaching.", pass: "All steps done, exceptions flagged" },
+  { show: "Review your cards and Looms. List anything not yet corrected.", pass: "All corrections closed" },
+  { show: "Redo every drill that needed a redo.", pass: "All items passed" },
+  { show: "Show how you'd start the doctor's top 3 next skills, with a test list (two days).", pass: "Clear plan, no live work" },
+  { show: "Doctor signs off the first 30 days and VFDA reviews. Next 90-day priorities locked.", pass: "Signed and reviewed" },
 ];
 export const SHADOW_KEYS = SHADOW.flatMap((w) => w.steps.map((s) => s.key));
 

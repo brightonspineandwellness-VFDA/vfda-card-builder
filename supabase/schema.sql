@@ -147,6 +147,14 @@ create table public.clinic_documents (
 );
 create index clinic_documents_clinic_id_idx on public.clinic_documents (clinic_id);
 
+-- Shadow's drills per office, written from its VA's training program (supabase/add-shadow-paths.sql).
+create table public.shadow_paths (
+  clinic_id   uuid primary key references public.clinics (id) on delete cascade,
+  program_key text not null,
+  drills      jsonb not null,
+  created_at  timestamptz not null default now()
+);
+
 -- One doctor interview = one card for one clinic.
 create table public.interviews (
   id              uuid primary key default gen_random_uuid(),
@@ -191,6 +199,7 @@ alter table public.clinic_builders  enable row level security;
 alter table public.interviews       enable row level security;
 alter table public.clinic_steps     enable row level security;
 alter table public.clinic_documents enable row level security;
+alter table public.shadow_paths enable row level security;
 
 create policy "own profile" on public.profiles for select to authenticated using (id = (select auth.uid()) or private.is_admin());
 create policy "admin reads clinics" on public.clinics for select to authenticated using (private.is_admin());
@@ -201,4 +210,5 @@ create policy "admin reads access" on public.clinic_builders for select to authe
 create policy "admin reads interviews" on public.interviews for select to authenticated using (private.is_admin());
 create policy "admin reads steps" on public.clinic_steps for select to authenticated using (private.is_admin());
 create policy "admin reads documents" on public.clinic_documents for select to authenticated using (private.is_admin());
+create policy "admin reads shadow paths" on public.shadow_paths for select to authenticated using (private.is_admin());
 -- No insert/update/delete policies: all writes go through the server.

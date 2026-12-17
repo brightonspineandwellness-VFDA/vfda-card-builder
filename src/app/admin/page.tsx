@@ -35,7 +35,6 @@ async function AdminHome() {
   // Cards waiting on VFDA: the office doesn't do most of the card (the doctor can't finish it alone).
   const clinicName = new Map((clinics ?? []).map((c) => [c.id, c.name]));
   const builderOf = new Map(builders.map((b) => [b.id, b]));
-  const critical = (interviews ?? []).filter((i) => ((i.quality as { critical?: string[] } | null)?.critical?.length ?? 0) > 0 && builderOf.has(i.builder_id));
   const review = (interviews ?? []).filter(
     (i) => i.status !== "pushed" && (i.quality as { needs_review?: boolean; passed?: boolean } | null)?.needs_review && builderOf.has(i.builder_id),
   );
@@ -67,21 +66,6 @@ async function AdminHome() {
                 <Link className={linkClass} href={`/admin/clinics/${i.clinic_id}/b/${builderOf.get(i.builder_id)!.slug}`}>
                   {clinicName.get(i.clinic_id) ?? "Clinic"}: {builderOf.get(i.builder_id)!.name}
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </Notice>
-      )}
-      {critical.length > 0 && (
-        <Notice tone="danger" title={`Critical gaps flagged (${critical.length})`}>
-          <p>The completeness check found critical gaps under the VFDA Mandatory Standards. Resolve them before the affected procedures go live.</p>
-          <ul className="list-disc pl-5">
-            {critical.map((i) => (
-              <li key={`c-${i.clinic_id}-${i.builder_id}`}>
-                <Link className={linkClass} href={`/admin/clinics/${i.clinic_id}/b/${builderOf.get(i.builder_id)!.slug}`}>
-                  {clinicName.get(i.clinic_id) ?? "Clinic"}: {builderOf.get(i.builder_id)!.name}
-                </Link>{" "}
-                ({(i.quality as { critical: string[] }).critical.join("; ")})
               </li>
             ))}
           </ul>

@@ -4,6 +4,9 @@ import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { Notice } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 
+// Writing the office's drills the first time takes up to a minute.
+export const maxDuration = 300;
+
 // Shadow: the VA's first 30 days (Viktor's Show Me Path). The doctor passes one demo a day.
 export default function DoctorShadowPage() {
   return (
