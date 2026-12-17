@@ -340,8 +340,8 @@ export function CovertDashboard({
                 {!done && <span style={{ color: locked ? DIM : RED }}>{locked ? "SEALED" : a.status === "in_progress" ? "ACTIVE" : "READY"}</span>}
               </div>
               {done && (
-                <span className="pointer-events-none absolute top-1 right-2">
-                  <ClearedStamp id={`stamp-${i}`} size={66} />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ opacity: 0.5 }}>
+                  <ClearedStamp id={`stamp-${i}`} size={250} />
                 </span>
               )}
 
@@ -376,7 +376,7 @@ export function CovertDashboard({
                     className="flex h-12 items-center justify-center rounded"
                     style={{ border: `1px solid #22c55e`, color: GRN, ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
                   >
-                    {steps.has(sealedKey(a.builder.slug)) ? "CLEARED · LOCKED" : "DEBRIEF COMPLETE ✓"}
+                    {steps.has(sealedKey(a.builder.slug)) ? "LOCKED" : "DEBRIEF COMPLETE ✓"}
                   </a>
                 ) : (
                   <a
@@ -736,7 +736,7 @@ function ClearedStamp({ size = 84, id }: { size?: number; id: string }) {
       <polygon points={star(60, 81, 5)} fill={c} />
       <polygon points={star(76, 78, 4)} fill={c} />
       <g transform="rotate(-14 60 60)">
-        <rect x="6" y="47" width="108" height="27" fill="#0e1217" stroke={c} strokeWidth="3.5" rx="2" />
+        <rect x="6" y="47" width="108" height="27" fill="#12161c" fillOpacity="0.85" stroke={c} strokeWidth="3.5" rx="2" />
         <text x="60" y="68" textAnchor="middle" style={{ fontFamily: "var(--font-oswald), sans-serif", fontWeight: 700, fontSize: 21, letterSpacing: "0.06em" }} fill={c}>
           CLEARED
         </text>
