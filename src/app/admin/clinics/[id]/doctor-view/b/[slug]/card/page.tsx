@@ -9,19 +9,20 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Interview turns, reading uploads and building the card can take a while.
 export const maxDuration = 300;
 
-export default function AdminCardViewPage({ params }: PageProps<"/admin/clinics/[id]/doctor-view/b/[slug]/card">) {
+export default function AdminCardViewPage({ params, searchParams }: PageProps<"/admin/clinics/[id]/doctor-view/b/[slug]/card">) {
   return (
     <SignedInPage area="VFDA admin" tone="dark">
       <Suspense fallback={<Loading />}>
-        <View params={params} />
+        <View params={params} searchParams={searchParams} />
       </Suspense>
     </SignedInPage>
   );
 }
 
-async function View({ params }: { params: Promise<{ id: string; slug: string }> }) {
+async function View({ params, searchParams }: { params: Promise<{ id: string; slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireRole("vfda_admin");
   const { id, slug } = await params;
+  const editing = (await searchParams).edit === "1";
   if (!UUID.test(id)) notFound();
-  return <CardPageView clinicId={id} base={`/admin/clinics/${id}/doctor-view`} slug={slug} asAdmin />;
+  return <CardPageView clinicId={id} base={`/admin/clinics/${id}/doctor-view`} slug={slug} asAdmin editing={editing} />;
 }
