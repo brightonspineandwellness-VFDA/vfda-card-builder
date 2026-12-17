@@ -10,6 +10,7 @@ import { sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
+import { SealDownload } from "@/components/builder/seal-download";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
@@ -388,13 +389,13 @@ export function CovertDashboard({
                     {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
                   </a>
                 ) : done ? (
-                  <a
-                    href={`${href}/card/pdf`}
+                  <SealDownload
+                    href={`${href}/card/pdf?seal=1`}
                     className="flex h-12 items-center justify-center rounded"
                     style={{ background: "#22c55e", color: "#04140a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
                   >
                     DOWNLOAD FIELD MANUAL ↓
-                  </a>
+                  </SealDownload>
                 ) : (
                   <a
                     href={href}
