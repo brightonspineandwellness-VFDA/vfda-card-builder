@@ -20,8 +20,10 @@ function reviewOf(i: Parameters<typeof qualityPassed>[0]) {
 const fail = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 // GET the card as a branded PDF. Doctors: their own clinic, unlocked cards.
-// VFDA admins: any clinic (clinicId from the "view as doctor" URL).
-export async function cardPdfResponse(slug: string, clinicId?: string) {
+// VFDA admins: any clinic (clinicId from the "view as doctor" URL). A doctor's download of a finished
+// operation seals it; an admin's seals it only from the dashboard's DOWNLOAD FIELD MANUAL button (?seal=1),
+// so VFDA can test the flow in View as doctor without sealing files just by reviewing them.
+export async function cardPdfResponse(slug: string, clinicId?: string, adminSeal = false) {
   const user = await getCurrentUser();
   if (!user?.role) return fail(401, "Please sign in again.");
   if (clinicId && user.role !== "vfda_admin") return fail(403, "Not allowed.");
@@ -46,7 +48,7 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
       .trim()
       .slice(0, 120) || "VFDA card";
   // A cleared operation is locked for the doctor once they download its PDF (VFDA can reopen it).
-  if (user.role === "doctor" && isCore(entry.builder) && entry.status === "pushed" && !draft) {
+  if ((user.role === "doctor" || adminSeal) && isCore(entry.builder) && entry.status === "pushed" && !draft) {
     await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: sealedKey(entry.builder.slug), done_by: user.id }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
   }
   return new Response(new Blob([bytes as BlobPart], { type: "application/pdf" }), {
