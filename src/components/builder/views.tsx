@@ -206,11 +206,23 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
   const k = parseKey(decodeURIComponent(slug));
   const listOf = loaded?.access.find((a) => a.builder.repeatable && a.builder.slug === k?.slug && k?.seq === null);
   if (loaded && listOf) {
-    if (listOf.status === "locked" && !asAdmin)
+    if (listOf.status === "locked" && !(asAdmin && editing))
       return (
-        <Notice tone="info" title={`${listOf.builder.name} is locked`}>
-          <p>{listOf.waitingOn}.</p>
-        </Notice>
+        <>
+          {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
+          <Notice tone="info" title={`${listOf.builder.name} is locked`}>
+            <p>{listOf.waitingOn}.</p>
+          </Notice>
+        {asAdmin && (
+          <Notice tone="warning" title="VFDA only">
+            <p>The doctor sees this card as locked. Unlock it on the clinic page, or open it anyway to look inside.</p>
+            <div className="mt-2 flex flex-wrap gap-3">
+              <ButtonLink href={`/admin/clinics/${clinicId}`}>Clinic page</ButtonLink>
+              <ButtonLink href={`${base}/b/${slug}?edit=1`}>Open it anyway</ButtonLink>
+            </div>
+          </Notice>
+        )}
+        </>
       );
     return (
       <SavedSops entry={listOf} base={base} clinicId={asAdmin ? clinicId : undefined} banner={asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />} />
@@ -227,13 +239,24 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
     : [{ label: "Your cards", href: base }, { label: title }];
   const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
 
-  if (entry.status === "locked" && !asAdmin) {
+  if (entry.status === "locked" && !(asAdmin && editing)) {
     return (
       <>
+        {banner}
         <PageHeader title={title} breadcrumbs={crumbs} />
         <Notice tone="info" title="This card is locked">
           <p>{entry.waitingOn}.</p>
         </Notice>
+        {asAdmin && (
+          <Notice tone="warning" title="VFDA only">
+            <p>The doctor sees this card as locked. Unlock it on the clinic page, or open it anyway to look inside.</p>
+            <div className="mt-2 flex flex-wrap gap-3">
+              <ButtonLink href={`/admin/clinics/${clinicId}`}>Clinic page</ButtonLink>
+              <ButtonLink href={`${base}/b/${slug}?edit=1`}>Open it anyway</ButtonLink>
+            </div>
+          </Notice>
+        )}
+
         <ButtonLink href={base} className="self-start">
           Back to your cards
         </ButtonLink>
@@ -327,12 +350,12 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
   const noun = runNoun(entry.builder);
   const name = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
   const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: plan ? "Plan" : "Card" }];
-  if ((entry.status === "locked" && !asAdmin) || !entry.interview) {
+  if ((entry.status === "locked" && !(asAdmin && editing)) || !entry.interview) {
     return (
       <>
         <PageHeader title="Card" breadcrumbs={crumbs} />
         <Notice tone="info">
-          <p>{entry.status === "locked" && !asAdmin ? entry.waitingOn : "Start the interview first."}</p>
+          <p>{entry.status === "locked" && !(asAdmin && editing) ? entry.waitingOn : "Start the interview first."}</p>
         </Notice>
         <ButtonLink href={base} className="self-start">
           Back to your cards
