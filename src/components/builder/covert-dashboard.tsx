@@ -12,7 +12,7 @@ import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
-import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, STAGE2, STAGE2_KEYS, vaBadgesOf, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -188,6 +188,7 @@ export function CovertDashboard({
   const shadowOpen = ob === QUIZ_WEEKS.length;
   const shadowPassed = SHADOW_KEYS.filter((k) => steps.has(k)).length;
   const shadowDone = shadowPassed === SHADOW_KEYS.length;
+  const vaBadges = vaBadgesOf(ob === QUIZ_WEEKS.length, steps);
   const s3Total = 1 + QUIZ_WEEKS.length;
   const s3Done = s3 === s3Total;
 
@@ -304,6 +305,11 @@ export function CovertDashboard({
                 {m.stamp}
               </Stamp>
             </div>
+            {m.done === m.of && m.of > 0 && (
+              <a href={`${base}/share/${m.n}`} className="self-start hover:underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, color: "#f87171" }}>
+                DOWNLOAD SHARE CARD ↓
+              </a>
+            )}
           </div>
         ))}
       </div>
@@ -479,6 +485,13 @@ export function CovertDashboard({
         </>
       )}
 
+      {/* The doctor's badges: one per operation, earned when its debrief is complete */}
+      <BadgeStrip kicker="YOUR CLEARANCE BADGES · OPERATIONS" note={`Earned as you complete each operation. ${core.filter((a) => a.status === "pushed").length}/${OPS.length} earned.`}>
+        {OPS.map((op, i) => (
+          <Insignia key={op.name} code={String(i + 1).padStart(2, "0")} name={op.name} sub={op.phase} earned={core[i]?.status === "pushed"} color={GRN} />
+        ))}
+      </BadgeStrip>
+
       {/* Mission 02: set up & pre-hire */}
       <SectionHead
         kicker="MISSION 02 · BUILD THE SAFEHOUSE"
@@ -584,6 +597,25 @@ export function CovertDashboard({
           );
         })}
       </div>
+
+      {/* The asset's badges: training milestones, earned automatically */}
+      <BadgeStrip
+        kicker="ASSET BADGES · YOUR VA'S TRAINING"
+        note={`Earned automatically as your asset clears field training and each week of Shadow. ${vaBadges.filter((b) => b.earned).length}/${vaBadges.length} earned.`}
+        action={
+          shadowDone ? (
+            <a href={`${base}/shadow/certificate`} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ ...MONO, fontSize: 13, fontWeight: 600, color: "#f87171" }}>
+              CERTIFICATE PDF ↗
+            </a>
+          ) : (
+            <span style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>CERTIFICATE UNLOCKS WHEN SHADOW IS COMPLETE</span>
+          )
+        }
+      >
+        {vaBadges.map((b) => (
+          <Insignia key={b.code} code={b.code} name={b.name} sub={b.sub} earned={b.earned} color="#fbbf24" />
+        ))}
+      </BadgeStrip>
 
       {/* Monthly ops: the bonus planners */}
       {planners.length > 0 && (
@@ -692,6 +724,42 @@ function BriefingRow({ b }: { b: ShadowBriefing }) {
         BRIEFING PDF ↗
       </a>
     </div>
+  );
+}
+
+// A badge: an octagonal insignia with its number, the name under it. Earned: in color; not yet: dim, sealed.
+function Insignia({ code, name, sub, earned, color }: { code: string; name: string; sub: string; earned: boolean; color: string }) {
+  const c = earned ? color : "#2a313c";
+  return (
+    <li className="flex w-[124px] flex-col items-center gap-2 text-center" aria-label={`${name}: ${earned ? "earned" : "not earned yet"}`}>
+      <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+        <polygon points="30,4 66,4 92,30 92,66 66,92 30,92 4,66 4,30" fill={earned ? "#0e1217" : "#0b0e12"} stroke={c} strokeWidth="3" />
+        <polygon points="33,12 63,12 84,33 84,63 63,84 33,84 12,63 12,33" fill="none" stroke={c} strokeWidth="1" strokeDasharray={earned ? "0" : "3 3"} />
+        <text x="48" y="44" textAnchor="middle" style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 10, letterSpacing: "0.14em" }} fill={earned ? color : "#5b6472"}>
+          {earned ? "CLEARED" : "SEALED"}
+        </text>
+        <text x="48" y="66" textAnchor="middle" style={{ fontFamily: "var(--font-oswald), sans-serif", fontWeight: 700, fontSize: 24 }} fill={earned ? "#e6e9ee" : "#3a4350"}>
+          {code}
+        </text>
+      </svg>
+      <div style={{ ...OSW, fontWeight: 700, fontSize: 17, lineHeight: 1.1, letterSpacing: "0.02em", color: earned ? "#e6e9ee" : DIM, textTransform: "uppercase" }}>{name}</div>
+      <div style={{ ...MONO, fontSize: 10, letterSpacing: "0.1em", color: earned ? color : "#5b6472" }}>{sub}</div>
+    </li>
+  );
+}
+
+function BadgeStrip({ kicker, note, children, action }: { kicker: string; note: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <section className="mt-6 rounded-md border px-6 py-5" style={{ background: PANEL, borderColor: LINE }}>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: "#f87171" }}>{kicker}</div>
+          <div className="mt-1" style={{ fontSize: 14, color: DIM }}>{note}</div>
+        </div>
+        {action}
+      </div>
+      <ul className="flex flex-wrap justify-start gap-x-4 gap-y-5">{children}</ul>
+    </section>
   );
 }
 

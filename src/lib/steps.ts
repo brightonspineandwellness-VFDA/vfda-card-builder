@@ -116,3 +116,14 @@ export async function getClinicSteps(db: Db, clinicId: string): Promise<Set<stri
   }
   return new Set((data ?? []).map((r: { step_key: string }) => r.step_key));
 }
+
+// The VA's badges (training milestones), earned automatically: field training, each Shadow week, Shadow complete.
+export type VaBadge = { code: string; name: string; sub: string; earned: boolean };
+export function vaBadgesOf(fieldTrainingCleared: boolean, done: Set<string>): VaBadge[] {
+  const weekDone = (i: number) => SHADOW[i].steps.every((s) => done.has(s.key));
+  return [
+    { code: "FT", name: "Field trained", sub: "10 QUIZZES", earned: fieldTrainingCleared },
+    ...SHADOW.map((w, i) => ({ code: `W${w.code}`, name: w.name, sub: `SHADOW WEEK ${w.code}`, earned: weekDone(i) })),
+    { code: "30", name: "Shadow complete", sub: "DAY 30 SIGN-OFF", earned: SHADOW_KEYS.every((k) => done.has(k)) },
+  ];
+}
