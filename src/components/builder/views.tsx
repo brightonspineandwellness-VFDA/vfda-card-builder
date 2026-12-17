@@ -21,7 +21,7 @@ import { shadowPlan } from "@/lib/shadow";
 // and VFDA's "view as doctor" pages (base "/admin/clinics/[id]/doctor-view").
 // `asAdmin`: the viewer is VFDA, acting on this clinic's behalf.
 
-type View = { clinicId: string; base: string; asAdmin?: boolean };
+type View = { clinicId: string; base: string; asAdmin?: boolean; editing?: boolean };
 
 function AdminBanner({ clinicId, clinicName }: { clinicId: string; clinicName: string }) {
   return (
@@ -142,9 +142,18 @@ async function isRecentRequest(clinicId: string, slug: string) {
 }
 
 // A cleared operation whose PDF the doctor downloaded: read-only for the doctor; VFDA sees it with a Reopen button.
-async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: BuilderAccess; clinicId: string; base: string; asAdmin?: boolean; slug: string }) {
+// Sealed core card. The doctor gets the sealed page (Request clearance). In View as doctor, VFDA sees that same
+// page (button shown, not sent) plus Reopen / Open it anyway; with ?edit=1 VFDA gets the builder with a warning.
+async function SealedNotice({ entry, clinicId, base, asAdmin, slug, editing }: { entry: BuilderAccess; clinicId: string; base: string; asAdmin?: boolean; slug: string; editing?: boolean }) {
   if (!isCore(entry.builder) || !(await isSealed(createAdminClient(), clinicId, entry.builder.slug))) return null;
-  if (asAdmin)
+  const reopen = (
+    <form action={reopenCardAction.bind(null, entry.builder.slug, clinicId, `${base}/b/${slug}`)}>
+      <button type="submit" className="rounded-full border border-line px-4 py-2 font-semibold hover:border-line-strong">
+        Reopen for the doctor
+      </button>
+    </form>
+  );
+  if (asAdmin && editing)
     return (
       <Notice tone="warning" title="Locked for the doctor">
         <p>This operation is cleared and the doctor downloaded its PDF, so it&apos;s locked on their side. You can still edit it here.</p>
@@ -155,7 +164,7 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: B
         </form>
       </Notice>
     );
-  const requested = await isRecentRequest(clinicId, entry.builder.slug);
+  const requested = !asAdmin && (await isRecentRequest(clinicId, entry.builder.slug));
   return (
     <>
       <section className="rounded-md border px-6 py-6" style={{ background: "#0e1217", borderColor: "#22c55e" }}>
@@ -166,6 +175,10 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: B
           {requested ? (
             <span className="rounded px-4 py-2.5" style={{ border: "1px solid #3a4350", color: "#c3cad6", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.08em" }}>
               CLEARANCE REQUESTED · VFDA HAS BEEN NOTIFIED
+            </span>
+          ) : asAdmin ? (
+            <span className="rounded px-5 py-2.5" title="The doctor's button. It sends VFDA the Slack request." style={{ background: "#ef4444", color: "#12060a", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", opacity: 0.85, cursor: "default" }}>
+              REQUEST CLEARANCE
             </span>
           ) : (
             <form action={requestClearanceAction.bind(null, entry.builder.slug, `${base}/b/${slug}`)}>
@@ -178,11 +191,20 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug }: { entry: B
           <ButtonLink href={base}>Back to your dashboard</ButtonLink>
         </div>
       </section>
+      {asAdmin && (
+        <Notice tone="warning" title="VFDA only: this is what the doctor sees">
+          <p>The doctor&apos;s REQUEST CLEARANCE button sends you a Slack message with a link back here.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {reopen}
+            <ButtonLink href={`${base}/b/${slug}?edit=1`}>Open the builder anyway</ButtonLink>
+          </div>
+        </Notice>
+      )}
     </>
   );
 }
 
-export async function BuilderView({ clinicId, base, asAdmin, slug, userId, doctorName }: View & { slug: string; userId: string; doctorName: string }) {
+export async function BuilderView({ clinicId, base, asAdmin, editing, slug, userId, doctorName }: View & { slug: string; userId: string; doctorName: string }) {
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, clinicId);
   const k = parseKey(decodeURIComponent(slug));
@@ -223,10 +245,11 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
     );
   }
 
-  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug });
-  if (sealedNote && !asAdmin)
+  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug, editing });
+  if (sealedNote && !(asAdmin && editing))
     return (
       <>
+        {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
         <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
@@ -299,7 +322,7 @@ export async function BuilderView({ clinicId, base, asAdmin, slug, userId, docto
   );
 }
 
-export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { slug: string }) {
+export async function CardPageView({ clinicId, base, asAdmin, editing, slug }: View & { slug: string }) {
   const loaded = await loadClinicAccess(createAdminClient(), clinicId);
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
@@ -321,10 +344,11 @@ export async function CardPageView({ clinicId, base, asAdmin, slug }: View & { s
       </>
     );
   }
-  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug });
-  if (sealedNote && !asAdmin)
+  const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug, editing });
+  if (sealedNote && !(asAdmin && editing))
     return (
       <>
+        {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
         <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
