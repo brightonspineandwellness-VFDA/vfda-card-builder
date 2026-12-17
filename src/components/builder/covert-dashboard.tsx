@@ -691,7 +691,6 @@ export function ShadowView({
   base,
   clinicId,
   open,
-  drills,
   briefings,
 }: {
   clinicName: string;
@@ -699,7 +698,6 @@ export function ShadowView({
   base: string;
   clinicId?: string;
   open: boolean;
-  drills: { show: string; pass: string }[];
   briefings: ShadowBriefing[];
 }) {
   const passed = SHADOW_KEYS.filter((k) => steps.has(k)).length;
@@ -763,19 +761,19 @@ export function ShadowView({
               <h2 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05 }}>{w.name}</h2>
               <div className="flex flex-col">
                 {w.steps.map((st) => {
-                  const d = drills[SHADOW_KEYS.indexOf(st.key)];
                   const isNext = st.key === nextKey;
                   return (
                     <div key={st.key} className="flex flex-col pb-2">
                       <StepRow step={st} done={steps.has(st.key)} next={isNext} open={isNext} canUndo={st.key === lastKey} action={toggleStepAction.bind(null, st.key, clinicId, base, back)} />
-                      {d && (
-                        <div className="pl-[30px]" style={{ fontSize: 13, lineHeight: 1.45, color: isNext ? "#c3cad6" : DIM }}>
-                          {d.show}
-                          <span className="block" style={{ ...MONO, fontSize: 11, letterSpacing: "0.06em", color: isNext ? "#4ade80" : DIM, marginTop: 2 }}>
-                            PASS: {d.pass.toUpperCase()}
-                          </span>
-                        </div>
-                      )}
+                      <a
+                        href={`${base}/shadow/drill/${SHADOW_KEYS.indexOf(st.key) + 1}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-[30px] inline-block hover:underline"
+                        style={{ ...MONO, fontSize: 12, fontWeight: 600, color: isNext ? "#f87171" : "#b45353" }}
+                      >
+                        DRILL SHEET PDF ↗
+                      </a>
                     </div>
                   );
                 })}

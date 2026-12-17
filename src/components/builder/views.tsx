@@ -313,7 +313,8 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   const [steps, quizzes] = await Promise.all([getClinicSteps(db, clinicId), clinicQuizzes(db, clinicId)]);
   // The VA with a training program (the first one, when an office has several).
   const va = quizzes.find((v) => v.program?.sessions.length);
-  const { drills } = await shadowDrills(db, clinicId, loaded.clinic.name, va);
+  // Writes this office's drills on the first visit (kept after), so each drill sheet opens quickly.
+  await shadowDrills(db, clinicId, loaded.clinic.name, va);
   const briefings = (va?.program?.sessions ?? []).map((x) => ({
     number: x.number,
     week: x.week,
@@ -323,7 +324,7 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
-      <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} drills={drills} briefings={briefings} />
+      <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} briefings={briefings} />
     </>
   );
 }
