@@ -17,7 +17,8 @@ import { appUrl, dmVfda, escapeHtml, postToSlack, sendEmail } from "@/lib/notify
 import { createAdminClient } from "@/lib/supabase/server";
 import { createSop, ensureInterview } from "@/lib/interviews";
 import { isSealed, sealedKey } from "@/lib/steps";
-import { canPushToTrello, getLists, pushCard, trelloConfigured } from "@/lib/trello";
+import { canPushToTrello, getLists, getListsWith, pushCard, trelloConfigured } from "@/lib/trello";
+import { findList } from "@/lib/trello-lists";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 export type ChatState = { messages: Message[]; sectionsDone: string[]; allDone: boolean; sopName: string | null };
@@ -446,7 +447,7 @@ export async function listTrelloLists(slug: string, clinicId?: string): Promise<
   if (!clinic?.trello_board_id) return fail("VFDA hasn't linked your Trello board yet.");
   if (!trelloConfigured()) return fail("Trello isn't connected yet. VFDA has been told.");
   try {
-    return { ok: true, data: await getLists(clinic.trello_board_id) };
+    return { ok: true, data: await getListsWith(clinic.trello_board_id, ctx.entry.builder.default_list ?? "") };
   } catch (e) {
     return fail(`Couldn't load your Trello lists: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -555,8 +556,7 @@ export async function pushSealedAction(slug: string, back: string, clinicId?: st
   const lists = r.data;
   const ctx = await authorize(slug, clinicId, true);
   if ("error" in ctx) redirect(back);
-  const want = (ctx.entry.builder.default_list ?? "").trim().toLowerCase();
-  const list = (want && (lists.find((l) => l.name.toLowerCase() === want) ?? lists.find((l) => l.name.toLowerCase().startsWith(want)))) || lists[0];
+  const list = findList(lists, ctx.entry.builder.default_list ?? "") ?? lists[0];
   const p = await pushCardAction(slug, list.id, clinicId);
   revalidatePath(back);
   redirect(`${back}?push=${p.ok ? "done" : "failed"}`);

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Button, buttonClass, Field, Notice } from "@/components/ui";
 import type { CardDraft, Quality } from "@/lib/builders";
+import { findList } from "@/lib/trello-lists";
 import { buildCardAction, completeCardAction, listTrelloLists, pushCardAction, saveCardAction } from "@/lib/interview-actions";
 
 type EditList = { name: string; items: string };
@@ -78,8 +79,7 @@ export function CardEditor({
     listTrelloLists(slug, clinicId).then((r) => {
       if (!r.ok) return setTrelloError(r.error);
       setTrelloLists(r.data);
-      const want = defaultList.trim().toLowerCase();
-      const match = want ? r.data.find((l) => l.name.toLowerCase() === want) ?? r.data.find((l) => l.name.toLowerCase().startsWith(want)) : undefined;
+      const match = findList(r.data, defaultList);
       setListId((match ?? r.data[0])?.id ?? "");
     });
   }, [slug, clinicId, defaultList, pushEnabled, planner]);

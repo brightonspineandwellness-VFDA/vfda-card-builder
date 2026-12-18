@@ -5,6 +5,7 @@ import "server-only";
 // of every clinic's board (the same one Board Oracle uses works).
 
 import type { CardDraft, LabelColor } from "@/lib/builders";
+import { findList } from "@/lib/trello-lists";
 
 const API = "https://api.trello.com/1";
 
@@ -83,6 +84,15 @@ export async function getBoard(ref: string) {
 
 export async function getLists(boardId: string) {
   return call<{ id: string; name: string }[]>("GET", `/boards/${boardId}/lists`, { filter: "open", fields: "name" });
+}
+
+// The office's lists, making sure the builder's default list (e.g. "VFDA Review") exists. Boards set up before
+// VFDA's template may not have it; it's added at the end of the board so cards never land in the first list.
+export async function getListsWith(boardId: string, want: string) {
+  const lists = await getLists(boardId);
+  if (!want.trim() || findList(lists, want)) return lists;
+  const made = await call<{ id: string; name: string }>("POST", "/lists", { name: want.trim(), idBoard: boardId, pos: "bottom" });
+  return [...lists, { id: made.id, name: made.name }];
 }
 
 // Creates the card, or updates the one pushed before (same card, checklists
