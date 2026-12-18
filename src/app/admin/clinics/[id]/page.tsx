@@ -13,6 +13,7 @@ import {
   resendDoctorLink,
   resetInterview,
   sendInactivityTest,
+  demoStep,
   setAllOverrides,
   setOverride,
   setUnlockMode,
@@ -201,6 +202,20 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
             </tbody>
           </Table>
         )}
+      </Card>
+
+      <Card
+        title="Training demo"
+        description="For VFDA training and show-and-tell offices only. Each button clears the next mission so you can show how the missions open: all 7 operations → Mission 02 → Mission 03 and field training → the Shadow. Reset puts the office back to its real progress (built cards are never touched)."
+      >
+        <div className="flex flex-wrap gap-3">
+          <ActionButton action={demoStep.bind(null, id, "m1")}>1. Clear Mission 01</ActionButton>
+          <ActionButton action={demoStep.bind(null, id, "m2")}>2. Clear Mission 02</ActionButton>
+          <ActionButton action={demoStep.bind(null, id, "m3")}>3. Clear Mission 03 (hire + quizzes)</ActionButton>
+          <ActionButton action={demoStep.bind(null, id, "reset")} confirm="Reset the demo? Mission 02, Mission 03 and Shadow ticks for this office are cleared.">
+            Reset demo
+          </ActionButton>
+        </div>
       </Card>
 
       <Card

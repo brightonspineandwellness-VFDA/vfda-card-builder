@@ -13,7 +13,7 @@ import { DeadDrop } from "@/components/builder/dead-drop";
 import { SealDownload } from "@/components/builder/seal-download";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
-import { HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -183,7 +183,8 @@ export function CovertDashboard({
   // An operation is cleared when it's finished, on the office's Trello board (if one is linked) and its field
   // manual is downloaded (sealed). Mission 02 opens when all 7 are cleared.
   const cleared = (a: BuilderAccess) =>
-    a.status === "pushed" && steps.has(sealedKey(a.builder.slug)) && !needsPush.has(a.builder.slug) && !needsCheck.has(a.builder.slug);
+    steps.has(DEMO_M1) ||
+    (a.status === "pushed" && steps.has(sealedKey(a.builder.slug)) && !needsPush.has(a.builder.slug) && !needsCheck.has(a.builder.slug));
   const s1 = core.filter(cleared).length;
   const s1Done = core.length > 0 && s1 === core.length;
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
