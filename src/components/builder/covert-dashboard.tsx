@@ -462,7 +462,7 @@ export function CovertDashboard({
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>FILE {String(n).padStart(2, "0")} · OPTIONAL</span>
                 <span style={{ color: complete ? GRN : locked ? DIM : RED }}>
-                  {complete ? "CLEARED" : locked ? "SEALED" : done || a.status === "in_progress" ? "ACTIVE" : "ANY TIME"}
+                  {complete ? "CLEARED" : locked ? "SEALED" : done || a.status === "in_progress" ? "ACTIVE" : "COMING SOON"}
                 </span>
               </div>
               <div>
@@ -497,10 +497,15 @@ export function CovertDashboard({
                   <a href={`${href}/card`} className="flex h-12 items-center justify-center rounded" style={{ border: "1px solid #22c55e", color: GRN, ...btn }}>
                     VIEW YOUR CARD
                   </a>
-                ) : (
+                ) : a.status === "in_progress" ? (
                   <a href={href} className="flex h-12 items-center justify-center rounded" style={{ background: RED, color: "#12060a", ...btn }}>
-                    {a.status === "in_progress" ? "CONTINUE DEBRIEF" : "START DEBRIEF"}
+                    CONTINUE DEBRIEF
                   </a>
+                ) : (
+                  // Not released yet: shown so offices know it's coming.
+                  <div className="flex h-12 items-center justify-center rounded" style={{ border: "1px dashed #2a313c", color: DIM, ...btn }}>
+                    COMING SOON
+                  </div>
                 )}
               </div>
             </li>
