@@ -15,7 +15,7 @@ export const trelloConfigured = () => !!(process.env.TRELLO_API_KEY && process.e
 // Until then they download the card as a PDF and mark it done.
 // Lab SOPs (repeatable card builders) push to the clinic's Trello board; the 7 operations finish as a PDF.
 // The 7 operations and Lab SOPs push to the doctor's board; planners and the handbook finish as PDFs.
-export const canPushToTrello = (b: { repeatable: boolean; kind: string }) => trelloConfigured() && b.kind === "card";
+export const canPushToTrello = (b: { repeatable: boolean; kind: string }) => trelloConfigured() && (b.kind === "card" || b.kind === "extra");
 export const trelloPushEnabled = () => trelloConfigured() && (process.env.TRELLO_PUSH ?? "").trim().toLowerCase() === "on";
 
 async function call<T>(

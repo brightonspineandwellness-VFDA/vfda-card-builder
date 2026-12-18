@@ -46,11 +46,13 @@ export type Builder = {
   // end in a PDF (no Trello push, no completeness check).
   // "handbook": Standing Orders, the employee handbook (one per office, open unless VFDA locks it,
   // outside the core cards' unlock chain; shown as Special equipment).
-  kind: "card" | "planner" | "handbook";
+  // "extra": an optional operation (8. Ledger, billing): open any time, not part of Mission 01.
+  kind: "card" | "planner" | "handbook" | "extra";
 };
 
 export const isPlanner = (b: Pick<Builder, "kind">) => b.kind === "planner";
 export const isHandbook = (b: Pick<Builder, "kind">) => b.kind === "handbook";
+export const isExtra = (b: Pick<Builder, "kind">) => b.kind === "extra";
 // The 7 core cards (Mission 01): one interview each, in the unlock chain.
 export const isCore = (b: Pick<Builder, "kind" | "repeatable">) => !b.repeatable && b.kind === "card";
 

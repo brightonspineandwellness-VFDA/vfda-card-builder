@@ -28,6 +28,11 @@ const OSW: CSSProperties = { fontFamily: "var(--font-oswald), sans-serif", textT
 const MONO: CSSProperties = { fontFamily: "var(--font-mono-ops), monospace" };
 
 // The operations, by the core cards' order.
+// Optional operations shown after Endgame, by builder slug. Open any time; not needed for Mission 02.
+const EXTRA_OPS: Record<string, { name: string; phase: string; objective: string }> = {
+  ledger: { name: "Ledger", phase: "OPTIONAL", objective: "Every charge posted, every claim sent, every balance known." },
+};
+
 const OPS: { name: string; phase: string; objective: string }[] = [
   { name: "Fluent", phase: "KNOW", objective: "Your philosophy, in their words, before the first call." },
   { name: "Protocol", phase: "KNOW", objective: "Briefed on your standards. Accountable to your mission." },
@@ -177,6 +182,7 @@ export function CovertDashboard({
 }) {
   const core = access.filter((a) => !a.builder.repeatable && a.builder.kind === "card");
   const handbook = access.find((a) => a.builder.kind === "handbook");
+  const extras = access.filter((a) => a.builder.kind === "extra"); // optional operations after Endgame (8. Ledger)
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
   const planners = access.filter((a) => a.builder.kind === "planner");
 
@@ -345,7 +351,7 @@ export function CovertDashboard({
           return (
             <li
               key={a.builder.id}
-              className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 ? "sm:[grid-column:span_2]" : ""}`}
+              className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 && !extras.length ? "sm:[grid-column:span_2]" : ""}`}
               style={{ background: PANEL, borderColor: live ? RED : complete ? "#22c55e" : LINE }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
@@ -360,7 +366,7 @@ export function CovertDashboard({
 
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{`${i + 1}. ${op.name}`}</h3>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{`${i + 1}.\u00a0${op.name}`}</h3>
               </div>
               {locked ? (
                 <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
@@ -437,7 +443,69 @@ export function CovertDashboard({
             </li>
           );
         })}
-
+        {extras.map((a, k) => {
+          const n = core.length + k + 1;
+          const op = EXTRA_OPS[a.builder.slug] ?? { name: shortName(a.builder.name), phase: "OPTIONAL", objective: a.version?.blurb ?? "" };
+          const locked = a.status === "locked";
+          const done = a.status === "pushed";
+          const toPush = done && needsPush.has(a.builder.slug);
+          const recheck = done && needsCheck.has(a.builder.slug);
+          const complete = done && !toPush && !recheck;
+          const href = `${base}/b/${a.builder.slug}`;
+          const btn = { ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" } as CSSProperties;
+          return (
+            <li
+              key={a.builder.id}
+              className="relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6"
+              style={{ background: PANEL, borderColor: complete ? "#22c55e" : a.status === "in_progress" || toPush || recheck ? RED : LINE, borderStyle: complete ? "solid" : "dashed" }}
+            >
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
+                <span>FILE {String(n).padStart(2, "0")} · OPTIONAL</span>
+                <span style={{ color: complete ? GRN : locked ? DIM : RED }}>
+                  {complete ? "CLEARED" : locked ? "SEALED" : done || a.status === "in_progress" ? "ACTIVE" : "ANY TIME"}
+                </span>
+              </div>
+              <div>
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{`${n}.\u00a0${op.name}`}</h3>
+              </div>
+              <div className="relative pt-1">
+                <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: complete ? "#8b95a5" : "#c3cad6" }}>{op.objective}</p>
+                {complete && (
+                  <span className="absolute top-3 right-1 opacity-90">
+                    <Stamp color={GRN} rotate={-10} size={14} bg={PANEL}>
+                      OPERATION COMPLETE
+                    </Stamp>
+                  </span>
+                )}
+              </div>
+              <p style={{ margin: 0, ...MONO, fontSize: 11, letterSpacing: "0.08em", color: DIM }}>FOR OFFICES THAT BILL INSURANCE OR WANT BILLING HANDLED. NOT NEEDED FOR MISSION 02.</p>
+              <div className="mt-auto">
+                {locked ? (
+                  <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
+                    {(a.waitingOn ?? "Locked").toUpperCase()}
+                  </div>
+                ) : toPush ? (
+                  <a href={`${href}/card`} className="flex h-12 items-center justify-center rounded" style={{ background: RED, color: "#12060a", ...btn }}>
+                    PUSH TO TRELLO
+                  </a>
+                ) : recheck ? (
+                  <a href={href} className="flex h-12 items-center justify-center rounded" style={{ background: RED, color: "#12060a", ...btn }}>
+                    FINISH THE DEBRIEF
+                  </a>
+                ) : complete ? (
+                  <a href={`${href}/card`} className="flex h-12 items-center justify-center rounded" style={{ border: "1px solid #22c55e", color: GRN, ...btn }}>
+                    VIEW YOUR CARD
+                  </a>
+                ) : (
+                  <a href={href} className="flex h-12 items-center justify-center rounded" style={{ background: RED, color: "#12060a", ...btn }}>
+                    {a.status === "in_progress" ? "CONTINUE DEBRIEF" : "START DEBRIEF"}
+                  </a>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
 
