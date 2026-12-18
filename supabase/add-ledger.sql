@@ -1,11 +1,11 @@
--- 8. Ledger: optional billing operation (insurance, patient payments, personal injury). Shown after 7. Endgame,
+-- Ledger: optional billing operation (insurance, patient payments, personal injury). Shown after 7. Endgame,
 -- open any time, not part of Mission 01. Paste once in the Supabase SQL editor. Edit it later in Admin > Builders.
 
 alter table public.builders drop constraint if exists builders_kind_check;
 alter table public.builders add constraint builders_kind_check check (kind in ('card', 'planner', 'handbook', 'extra'));
 
 insert into public.builders (slug, name, card_title, label_color, label_name, default_list, unlock_order, kind, active)
-values ($q$ledger$q$, $q$HOW TO: Billing$q$, $q$8. HOW TO: Billing$q$, 'blue', $q$Billing$q$, $q$VFDA Review$q$, 8, 'extra', true)
+values ($q$ledger$q$, $q$HOW TO: Billing$q$, $q$HOW TO: Billing$q$, 'blue', $q$Billing$q$, $q$VFDA Review$q$, 8, 'extra', true)
 on conflict (slug) do nothing;
 
 insert into public.builder_versions (builder_id, version, blurb, welcome, scope, sections, system_prompt, note, source)
@@ -32,7 +32,7 @@ $q$[
 {"key": "personal-injury", "title": "Personal injury", "question": "If you take personal injury cases: what goes to the attorney or insurer (claim forms, notes, records), how often, how files are named and sent, and how you track liens or letters of protection. If you don't do PI, just say so and I'll skip it."},
 {"key": "reports-escalation", "title": "Reports and escalation", "question": "Last one: which billing reports do you want from your VA (daily, weekly, month-end), and what should the VA always bring to you or your biller instead of handling alone?"}
 ]$q$,
-$q$You build the office's Billing card (8. HOW TO: Billing). It's optional: the office chose to build it.
+$q$You build the office's Billing card (HOW TO: Billing). It's optional: the office chose to build it.
 
 Interview the doctor one question at a time, using the sections as an outline. Skip any section the office says it doesn't do (for example no personal injury, cash only), and mark it done. If the doctor uploaded a billing SOP or Trello card, follow document-first mode.
 

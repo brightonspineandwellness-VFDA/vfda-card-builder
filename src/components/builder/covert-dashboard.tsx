@@ -443,8 +443,7 @@ export function CovertDashboard({
             </li>
           );
         })}
-        {extras.map((a, k) => {
-          const n = core.length + k + 1;
+        {extras.map((a) => {
           const op = EXTRA_OPS[a.builder.slug] ?? { name: shortName(a.builder.name), phase: "OPTIONAL", objective: a.version?.blurb ?? "" };
           const locked = a.status === "locked";
           const done = a.status === "pushed";
@@ -460,14 +459,14 @@ export function CovertDashboard({
               style={{ background: PANEL, borderColor: complete ? "#22c55e" : a.status === "in_progress" || toPush || recheck ? RED : LINE, borderStyle: complete ? "solid" : "dashed" }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
-                <span>FILE {String(n).padStart(2, "0")} · OPTIONAL</span>
+                <span>OPTIONAL FILE</span>
                 <span style={{ color: complete ? GRN : locked ? DIM : RED }}>
                   {complete ? "CLEARED" : locked ? "SEALED" : done || a.status === "in_progress" ? "ACTIVE" : "COMING SOON"}
                 </span>
               </div>
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{`${n}.\u00a0${op.name}`}</h3>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
               </div>
               <div className="relative pt-1">
                 <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: complete ? "#8b95a5" : "#c3cad6" }}>{op.objective}</p>
