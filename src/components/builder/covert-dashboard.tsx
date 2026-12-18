@@ -547,8 +547,9 @@ export function CovertDashboard({
             weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
             open: s2Done,
             active: s2Done && !hired,
-            cleared: hired,
+            cleared: s2Done && hired,
             count: "",
+            lockedNote: "LOCKED UNTIL MISSION 02 IS COMPLETE",
           },
           {
             code: "FILE R-2 · TRAINING",
@@ -557,8 +558,9 @@ export function CovertDashboard({
             weeks: QUIZ_WEEKS.map((w) => ({ label: w.label.toUpperCase(), list: [] as Step[], quizWeek: w.week })),
             open: s2Done && hired,
             active: s2Done && hired && ob < QUIZ_WEEKS.length,
-            cleared: ob === QUIZ_WEEKS.length,
+            cleared: s2Done && hired && ob === QUIZ_WEEKS.length,
             count: ` ${ob}/${QUIZ_WEEKS.length}`,
+            lockedNote: s2Done ? "LOCKED UNTIL YOUR ASSET IS HIRED" : "LOCKED UNTIL MISSION 02 IS COMPLETE",
           },
         ].map((c) => {
           return (
@@ -566,15 +568,32 @@ export function CovertDashboard({
               key={c.code}
               aria-label={c.name}
               className="flex flex-col gap-3.5 rounded-md border p-7"
-              style={{ background: PANEL, borderColor: c.active ? RED : LINE, opacity: c.open || c.cleared ? 1 : 0.8 }}
+              style={{ background: PANEL, borderColor: c.active ? RED : c.cleared ? "#22c55e" : LINE }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>{c.code}</span>
                 <span style={{ color: c.cleared ? GRN : c.active ? RED : DIM }}>{c.cleared ? "CLEARED" : c.active ? `ACTIVE${c.count}` : "SEALED"}</span>
               </div>
-              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05 }}>{c.name}</h3>
+              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, color: c.open ? "#e6e9ee" : "#5f6876" }}>{c.name}</h3>
               <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>{c.desc}</p>
-              {c.weeks.map((w) => (
+              {!c.open && (
+                <>
+                  <div aria-hidden="true" className="relative flex flex-col gap-2.5 pt-1">
+                    {[88, 70, 80].map((w, k) => (
+                      <div key={k} style={{ height: 14, width: `${w}%`, background: "#262d38" }} />
+                    ))}
+                    <span className="absolute top-3 right-1 opacity-85">
+                      <Stamp color={RED} rotate={-10} size={14}>
+                        CLASSIFIED
+                      </Stamp>
+                    </span>
+                  </div>
+                  <div className="mt-auto flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
+                    {c.lockedNote}
+                  </div>
+                </>
+              )}
+              {c.open && c.weeks.map((w) => (
                 <div key={w.label || "steps"} className="flex flex-col">
                   {w.label && <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#f87171", marginTop: 4 }}>{w.label}</div>}
                   {w.list.map((s) => {
@@ -589,101 +608,6 @@ export function CovertDashboard({
           );
         })}
       </div>
-
-      {(
-        <>
-          <div className="mt-20 mb-3.5 border-t pt-7" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74", borderColor: LINE }}>
-            SPECIAL EQUIPMENT · AVAILABLE ANY TIME
-          </div>
-          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-        {/* The Lab: the custom SOP builder(s) */}
-        {labs.map((a, j) => {
-          const locked = a.status === "locked";
-          return (
-            <li key={a.builder.id} className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
-              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
-                <span>EQUIPMENT 0{j + 1}</span>
-                <span>{locked ? "SEALED" : "OPEN"}</span>
-              </div>
-              <div>
-                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>SPECIAL EQUIPMENT</div>
-                <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>The Lab</h3>
-              </div>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Only your office does it. Now your asset can too.</p>
-              <div className="mt-auto flex flex-col gap-2.5">
-                {locked ? (
-                  <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
-                    {(a.waitingOn ?? "Locked").toUpperCase()}
-                  </div>
-                ) : (
-                  <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
-                    <button
-                      type="submit"
-                      className="h-12 w-full cursor-pointer rounded border-0"
-                      style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
-                    >
-                      REQUEST NEW GEAR
-                    </button>
-                  </form>
-                )}
-                {!locked && (
-                  <a href={`${base}/b/${a.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
-                    Open my kit
-                  </a>
-                )}
-              </div>
-            </li>
-          );
-        })}
-        {/* Standing Orders: the employee handbook builder (supabase/add-standing-orders.sql). */}
-        <li className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
-          <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
-            <span>EQUIPMENT 0{labs.length + 1}</span>
-            <span>{handbook?.status === "locked" ? "SEALED" : handbook?.status === "pushed" ? "ON FILE" : "OPEN"}</span>
-          </div>
-          <div>
-            <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>EMPLOYEE HANDBOOK</div>
-            <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>Standing Orders</h3>
-          </div>
-          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Start from field-tested examples. Finish with a handbook that is all yours.</p>
-          <div className="mt-auto flex flex-col gap-2.5">
-            {handbook && handbook.status !== "locked" ? (
-              <>
-                <a
-                  href={`${base}/b/${handbook.builder.slug}`}
-                  className="flex h-12 items-center justify-center rounded no-underline"
-                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
-                >
-                  {handbook.status === "pushed" ? "UPDATE YOUR HANDBOOK" : handbook.status === "in_progress" ? "CONTINUE YOUR HANDBOOK" : "BUILD YOUR HANDBOOK"}
-                </a>
-                {handbook.interview?.card && (
-                  <a href={`${base}/b/${handbook.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
-                    View my drafts
-                  </a>
-                )}
-              </>
-            ) : handbook ? (
-              <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
-                {(handbook.waitingOn ?? "Locked").toUpperCase()}
-              </div>
-            ) : (
-              <details>
-                <summary
-                  className="flex h-12 cursor-pointer list-none items-center justify-center rounded [&::-webkit-details-marker]:hidden"
-                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
-                >
-                  BUILD YOUR HANDBOOK
-                </summary>
-                <p className="mt-2.5 text-center" style={{ fontSize: 14, color: "#c3cad6" }}>
-                  VFDA is loading the field-tested examples. Your handbook builder opens here soon.
-                </p>
-              </details>
-            )}
-          </div>
-        </li>
-          </ul>
-        </>
-      )}
 
       {/* Monthly ops: the bonus planners */}
       {planners.length > 0 && (
@@ -776,6 +700,101 @@ export function CovertDashboard({
                 </li>
               );
             })}
+          </ul>
+        </>
+      )}
+
+      {(
+        <>
+          <div className="mt-20 mb-3.5 border-t pt-7" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fdba74", borderColor: LINE }}>
+            SPECIAL EQUIPMENT · AVAILABLE ANY TIME
+          </div>
+          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+        {/* The Lab: the custom SOP builder(s) */}
+        {labs.map((a, j) => {
+          const locked = a.status === "locked";
+          return (
+            <li key={a.builder.id} className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
+              <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
+                <span>EQUIPMENT 0{j + 1}</span>
+                <span>{locked ? "SEALED" : "OPEN"}</span>
+              </div>
+              <div>
+                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>SPECIAL EQUIPMENT</div>
+                <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>The Lab</h3>
+              </div>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Only your office does it. Now your asset can too.</p>
+              <div className="mt-auto flex flex-col gap-2.5">
+                {locked ? (
+                  <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
+                    {(a.waitingOn ?? "Locked").toUpperCase()}
+                  </div>
+                ) : (
+                  <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
+                    <button
+                      type="submit"
+                      className="h-12 w-full cursor-pointer rounded border-0"
+                      style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                    >
+                      REQUEST NEW GEAR
+                    </button>
+                  </form>
+                )}
+                {!locked && (
+                  <a href={`${base}/b/${a.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                    Open my kit
+                  </a>
+                )}
+              </div>
+            </li>
+          );
+        })}
+        {/* Standing Orders: the employee handbook builder (supabase/add-standing-orders.sql). */}
+        <li className="flex min-h-[300px] flex-col gap-3.5 rounded-md border p-6" style={{ background: "#14100c", borderColor: "#f97316" }}>
+          <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: "#fdba74" }}>
+            <span>EQUIPMENT 0{labs.length + 1}</span>
+            <span>{handbook?.status === "locked" ? "SEALED" : handbook?.status === "pushed" ? "ON FILE" : "OPEN"}</span>
+          </div>
+          <div>
+            <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>EMPLOYEE HANDBOOK</div>
+            <h3 style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, color: "#fb923c" }}>Standing Orders</h3>
+          </div>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#c3cad6" }}>Start from field-tested examples. Finish with a handbook that is all yours.</p>
+          <div className="mt-auto flex flex-col gap-2.5">
+            {handbook && handbook.status !== "locked" ? (
+              <>
+                <a
+                  href={`${base}/b/${handbook.builder.slug}`}
+                  className="flex h-12 items-center justify-center rounded no-underline"
+                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                >
+                  {handbook.status === "pushed" ? "UPDATE YOUR HANDBOOK" : handbook.status === "in_progress" ? "CONTINUE YOUR HANDBOOK" : "BUILD YOUR HANDBOOK"}
+                </a>
+                {handbook.interview?.card && (
+                  <a href={`${base}/b/${handbook.builder.slug}`} className="text-center underline hover:text-[#fca5a5]" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                    View my drafts
+                  </a>
+                )}
+              </>
+            ) : handbook ? (
+              <div className="rounded px-3 py-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12 }}>
+                {(handbook.waitingOn ?? "Locked").toUpperCase()}
+              </div>
+            ) : (
+              <details>
+                <summary
+                  className="flex h-12 cursor-pointer list-none items-center justify-center rounded [&::-webkit-details-marker]:hidden"
+                  style={{ background: "#f97316", color: "#140a02", ...MONO, fontSize: 14, fontWeight: 600, letterSpacing: "0.08em" }}
+                >
+                  BUILD YOUR HANDBOOK
+                </summary>
+                <p className="mt-2.5 text-center" style={{ fontSize: 14, color: "#c3cad6" }}>
+                  VFDA is loading the field-tested examples. Your handbook builder opens here soon.
+                </p>
+              </details>
+            )}
+          </div>
+        </li>
           </ul>
         </>
       )}
