@@ -717,6 +717,26 @@ export function CovertDashboard({
         return (
           <>
             <SectionHead kicker="BONUS · RELEASED MONTHLY" title="Monthly ops" plainNote note="It starts with a 30-day handoff. Then a new op drops every month, and every op you unlock keeps running." />
+            {/* Collapsed by default; opens on its own while the Shadow is running so it's easy to find. */}
+            <details className="group" open={shadowOpen && !shadowDone}>
+              <summary
+                className="mb-5 flex cursor-pointer list-none items-center justify-between gap-3 rounded px-4 py-3 [&::-webkit-details-marker]:hidden"
+                style={{ border: `1px solid ${LINE}`, background: PANEL, ...MONO, fontSize: 13, letterSpacing: "0.14em", color: "#c3cad6" }}
+              >
+                <span>
+                  <span aria-hidden="true" className="mr-2 inline-block group-open:hidden" style={{ color: "#f87171" }}>
+                    ▸
+                  </span>
+                  <span aria-hidden="true" className="mr-2 hidden group-open:inline-block" style={{ color: "#f87171" }}>
+                    ▾
+                  </span>
+                  STANDING INTEL · RELEASE SCHEDULE · SEASONAL OPS
+                </span>
+                <span style={{ color: DIM }}>
+                  <span className="group-open:hidden">SHOW</span>
+                  <span className="hidden group-open:inline">HIDE</span>
+                </span>
+              </summary>
 
             <div className="mb-3.5 flex items-center gap-2.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: GRN }}>
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: GRN, boxShadow: `0 0 10px ${GRN}` }} />
@@ -852,6 +872,7 @@ export function CovertDashboard({
                 </li>
               ))}
             </ul>
+            </details>
           </>
         );
       })()}
