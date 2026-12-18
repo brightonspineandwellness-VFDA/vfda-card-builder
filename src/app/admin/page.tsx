@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ActionForm } from "@/components/admin/forms";
+import { ActionButton, ActionForm } from "@/components/admin/forms";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { ButtonLink, Card, EmptyState, Field, linkClass, Notice, PageHeader, StatusBadge, Table, td, tdNum, th, thNum } from "@/components/ui";
 import { createClinic } from "@/lib/admin-actions";
+import { sendSopReviewUpdates } from "@/lib/interview-actions";
 import { requireRole } from "@/lib/auth";
 import { listBuilders } from "@/lib/builders";
 import { emailConfigured } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/server";
 import { trelloConfigured, whoAmI } from "@/lib/trello";
+
+// The SOP review catch-up runs AI turns for many interviews.
+export const maxDuration = 300;
 
 export default function AdminPage() {
   return (
@@ -44,7 +48,12 @@ async function AdminHome() {
       <PageHeader
         title="Clinics"
         description="Add clinics, link their Trello boards and control which builders each doctor can open."
-        actions={<ButtonLink href="/admin/builders">Builders &amp; knowledge base</ButtonLink>}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionButton action={sendSopReviewUpdates}>Send SOP review update</ActionButton>
+            <ButtonLink href="/admin/builders">Builders &amp; knowledge base</ButtonLink>
+          </div>
+        }
       />
       {(!trelloConfigured() || !emailConfigured()) && (
         <Notice tone="warning" title="Setup not finished">

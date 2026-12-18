@@ -521,3 +521,82 @@ export async function pushSealedAction(slug: string, back: string, clinicId?: st
   revalidatePath(back);
   redirect(`${back}?push=${p.ok ? "done" : "failed"}`);
 }
+
+// One-time catch-up (admin): interviews already under way that have the doctor's own SOP uploaded switch to
+// document-first mode. The builder posts a short update note, then its first batch of clarifying questions.
+// Each interview gets it once (a message of kind "update"); click again to continue if some are left.
+const UPDATE_NOTE =
+  "Quick update from VFDA: since you've already uploaded your SOP, I've gone through it and from here on I'll only ask clarifying questions about what it doesn't already cover. Your SOP stays the base of your card.";
+
+export async function sendSopReviewUpdates(): Promise<{ ok: boolean; message: string }> {
+  const user = await getCurrentUser();
+  if (user?.role !== "vfda_admin") return { ok: false, message: "Not allowed." };
+  const db = createAdminClient();
+  const { data: rows, error } = await db
+    .from("interviews")
+    .select("id, clinic_id, builder_id, seq, status, messages, sections_done, sop_name, sop_text, builders!inner(slug, repeatable, kind)")
+    .eq("status", "in_progress")
+    .not("sop_text", "is", null);
+  if (error) return { ok: false, message: error.message };
+  type Row = Interview & { builders: { slug: string; repeatable: boolean; kind: string } };
+  const todo = ((rows ?? []) as unknown as Row[]).filter(
+    (r) => r.builders.kind === "card" && (r.sop_text ?? "").trim().length > 50 && !r.messages.some((m) => m.kind === "update"),
+  );
+  const started = Date.now();
+  let updated = 0;
+  const failed: string[] = [];
+  const access = new Map<string, Awaited<ReturnType<typeof loadClinicAccess>>>();
+  const one = async (r: Row) => {
+    try {
+      if (!access.has(r.clinic_id)) access.set(r.clinic_id, await loadClinicAccess(db, r.clinic_id));
+      const loaded = access.get(r.clinic_id);
+      if (!loaded) return;
+      const entry = resolveEntry(loaded.access, r.builders.repeatable ? sopKey(r.builders.slug, r.seq) : r.builders.slug);
+      if (!entry?.version) return;
+      const ctx: Ctx = {
+        db,
+        userId: user.id,
+        userName: user.fullName || user.email,
+        isAdmin: true,
+        clinicId: r.clinic_id,
+        clinicName: loaded.clinic.name,
+        entry,
+        others: loaded.access.filter((a) => a.builder.id !== entry.builder.id),
+        all: loaded.access,
+        deadDrop: await loadDeadDrop(db, r.clinic_id),
+      };
+      const sop = withDeadDrop({ name: r.sop_name, text: r.sop_text }, ctx.deadDrop);
+      const turn = await interviewTurn({
+        builder: entry.builder,
+        version: entry.version,
+        others: ctx.others.map((o) => ({ name: o.builder.name, scope: o.version?.scope ?? "" })),
+        knowledge: await getKnowledge(db, entry.builder.id),
+        practice: practiceOf(ctx),
+        sopName: sop.name,
+        sopText: sop.text,
+        sectionsDone: r.sections_done,
+        messages: [
+          ...r.messages,
+          {
+            role: "user",
+            at: now(),
+            text: "[VFDA app note, not from the doctor] This interview now uses document-first mode. Re-read the uploaded SOP and the transcript. Mark every section the SOP or earlier answers already cover as done. Reply with only your first batch of up to 3 numbered clarifying questions about what's still missing or unclear (no greeting, no update note: the app adds one). Don't repeat anything already answered. If nothing essential is missing, say the card is ready and give the three steps.",
+          },
+        ],
+      });
+      const next: Message[] = [...r.messages, { role: "assistant", text: `${UPDATE_NOTE}\n\n${turn.reply}`, at: now(), kind: "update" }];
+      await save(db, r.id, { messages: next, sections_done: Array.from(new Set([...r.sections_done, ...turn.sections_done])) });
+      updated++;
+    } catch (e) {
+      console.error("sendSopReviewUpdates:", r.id, aiErrorMessage(e));
+      failed.push(r.id.slice(0, 8));
+    }
+  };
+  // Three at a time; stop starting new ones near the 5-minute limit (click again for the rest).
+  for (let i = 0; i < todo.length && Date.now() - started < 200_000; i += 3) await Promise.all(todo.slice(i, i + 3).map(one));
+  const left = todo.length - updated - failed.length;
+  return {
+    ok: failed.length === 0,
+    message: `Updated ${updated} interview${updated === 1 ? "" : "s"} with an uploaded SOP.${left > 0 ? ` ${left} left: click again.` : ""}${failed.length ? ` ${failed.length} failed (try again).` : ""}`,
+  };
+}
