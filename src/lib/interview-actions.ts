@@ -580,7 +580,7 @@ export async function sendSopReviewUpdates(): Promise<{ ok: boolean; message: st
   if (error) return { ok: false, message: error.message };
   type Row = Interview & { builders: { slug: string; repeatable: boolean; kind: string } };
   const todo = ((rows ?? []) as unknown as Row[]).filter(
-    (r) => r.builders.kind === "card" && (r.sop_text ?? "").trim().length > 50 && !r.messages.some((m) => m.kind === "update"),
+    (r) => (r.builders.kind === "card" || r.builders.kind === "extra") && (r.sop_text ?? "").trim().length > 50 && !r.messages.some((m) => m.kind === "update"),
   );
   const started = Date.now();
   let updated = 0;

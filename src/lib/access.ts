@@ -18,7 +18,7 @@ import "server-only";
 // but stay locked in either mode until VFDA opens them for the clinic.
 
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
-import { getClinic, getInterviews, getOverrides, getVersions, isCore, isHandbook, isPlanner, listBuilders } from "@/lib/builders";
+import { getClinic, getInterviews, getOverrides, getVersions, isCore, isExtra, isHandbook, isPlanner, listBuilders } from "@/lib/builders";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
 
@@ -88,8 +88,8 @@ export function computeAccess(
       };
     }
     const interview = byBuilder.get(builder.id) ?? null;
-    if (isHandbook(builder)) {
-      // Standing Orders: one handbook per office, open unless VFDA locks it.
+    if (isHandbook(builder) || isExtra(builder)) {
+      // Standing Orders and optional operations (8. Ledger): one per office, open any time unless VFDA locks it.
       const open = override !== "locked";
       const started = !!interview && (interview.status === "pushed" || interview.messages.some((m) => m.role === "user"));
       const status: CardStatus = !open ? "locked" : interview?.status === "pushed" ? "pushed" : started ? "in_progress" : "open";
