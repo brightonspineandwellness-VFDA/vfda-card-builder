@@ -682,100 +682,178 @@ export function CovertDashboard({
         })}
       </div>
 
-      {/* Monthly ops: the bonus planners */}
-      {planners.length > 0 && (
-        <>
-          <SectionHead
-            kicker="BONUS · RELEASED MONTHLY"
-            title="Monthly ops"
-            note="It starts with a 30-day handoff. Then a new op each month, delivered as a plan your asset runs."
-          />
-          <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
-            <li className="flex min-h-[240px] flex-col gap-3 rounded-md p-6" style={{ background: PANEL, border: "1px solid #22c55e" }}>
-              <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>OP · HANDOFF</div>
-              <h3 style={{ ...OSW, fontWeight: 700, fontSize: 40, lineHeight: 1.05 }}>Shadow</h3>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>
-                Your first 30 days live. We hand off, then shadow: your asset is tested in the field until they are solid.
-              </p>
-              <div className="mt-auto flex flex-col gap-2">
-                {shadowOpen ? (
-                  <a
-                    href={`${base}/shadow`}
-                    className="flex h-12 items-center justify-center rounded no-underline"
-                    style={shadowDone ? { border: "1px solid #22c55e", color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" } : { background: "#22c55e", color: "#04140a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" }}
-                  >
-                    {shadowDone ? "SHADOW COMPLETE ✓" : shadowPassed ? "CONTINUE SHADOW" : "OPEN SHADOW"}
-                  </a>
-                ) : null}
-                <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>
-                  {shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DRILLS PASSED` : "STARTS WHEN FIELD TRAINING IS DONE"}
-                </div>
-              </div>
-              <span className="self-start">
-                <Stamp color={GRN} rotate={-6} size={11}>
-                  {shadowDone ? "CLEARED" : "DAYS 1-30"}
-                </Stamp>
-              </span>
-            </li>
-            {planners.map((a) => {
-              const locked = a.status === "locked";
-              const b = BONUS[a.builder.slug];
-              const latest = [...a.sops].sort((x, y) => y.seq - x.seq)[0];
-              const name = b?.name ?? a.builder.name.replace(/^VFDA\s+/i, "").replace(/:.*$/, "");
-              return (
-                <li
-                  key={a.builder.id}
-                  className="relative flex min-h-[240px] flex-col gap-3 overflow-hidden rounded-md p-6"
-                  style={{ background: locked ? "#0b0e12" : PANEL, border: locked ? "1px dashed #2a313c" : `1px solid ${LINE}` }}
-                >
-                  <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>OP · {b?.role ?? a.builder.label_name.toUpperCase()}</div>
-                  <h3 style={{ ...OSW, fontWeight: 700, fontSize: 40, lineHeight: 1.05 }}>{name}</h3>
-                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>{b?.power ?? a.version?.blurb}</p>
-                  <div className="mt-auto flex flex-col gap-2">
-                    {locked ? (
-                      <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.08em", color: DIM }}>RELEASED BY VFDA FOR YOUR OFFICE</div>
-                    ) : (
-                      <>
-                        {latest && latest.status !== "pushed" ? (
-                          <a
-                            href={`${base}/b/${sopKey(a.builder.slug, latest.seq)}`}
-                            className="flex h-12 items-center justify-center rounded"
-                            style={{ background: RED, color: "#12060a", ...MONO, fontSize: 13, fontWeight: 600, letterSpacing: "0.08em" }}
-                          >
-                            CONTINUE {sopTitle(latest, "Plan").toUpperCase()}
-                          </a>
-                        ) : (
-                          <form action={startSopAction.bind(null, a.builder.slug, clinicId, base)}>
-                            <button
-                              type="submit"
-                              className="h-12 w-full cursor-pointer rounded border-0"
-                              style={{ background: RED, color: "#12060a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.04em" }}
-                            >
-                              START THIS MONTH&apos;S OP
-                            </button>
-                          </form>
-                        )}
-                        {a.sops.length > 0 && (
-                          <a href={`${base}/b/${a.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
-                            View my saved plans ({a.sops.length})
-                          </a>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {locked && (
-                    <span aria-hidden="true" className="self-start" style={{ marginTop: 2 }}>
-                      <Stamp color="#f87171" rotate={-6} size={11}>
-                        CLASSIFIED
-                      </Stamp>
+      {/* Monthly ops (Dr. Matt's canvas design): standing intel, the year-one release schedule, seasonal ops.
+          Display only for now, except Shadow and the planners VFDA has released for this office. */}
+      {(() => {
+        const plannerBy = new Map(planners.map((a) => [a.builder.slug, a]));
+        const SCHEDULE: { name: string; role: string; power: string; slug?: string }[] = [
+          { name: "Shadow", role: "HANDOFF", power: "Your first 30 days live. We hand off, then shadow: your asset is tested in the field until they are solid." },
+          { name: "Cold Case", role: "REACTIVATION", power: "Patients who drifted away, found and brought back in." },
+          { name: "Money Trail", role: "COLLECTIONS", power: "Unpaid balances and stuck claims, tracked down every month." },
+          { name: "Intercept", role: "NEW LEADS", power: "Every new lead and missed call followed up before it goes cold." },
+          { name: "Full Term", role: "CARE PLANS", power: "Patients who start a care plan, finish it." },
+          { name: "Inner Circle", role: "REFERRALS", power: BONUS.kova.power, slug: "kova" },
+          { name: "Beacon", role: "GOOGLE", power: BONUS.beacon.power, slug: "beacon" },
+          { name: "Ground Game", role: "SOCIAL", power: BONUS.flux.power, slug: "flux" },
+          { name: "Dispatch", role: "PATIENT EMAIL", power: "One message a month that keeps your office top of mind." },
+          { name: "Alliance", role: "REFERRAL PARTNERS", power: BONUS.axel.power, slug: "axel" },
+          { name: "Embassy", role: "COMMUNITY", power: "Puts your office in front of local employers and groups." },
+          { name: "Rally Point", role: "EVENTS", power: "An in-office event that brings patients and their friends through the door." },
+        ];
+        const months = SCHEDULE.map((m, i) => {
+          const planner = m.slug ? plannerBy.get(m.slug) : undefined;
+          const on = i === 0 ? shadowOpen : !!planner && planner.status !== "locked";
+          return { ...m, i, planner, on };
+        });
+        const nextIdx = months.findIndex((m) => !m.on);
+        const running = months.filter((m) => m.on).length;
+        const STANDING = [
+          { name: "Sitrep", role: "MONTHLY REPORT", power: "Your numbers on one page, every month: visits, new patients, collections, no-shows.", from: 2, freq: "MONTHLY" },
+          { name: "Internal Affairs", role: "QUALITY CHECK", power: "Your asset's work audited and scored, with what to fix.", from: 3, freq: "MONTHLY" },
+          { name: "Live Fire", role: "2 TRAININGS A MONTH", power: "Two new trainings a month, built from your own Lab manuals, so your asset drills on how your office runs.", from: 4, freq: "2X MONTHLY" },
+        ];
+        const tag = { ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM } as CSSProperties;
+        return (
+          <>
+            <SectionHead kicker="BONUS · RELEASED MONTHLY" title="Monthly ops" plainNote note="It starts with a 30-day handoff. Then a new op drops every month, and every op you unlock keeps running." />
+
+            <div className="mb-3.5 flex items-center gap-2.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: GRN }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: GRN, boxShadow: `0 0 10px ${GRN}` }} />
+              STANDING INTEL · DELIVERED EVERY MONTH
+            </div>
+            <ul className="mb-12 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+              {STANDING.map((st, i) => (
+                <li key={st.name} className="relative flex min-h-[230px] flex-col gap-3 overflow-hidden rounded-md px-6 pt-[26px] pb-[22px]" style={{ background: PANEL, border: "1px dashed #2a313c" }}>
+                  <div aria-hidden="true" className="absolute inset-x-0 top-0" style={{ height: 3, background: "#2a313c" }} />
+                  <div className="flex items-center justify-between gap-3" style={tag}>
+                    <span>
+                      FEED 0{i + 1} · {st.role}
                     </span>
-                  )}
+                    <span style={{ border: `1px solid ${DIM}`, padding: "2px 8px", whiteSpace: "nowrap" }}>FROM MONTH 0{st.from}</span>
+                  </div>
+                  <h3 style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, color: "#c3cad6" }}>{st.name}</h3>
+                  <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>{st.power}</p>
+                  <div className="mt-auto flex justify-between border-t pt-3" style={{ ...MONO, fontSize: 11, letterSpacing: "0.12em", color: DIM, borderColor: LINE }}>
+                    <span>FREQ · {st.freq}</span>
+                    <span>CHANNEL · SLACK</span>
+                  </div>
                 </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
+              ))}
+            </ul>
+
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em" }}>
+              <span style={{ color: "#f87171" }}>RELEASE SCHEDULE · YEAR ONE</span>
+              <span style={{ color: DIM }}>{running ? `${running} OF 12 OPS RUNNING` : "STARTS AT HANDOFF"}</span>
+            </div>
+            <div aria-hidden="true" className="mb-[22px] grid gap-1 [grid-template-columns:repeat(12,minmax(0,1fr))]">
+              {months.map((m) => (
+                <div key={m.name} className="flex flex-col gap-1.5">
+                  <div style={{ height: 8, background: m.on ? "#22c55e" : m.i === nextIdx ? RED : LINE }} />
+                  <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: m.on ? GRN : m.i === nextIdx ? "#f87171" : "#5f6876" }}>M{String(m.i + 1).padStart(2, "0")}</div>
+                </div>
+              ))}
+            </div>
+            <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
+              {months.map((m) => {
+                const next = m.i === nextIdx;
+                const open = m.on || next;
+                const latest = m.planner ? [...m.planner.sops].sort((x, y) => y.seq - x.seq)[0] : undefined;
+                return (
+                  <li
+                    key={m.name}
+                    className="relative flex min-h-[250px] flex-col gap-3 overflow-hidden rounded-md px-6 py-[22px]"
+                    style={{ background: m.on ? PANEL : "#0b0e12", border: `1px ${open ? "solid" : "dashed"} ${m.on ? "#22c55e" : next ? RED : "#2a313c"}` }}
+                  >
+                    <div className="flex items-baseline justify-between gap-2" style={tag}>
+                      <span>MONTH {String(m.i + 1).padStart(2, "0")}</span>
+                      <span style={{ color: m.on ? GRN : "#f87171" }}>
+                        {m.on ? (m.i === 0 ? (shadowDone ? "CLEARED" : "DAYS 1-30") : "ACTIVE") : next ? "NEXT DROP" : "CLASSIFIED"}
+                      </span>
+                    </div>
+                    <div>
+                      <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.16em", color: DIM }}>{m.role}</div>
+                      <h3 className="mt-0.5" style={{ ...OSW, fontWeight: 700, fontSize: 36, lineHeight: 1.05, color: open ? "#e6e9ee" : "#5f6876" }}>
+                        {m.name}
+                      </h3>
+                    </div>
+                    {open ? (
+                      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>{m.power}</p>
+                    ) : (
+                      <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
+                        <div style={{ height: 12, width: "88%", background: LINE }} />
+                        <div style={{ height: 12, width: "62%", background: LINE }} />
+                        <span className="absolute top-0 right-1 opacity-80">
+                          <Stamp color={RED} rotate={-10} size={12}>
+                            CLASSIFIED
+                          </Stamp>
+                        </span>
+                      </div>
+                    )}
+                    <div className="mt-auto flex flex-col gap-2">
+                      {m.i === 0 && shadowOpen && (
+                        <a
+                          href={`${base}/shadow`}
+                          className="flex h-11 items-center justify-center rounded no-underline"
+                          style={shadowDone ? { border: "1px solid #22c55e", color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" } : { background: "#22c55e", color: "#04140a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" }}
+                        >
+                          {shadowDone ? "SHADOW COMPLETE ✓" : shadowPassed ? "CONTINUE SHADOW" : "OPEN SHADOW"}
+                        </a>
+                      )}
+                      {m.planner && m.on && (
+                        <>
+                          {latest && latest.status !== "pushed" ? (
+                            <a
+                              href={`${base}/b/${sopKey(m.planner.builder.slug, latest.seq)}`}
+                              className="flex h-11 items-center justify-center rounded"
+                              style={{ background: RED, color: "#12060a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em" }}
+                            >
+                              CONTINUE {sopTitle(latest, "Plan").toUpperCase()}
+                            </a>
+                          ) : (
+                            <form action={startSopAction.bind(null, m.planner.builder.slug, clinicId, base)}>
+                              <button type="submit" className="h-11 w-full cursor-pointer rounded border-0" style={{ background: RED, color: "#12060a", ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.04em" }}>
+                                START THIS MONTH&apos;S OP
+                              </button>
+                            </form>
+                          )}
+                          {m.planner.sops.length > 0 && (
+                            <a href={`${base}/b/${m.planner.builder.slug}`} className="text-center hover:underline" style={{ fontSize: 14, fontWeight: 500, color: "#f87171" }}>
+                              View my saved plans ({m.planner.sops.length})
+                            </a>
+                          )}
+                        </>
+                      )}
+                      <div className="border-t pt-3" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", borderColor: LINE, color: m.on ? GRN : next ? "#f87171" : DIM }}>
+                        {m.on ? (m.i === 0 ? (shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DRILLS PASSED` : "STARTS AT HANDOFF") : "RUNNING EVERY MONTH") : m.i === 0 ? "STARTS WHEN FIELD TRAINING IS DONE" : next ? "DROPS NEXT MONTH" : "RELEASED BY VFDA FOR YOUR OFFICE"}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-7" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: "#fbbf24" }}>
+              SEASONAL OPS · RECURRING
+            </div>
+            <ul className="mt-3.5 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
+              {[
+                { name: "Clearance Check", note: "Every patient's insurance re-verified before benefits reset.", when: "EVERY JANUARY" },
+                { name: "The Vault", note: "Your playbook reviewed and updated, card by card.", when: "EVERY QUARTER" },
+              ].map((x) => (
+                <li key={x.name} className="flex items-center justify-between gap-4 rounded-md px-6 py-5" style={{ background: PANEL, border: "1px dashed #3a4350" }}>
+                  <div>
+                    <h3 style={{ ...OSW, fontWeight: 700, fontSize: 26, lineHeight: 1.1 }}>{x.name}</h3>
+                    <p style={{ margin: "4px 0 0", fontSize: 15, color: "#aab3c2" }}>{x.note}</p>
+                  </div>
+                  <span className="shrink-0" style={{ ...MONO, fontWeight: 600, fontSize: 12, letterSpacing: "0.12em", color: "#fbbf24", border: "2px solid #fbbf24", padding: "6px 10px" }}>
+                    {x.when}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        );
+      })()}
 
       {(
         <>
