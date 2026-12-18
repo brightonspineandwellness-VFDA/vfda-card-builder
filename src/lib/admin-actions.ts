@@ -21,6 +21,7 @@ import { extractText } from "@/lib/extract";
 import { inviteDoctor, loadDoctors, removeDoctor, resendLink, type InviteResult } from "@/lib/people";
 import { inactivityMessage, quietSpell } from "@/lib/inactivity";
 import { dmVfda } from "@/lib/notify";
+import { DEMO_M1, DEMO_QUIZ_KEY, SHADOW_KEYS, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 import { boardRef, getBoard, trelloConfigured, whoAmI } from "@/lib/trello";
 
@@ -424,4 +425,28 @@ export async function sendInactivityTest(clinicId: string): Promise<FormState> {
   const { last, days } = quietSpell(doctors, clinic.created_at);
   const how = await dmVfda(inactivityMessage(clinic, doctors, days, last, true));
   return { ok: !how.startsWith("Not sent") && !how.startsWith("Private messages failed"), message: how };
+}
+
+// Training demo controls (clinic page). Each step clears the next mission so VFDA can walk through how the
+// missions open. Reset puts the office back exactly as its real progress is.
+export async function demoStep(clinicId: string, step: "m1" | "m2" | "m3" | "reset"): Promise<Result> {
+  const a = await admin();
+  if (!a || !UUID.test(clinicId)) return fail("Not allowed.");
+  const keys =
+    step === "m1" ? [DEMO_M1] : step === "m2" ? [DEMO_M1, ...STAGE2_KEYS] : step === "m3" ? [DEMO_M1, ...STAGE2_KEYS, ...STAGE3_KEYS, DEMO_QUIZ_KEY] : [];
+  if (step === "reset") {
+    const { error } = await a.db
+      .from("clinic_steps")
+      .delete()
+      .eq("clinic_id", clinicId)
+      .in("step_key", [DEMO_M1, DEMO_QUIZ_KEY, ...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);
+    if (error) return fail(error.message);
+  } else {
+    const { error } = await a.db
+      .from("clinic_steps")
+      .upsert(keys.map((k) => ({ clinic_id: clinicId, step_key: k, done_by: a.userId })), { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
+    if (error) return fail(error.message);
+  }
+  refresh();
+  return okd;
 }

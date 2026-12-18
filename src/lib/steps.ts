@@ -134,3 +134,9 @@ export async function isSealed(db: Db, clinicId: string, slug: string): Promise<
   const { data, error } = await db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).eq("step_key", sealedKey(slug)).maybeSingle();
   return !error && !!data;
 }
+
+// Training demo (VFDA admin, from the clinic page): "demo-m1" treats all seven operations as cleared, so VFDA can
+// show the missions opening one after another without building every card. Mission 02/03 use their normal ticks,
+// and "demo-quizzes" fills field training (quiz-app.ts), which opens the Shadow.
+export const DEMO_M1 = "demo-m1";
+export const DEMO_QUIZ_KEY = "demo-quizzes";
