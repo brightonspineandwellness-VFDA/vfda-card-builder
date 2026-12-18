@@ -702,7 +702,8 @@ export function CovertDashboard({
         ];
         const months = SCHEDULE.map((m, i) => {
           const planner = m.slug ? plannerBy.get(m.slug) : undefined;
-          const on = i === 0 ? shadowOpen : !!planner && planner.status !== "locked";
+          // Nothing released for now: only Shadow (the handoff) opens, when field training is done.
+          const on = i === 0 ? shadowOpen : false;
           return { ...m, i, planner, on };
         });
         const nextIdx = months.findIndex((m) => !m.on);
