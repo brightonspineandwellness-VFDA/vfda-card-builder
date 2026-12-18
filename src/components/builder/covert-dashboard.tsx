@@ -210,7 +210,7 @@ export function CovertDashboard({
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
-    stageNum === 1 ? `Operation ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
+    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
   const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
 
   const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
@@ -339,8 +339,8 @@ export function CovertDashboard({
           const recheck = done && !complete && needsCheck.has(a.builder.slug);
           const toPush = done && !complete && !recheck && needsPush.has(a.builder.slug);
           const live = a.status === "in_progress" || (a.status === "open" && i === nextCore) || (done && !complete);
-          const nextOp = i + 1 < core.length ? { name: opOf(core[i + 1], i + 1).name.toUpperCase(), href: `${base}/b/${core[i + 1].builder.slug}` } : null;
-          const prev = i > 0 ? opOf(core[i - 1], i - 1).name.toUpperCase() : "";
+          const nextOp = i + 1 < core.length ? { name: `${i + 2}. ${opOf(core[i + 1], i + 1).name.toUpperCase()}`, href: `${base}/b/${core[i + 1].builder.slug}` } : null;
+          const prev = i > 0 ? `${i}. ${opOf(core[i - 1], i - 1).name.toUpperCase()}` : "";
           const href = `${base}/b/${a.builder.slug}`;
           return (
             <li
@@ -360,7 +360,7 @@ export function CovertDashboard({
 
               <div>
                 <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.16em", color: DIM }}>OPERATION</div>
-                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{op.name}</h3>
+                <h3 title={shortName(a.builder.name)} style={{ ...OSW, fontWeight: 700, fontSize: 44, lineHeight: 1.05, overflowWrap: "anywhere", color: locked ? "#5f6876" : "#e6e9ee" }}>{`${i + 1}. ${op.name}`}</h3>
               </div>
               {locked ? (
                 <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
