@@ -15,9 +15,12 @@ import { retrieve, RETRIEVE_OVER_CHARS } from "@/lib/retrieve";
 
 // What this practice already confirmed on its other cards (same clinic only), so
 // builders don't ask again. "confirmed" = that card passed VFDA's completeness check.
+// Also the office's shared notebook: answers already given on cards that aren't built yet, and facts the doctor
+// gave on other cards that belong on this one.
 export type PracticeContext = {
   practiceName: string;
-  prior: { assignment: string; confirmed: boolean; card: CardDraft }[];
+  prior: { assignment: string; confirmed: boolean; card?: CardDraft; notes?: string[] }[];
+  forThisCard?: { fact: string; from: string }[];
 };
 
 // The interview and the scope check need to be quick; the card is built once, carefully.
@@ -99,15 +102,22 @@ function knowledgeBlock(files: { name: string; content: string }[], query: strin
 function practiceBlock(p: PracticeContext) {
   let left = 30_000;
   const parts: string[] = [];
-  for (const a of [...p.prior].sort((x, y) => Number(y.confirmed) - Number(x.confirmed))) {
+  const rank = (a: PracticeContext["prior"][number]) => (a.confirmed ? 2 : a.card ? 1 : 0);
+  for (const a of [...p.prior].sort((x, y) => rank(y) - rank(x))) {
     if (left <= 0) break;
-    const text = clip(
-      `${a.card.description}\n${a.card.checklists.map((c) => `${c.name}:\n${c.items.map((i) => `- ${i}`).join("\n")}`).join("\n")}`,
-      Math.min(left, 12_000),
-    );
+    const body = a.card
+      ? `${a.card.description}\n${a.card.checklists.map((c) => `${c.name}:\n${c.items.map((i) => `- ${i}`).join("\n")}`).join("\n")}`
+      : (a.notes ?? []).map((n) => `- ${n}`).join("\n");
+    if (!body.trim()) continue;
+    const text = clip(body, Math.min(left, 12_000));
     left -= text.length;
-    parts.push(`<assignment name="${a.assignment.replace(/"/g, "'")}" status="${a.confirmed ? "confirmed" : "draft, not yet confirmed"}">\n${esc(text)}\n</assignment>`);
+    const status = a.confirmed ? "confirmed" : a.card ? "draft, not yet confirmed" : "answers so far, card not built yet";
+    parts.push(`<assignment name="${a.assignment.replace(/"/g, "'")}" status="${status}">\n${esc(text)}\n</assignment>`);
   }
+  if (p.forThisCard?.length)
+    parts.push(
+      `<for_this_card note="facts the doctor gave on other cards that belong on this one">\n${esc(p.forThisCard.map((f) => `- ${f.fact} (said on ${f.from})`).join("\n"))}\n</for_this_card>`,
+    );
   return `<practice name="${p.practiceName.replace(/"/g, "'")}">\n${parts.length ? parts.join("\n") : "(no other assignments yet)"}\n</practice>`;
 }
 
@@ -146,9 +156,16 @@ const APP_ADAPTER = `How the VFDA references apply inside this app (the Card Bui
   when its essential requirement is addressed or explicitly flagged (unknown / not established / not applicable / owner
   approval needed / VFDA assistance needed), per the Master Interviewer. Record done sections in sections_done (cumulative).
 - The opening welcome was already shown by the app. Don't repeat it; continue from the transcript.
-- Previous assignments: <practice> holds this practice's own earlier cards. Use "confirmed" ones as established facts and
-  skip questions they answer (briefly confirm when it matters). Treat "draft" ones as unconfirmed. Never use another
-  practice's information. The practice name is given: don't ask for it.
+- The office notebook (<practice>, and <uploaded_doc>): everything this office has given on its OTHER cards, in any
+  order: finished cards ("confirmed"), built cards ("draft"), answers on cards not built yet ("answers so far"), facts
+  said on other cards that belong here (<for_this_card>), and SOPs uploaded to other cards ("Other card's SOP" in
+  <uploaded_doc>). Use all of it: a section it answers needs no question; at most confirm it in one line when it's only
+  a draft or an answer so far. Which wins when they differ: a confirmed card over a draft or answers so far; the doctor's
+  newest answer over an older document. Never use another practice's information. The practice name is given: don't
+  ask for it.
+- Conflicts with finished cards: if the doctor now says something that contradicts a "confirmed" card on something the
+  VA acts on (e.g. a different opening time), don't re-interview the other card. Use the new answer here, mention it in
+  one short line, and list it in conflicts so VFDA can sort it out with the doctor.
 - Non-answers: "test", "asdf", "idk", "ok", a single throwaway word, or anything a VA couldn't act on never complete a
   section. Say the card needs real detail for their VA and ask again, more specifically (counts toward the three follow-ups).
   If after that the doctor truly doesn't know, flag it for VFDA assistance and continue, as the Master Interviewer says.
@@ -174,7 +191,8 @@ const APP_ADAPTER = `How the VFDA references apply inside this app (the Card Bui
   and only ask what they don't cover. They may be old or partial: when they conflict with what the doctor says, the
   doctor wins.
 - Document-first mode. This applies when <uploaded_doc> holds the doctor's own existing SOP or card for THIS assignment
-  (uploaded here, or a Dead Drop file that covers this card's topic), for example one harvested from their Trello board.
+  (uploaded here, a Dead Drop file or another card's SOP that covers this card's topic), for example one harvested from
+  their Trello board.
   The doctor already did the work, so this is a review, not an interview:
   * Read the whole document first. Every section it answers with detail a VA could act on is done: record it in
     sections_done without asking about it. Never ask the doctor to repeat or confirm what the document clearly says.
@@ -201,6 +219,10 @@ const TurnSchema = z.object({
     .describe(
       "Facts from the doctor's latest message (or uploaded document) that will go on THIS card, each a short phrase of at most 8 words, e.g. 'VA logs in 7:45 (Virtual)'. Only what they actually said; at most 6; empty if nothing new.",
     ),
+  conflicts: z
+    .array(z.object({ card: z.string().describe("The confirmed card's name, from <practice>"), conflict: z.string().describe("One plain sentence quoting both versions") }))
+    .describe("The doctor's latest answer contradicts a CONFIRMED card in <practice> on something the VA acts on. Empty if none.")
+    .default([]),
   saved_for_later: z
     .array(z.object({ fact: z.string().describe("At most 8 words"), card: z.string().describe("The other builder's name, from <other_builders>") }))
     .describe("Things the doctor just said that belong to ANOTHER card, kept for that card. Empty if none."),
@@ -331,6 +353,9 @@ The card:
 - When <uploaded_doc> is the doctor's existing SOP or card for this assignment, it is a primary source, equal to the
   transcript: carry over every step, time, name, system and script from it in the doctor's wording. The interview answers
   fill its gaps and win where the two conflict. Never shorten or summarise the document's steps away.
+- <practice> is the office notebook (its other cards). Reuse its facts where they apply. If this card's answers
+  contradict a "confirmed" card there, follow this card's answers and add one line to the VFDA review section:
+  "Differs from <card name>: <both versions>", so VFDA can confirm with the doctor.
 - Never invent procedures, owners, schedules, platforms, policies or authorizations. Where something is unresolved, mark it
   inline as "[VFDA Review: what's missing]" and list it in the review section below. Use confirmed information from the
   practice's other assignments (<practice>) where it applies; never another practice's.

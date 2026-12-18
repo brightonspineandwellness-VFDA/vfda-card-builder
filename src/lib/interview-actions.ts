@@ -78,18 +78,53 @@ const cardName = (ctx: Ctx) =>
     : ctx.entry.builder.card_title;
 
 // Core cards and SOPs alike; never the card being worked on.
-const practiceOf = (ctx: Ctx): PracticeContext => ({
-  practiceName: ctx.clinicName,
-  prior: ctx.all
+// The office notebook: what this office has given on its other cards, in any order. Built cards as they are;
+// cards not built yet as the facts captured from their answers so far; plus facts said elsewhere for this card.
+const practiceOf = (ctx: Ctx): PracticeContext => {
+  const rows = ctx.all
     .filter((a) => !isPlanner(a.builder)) // monthly plans aren't practice facts
+    .flatMap((a) => (a.builder.repeatable ? a.sops : a.interview ? [a.interview] : []).map((i) => ({ a, i })));
+  const names = [ctx.entry.builder.name, ctx.entry.builder.card_title].map((n) => n.toLowerCase());
+  const forThisCard = rows
+    .filter(({ i }) => i.id !== ctx.entry.interview?.id)
+    .flatMap(({ a, i }) =>
+      i.messages.flatMap((m) =>
+        (m.saved ?? [])
+          .filter((x) => names.some((n) => n.includes(x.card.toLowerCase()) || x.card.toLowerCase().includes(n)))
+          .map((x) => ({ fact: x.fact, from: a.builder.repeatable ? a.builder.name : a.builder.card_title })),
+      ),
+    )
+    .slice(0, 40);
+  return {
+    practiceName: ctx.clinicName,
+    prior: rows
+      .filter(({ i }) => i.id !== ctx.entry.interview?.id)
+      .map(({ a, i }) => ({
+        assignment: a.builder.repeatable ? `${a.builder.name}: ${i.card?.title ?? `SOP ${i.seq}`}` : a.builder.card_title,
+        confirmed: !!i.card && qualityPassed(i),
+        card: i.card ?? undefined,
+        notes: i.card ? undefined : i.messages.flatMap((m) => m.captured ?? []).slice(-60),
+      }))
+      .filter((p) => p.card || p.notes?.length),
+    forThisCard,
+  };
+};
+
+// Every document the office has given: its Dead Drop plus SOPs uploaded to its other cards.
+const officeDocs = (ctx: Ctx): DeadDropDoc[] => [
+  ...ctx.deadDrop,
+  ...ctx.all
+    .filter((a) => !isPlanner(a.builder))
     .flatMap((a) => (a.builder.repeatable ? a.sops : a.interview ? [a.interview] : []).map((i) => ({ a, i })))
-    .filter(({ i }) => i.card && i.id !== ctx.entry.interview?.id)
+    .filter(({ i }) => i.id !== ctx.entry.interview?.id && (i.sop_text ?? "").trim().length > 50)
     .map(({ a, i }) => ({
-      assignment: a.builder.repeatable ? `${a.builder.name}: ${i.card!.title}` : a.builder.card_title,
-      confirmed: qualityPassed(i),
-      card: i.card!,
+      id: i.id,
+      name: i.sop_name ?? "upload",
+      text: i.sop_text!,
+      created_at: i.updated_at,
+      label: `Other card's SOP (${a.builder.repeatable ? a.builder.name : a.builder.card_title})`,
     })),
-});
+];
 
 // "Start a new SOP" on a repeatable builder: creates it and opens its interview.
 export async function startSopAction(slug: string, clinicId: string | undefined, base: string) {
@@ -120,14 +155,14 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
 
 // The card's own upload plus the clinic's Dead Drop.
 function docsOf(ctx: Ctx, i: Interview) {
-  const d = withDeadDrop({ name: i.sop_name, text: i.sop_text }, ctx.deadDrop);
+  const d = withDeadDrop({ name: i.sop_name, text: i.sop_text }, officeDocs(ctx));
   return { sopName: d.name, sopText: d.text };
 }
 
 // One AI turn on top of `messages`, saved. Used by send and upload.
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
-  const sop = withDeadDrop(own, ctx.deadDrop);
+  const sop = withDeadDrop(own, officeDocs(ctx));
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
   if (isPlanner(ctx.entry.builder)) {
     // Planners: a free-flowing chat, no sections to tick off.
@@ -155,6 +190,11 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own:
     messages,
     sectionsDone: interview.sections_done,
   });
+  const conflicts = (turn.conflicts ?? []).filter((c) => c.card?.trim() && c.conflict?.trim()).slice(0, 3);
+  if (conflicts.length)
+    await dmVfda(
+      `Conflict with a finished card at *${ctx.clinicName}* (${ctx.entry.builder.card_title}):\n${conflicts.map((c) => `• ${c.card}: ${c.conflict}`).join("\n")}\nCheck with the doctor; reopen the finished card if it needs the change. ${appUrl()}/admin/clinics/${ctx.clinicId}/doctor-view`,
+    ).catch(() => {});
   const captured = (turn.captured ?? []).map((c) => c.trim()).filter(Boolean).slice(0, 6);
   const saved = (turn.saved_for_later ?? []).filter((x) => x.fact?.trim() && x.card?.trim()).slice(0, 3);
   const next: Message[] = [
@@ -565,7 +605,7 @@ export async function sendSopReviewUpdates(): Promise<{ ok: boolean; message: st
         all: loaded.access,
         deadDrop: await loadDeadDrop(db, r.clinic_id),
       };
-      const sop = withDeadDrop({ name: r.sop_name, text: r.sop_text }, ctx.deadDrop);
+      const sop = withDeadDrop({ name: r.sop_name, text: r.sop_text }, officeDocs(ctx));
       const turn = await interviewTurn({
         builder: entry.builder,
         version: entry.version,

@@ -6,7 +6,7 @@ import "server-only";
 
 import type { Db } from "@/lib/builders";
 
-export type DeadDropDoc = { id: string; name: string; text: string; created_at: string };
+export type DeadDropDoc = { id: string; name: string; text: string; created_at: string; label?: string };
 
 export const DEAD_DROP_MAX_FILES = 25;
 export const DEAD_DROP_FILE_CHARS = 60_000; // stored per file
@@ -22,16 +22,17 @@ export async function loadDeadDrop(db: Db, clinicId: string): Promise<DeadDropDo
   return (data ?? []) as DeadDropDoc[];
 }
 
-// The card's own uploaded document plus the Dead Drop, as the one document a debrief reads.
+// The card's own uploaded document plus the office's other documents (Dead Drop files, and SOPs uploaded to the
+// office's other cards), as the one document a debrief reads. The card's own document comes first.
 export function withDeadDrop(own: { name: string | null; text: string | null }, docs: DeadDropDoc[]): { name: string | null; text: string | null } {
   if (!docs.length) return own;
   const parts: string[] = [];
   if (own.text) parts.push(`=== This card's own document: ${own.name ?? "upload"} ===\n${own.text}`);
   // Share the room fairly, so one long file doesn't crowd out the rest.
   const room = Math.max(4_000, Math.floor((MERGED_CHARS - (own.text?.length ?? 0)) / docs.length));
-  for (const d of docs) parts.push(`=== Dead Drop file: ${d.name} ===\n${d.text.length > room ? `${d.text.slice(0, room)}\n[…cut for length]` : d.text}`);
+  for (const d of docs) parts.push(`=== ${d.label ?? "Dead Drop file"}: ${d.name} ===\n${d.text.length > room ? `${d.text.slice(0, room)}\n[…cut for length]` : d.text}`);
   return {
-    name: own.text ? `${own.name ?? "upload"} + Dead Drop (${docs.length} file${docs.length === 1 ? "" : "s"})` : `Dead Drop (${docs.length} file${docs.length === 1 ? "" : "s"})`,
+    name: own.text ? `${own.name ?? "upload"} + ${docs.length} office file${docs.length === 1 ? "" : "s"}` : `${docs.length} office file${docs.length === 1 ? "" : "s"}`,
     text: parts.join("\n\n").slice(0, MERGED_CHARS + 20_000),
   };
 }
