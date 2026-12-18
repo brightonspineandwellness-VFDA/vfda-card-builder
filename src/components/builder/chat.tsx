@@ -51,7 +51,7 @@ function SavedNotes({ saved }: { saved: { fact: string; card: string }[] }) {
 function BuilderCard({ m }: { m: Message }) {
   const tone =
     m.kind === "redirect" ? "border-[#E3B867] bg-warning-soft" : m.kind === "check" ? "border-hot/40 bg-hot-soft" : "border-line bg-surface";
-  const who = m.kind === "check" ? "VFDA completeness check" : m.kind === "redirect" ? "Card builder · other card" : "Card builder";
+  const who = m.kind === "check" ? "VFDA completeness check" : m.kind === "redirect" ? "Card builder · other card" : m.kind === "update" ? "Card builder · VFDA update" : "Card builder";
   return (
     <>
       <article className={`flex flex-col gap-3 rounded-[var(--radius-card)] border px-5 py-4 ${tone}`}>
@@ -257,7 +257,9 @@ export function Chat({
                   <span className="text-xs font-bold tracking-wide text-hot uppercase">
                     {asking.kind === "check"
                       ? "VFDA completeness check"
-                      : current
+                      : asking.kind === "update"
+                        ? "VFDA update · clarifying questions"
+                        : current
                         ? `Part ${currentNo} of ${sections.length} · ${current.title}`
                         : "All parts covered"}
                   </span>
@@ -266,7 +268,7 @@ export function Chat({
                 <RichText
                   text={asking.text}
                   className={
-                    asking.kind === "check" || asking.text.length > 280
+                    asking.kind === "check" || asking.kind === "update" || asking.text.length > 280
                       ? "text-[0.9375rem] leading-relaxed"
                       : "font-[family-name:var(--font-display)] text-[1.125rem] leading-relaxed font-medium sm:text-[1.1875rem]"
                   }
