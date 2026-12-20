@@ -11,6 +11,7 @@ import { appUrl, postToSlack } from "@/lib/notify";
 import { SELF_CHECKS } from "@/lib/proofs";
 import { getClinicSteps, READINESS_KEY, STAGE2, stage2Open, stage2Step, STAGE2_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
+import { copyDossierCCards } from "@/lib/trello";
 
 type Result = { ok: true } | { ok: false; error: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,6 +60,9 @@ export async function selfCheckAction(stepKey: string, clinicId: string | undefi
     console.error("self-check:", error.message);
     return fail("Saving didn't work. Try again in a minute.");
   }
+  // Dossier B done: Dossier C opens, and its 3 VFDA cards go onto the office's board.
+  const throughB = STAGE2.slice(0, 2).flatMap((d) => d.steps.map((s) => s.key));
+  if (throughB.includes(stepKey) && throughB.every((k) => k === stepKey || done.has(k))) await copyDossierCCards(db, cid);
   // Mission 02's last step done: VFDA books the readiness check.
   if (STAGE2_KEYS.every((k) => k === stepKey || done.has(k)))
     void postToSlack(`*${loaded.clinic.name}* finished Mission 02. Book their 15-minute final interview: ${appUrl()}/admin/clinics/${cid}#mission-02`);
@@ -107,6 +111,7 @@ export async function dossierAction(clinicId: string, code: string, mode: "compl
   const db = createAdminClient();
   if (mode === "complete") {
     const keys = STAGE2.slice(0, gi + 1).flatMap((d) => d.steps.map((s) => s.key));
+    if (gi >= 1) await copyDossierCCards(db, clinicId);
     const { error } = await db
       .from("clinic_steps")
       .upsert(keys.map((k) => ({ clinic_id: clinicId, step_key: k, done_by: user.id })), { onConflict: "clinic_id,step_key", ignoreDuplicates: true });

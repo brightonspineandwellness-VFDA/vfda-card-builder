@@ -9,7 +9,7 @@ import { buttonClass } from "@/components/ui";
 import { SAFE_BYTES, shrinkForUpload } from "@/lib/client-upload";
 import { uploadDeadDropAction, type DeadDropState } from "@/lib/dead-drop-actions";
 
-export function ScriptsPanel({ clinicId, base, phoneUrl, textUrl, uploaded }: { clinicId?: string; base: string; phoneUrl?: string; textUrl?: string; uploaded: number }) {
+export function ScriptsPanel({ clinicId, base, phoneUrl, outboundUrl, textUrl, uploaded }: { clinicId?: string; base: string; phoneUrl?: string; outboundUrl?: string; textUrl?: string; uploaded: number }) {
   const [state, upload, pending] = useActionState<DeadDropState, FormData>(uploadDeadDropAction.bind(null, clinicId, base), {});
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -48,12 +48,17 @@ export function ScriptsPanel({ clinicId, base, phoneUrl, textUrl, uploaded }: { 
   return (
     <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
       <span className="text-sm font-semibold">Your scripts</span>
-      {(phoneUrl || textUrl) && (
+      {(phoneUrl || outboundUrl || textUrl) && (
         <>
           <span className="text-[0.8125rem] leading-relaxed text-muted">Start from VFDA&apos;s proven scripts (opens in Google Docs: File → Download to keep a copy).</span>
           {phoneUrl && (
             <a href={phoneUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
-              VFDA phone scripts ↗
+              VFDA inbound phone script ↗
+            </a>
+          )}
+          {outboundUrl && (
+            <a href={outboundUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
+              VFDA outbound phone script ↗
             </a>
           )}
           {textUrl && (

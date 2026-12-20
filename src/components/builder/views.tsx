@@ -321,6 +321,7 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
                 clinicId={asAdmin ? clinicId : undefined}
                 base={base}
                 phoneUrl={process.env.VFDA_PHONE_SCRIPTS_URL?.trim() || undefined}
+                outboundUrl={process.env.VFDA_OUTBOUND_SCRIPTS_URL?.trim() || undefined}
                 textUrl={process.env.VFDA_TEXT_SCRIPTS_URL?.trim() || undefined}
                 uploaded={(await loadDeadDrop(createAdminClient(), clinicId)).length}
               />

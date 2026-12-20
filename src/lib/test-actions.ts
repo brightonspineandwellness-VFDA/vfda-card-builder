@@ -7,6 +7,7 @@ import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { DEMO_M1, DEMO_QUIZ_KEY, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
+import { copyDossierCCards } from "@/lib/trello";
 import { DEMO_W1_KEY, demoOpKey, isTestClinic } from "@/lib/test-mode";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,6 +76,8 @@ export async function jumpToAction(clinicId: string, to: Checkpoint): Promise<Re
     );
     if (error) return fail(error.message);
   }
+  // From Dossier C on, its 3 VFDA cards are on the office's board.
+  if (at >= 4) await copyDossierCCards(db, clinicId);
   refresh();
   return okd;
 }
