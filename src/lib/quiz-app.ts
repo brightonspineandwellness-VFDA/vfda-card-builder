@@ -1,7 +1,9 @@
 import "server-only";
 import { getCurrentUser } from "@/lib/auth";
 import type { Db } from "@/lib/builders";
+import { demoCallPdf, demoQuizPdf } from "@/lib/demo-pdf";
 import { createAdminClient } from "@/lib/supabase/server";
+import { DEMO_CALL_IDS, DEMO_W1_KEY } from "@/lib/test-mode";
 
 // The VA's training from the VFDA VA Quiz app (vfda-va-quiz.vercel.app), shown on the doctor's dashboard:
 // quiz reports and call practice reports under Field training, and the VA's training program (8 sessions
@@ -68,14 +70,19 @@ export async function clinicQuizzes(db: Db, clinicId: string): Promise<QuizVa[]>
   try {
     // Training/demo override: a clinic_steps row "demo-quizzes" (set by VFDA in SQL, TEST clinic only) fills
     // in 10 sample quizzes, so field training reads as done and Shadow opens. Doctors can't set it.
-    const [{ data: demo }, emails] = await Promise.all([
-      db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).eq("step_key", "demo-quizzes").maybeSingle(),
+    // The test office's Demo VA results: "demo-quizzes-w1" fills week 1 only (to test week 2), with sample reports.
+    const [{ data: flags }, emails] = await Promise.all([
+      db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).in("step_key", ["demo-quizzes", DEMO_W1_KEY]),
       clinicDoctorEmails(db, clinicId),
     ]);
+    const all = !!flags?.some((f) => f.step_key === "demo-quizzes");
+    const w1 = !all && !!flags?.some((f) => f.step_key === DEMO_W1_KEY);
+    const demo = all || w1;
     const vas = (await getQuizReports(emails)).map((v) => (v.program?.test && !demo ? { ...v, program: null } : v));
     if (!demo) return vas;
-    if (!vas.length) return DEMO_QUIZZES;
-    return vas.map((v, i) => (i === 0 && v.quizzes.length < 10 ? { ...v, quizzes: DEMO_QUIZZES[0].quizzes } : v));
+    const sample: QuizVa = { ...DEMO_QUIZZES[0], quizzes: DEMO_QUIZZES[0].quizzes.filter((q) => all || q.week === 1), calls: all ? DEMO_QUIZZES[0].calls : [] };
+    if (!vas.length) return [sample];
+    return vas.map((v, i) => (i === 0 && v.quizzes.length < 10 ? { ...v, quizzes: sample.quizzes, calls: v.calls?.length ? v.calls : sample.calls } : v));
   } catch {
     return [];
   }
@@ -109,13 +116,15 @@ const DEMO_QUIZZES: QuizVa[] = [
         week,
         day,
         title: `Quiz ${(week - 1) * 5 + day}`,
-        best: 100,
-        attempts: 1,
-        retaken: false,
+        best: [100, 90, 100, 80, 100, 90, 100, 85, 100, 95][(week - 1) * 5 + day - 1],
+        attempts: week === 1 && day === 4 ? 2 : 1,
+        retaken: week === 1 && day === 4,
         taken_at: null,
-        report_pdf: null,
+        // "demo:N": the dashboard links it to this app's sample quiz report PDF (src/lib/demo-pdf.ts).
+        report_pdf: `demo:${(week - 1) * 5 + day}`,
       })),
     ),
+    calls: DEMO_CALL_IDS.map((id, i) => ({ id, sequence: i + 1, first: i * 10 + 1, last: i * 10 + 10, label: `Calls ${i * 10 + 1}-${i * 10 + 10}`, created_at: new Date(0).toISOString() })),
   },
 ];
 
@@ -129,9 +138,17 @@ export async function quizPdfResponse(request: Request, clinicId?: string): Prom
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!cid || !UUID.test(cid)) return new Response("Clinic not found.", { status: 404 });
   const p = new URL(request.url).searchParams;
+  // The test office's sample reports (Demo VA results).
+  const demoN = Number(p.get("n"));
+  if (p.get("kind") === "demo-quiz" && Number.isInteger(demoN)) return pdfBytes(await demoQuizPdf(demoN), `Sample quiz report ${demoN}.pdf`);
+  const demoCall = DEMO_CALL_IDS.indexOf(p.get("id") ?? "");
+  if (p.get("kind") === "call" && demoCall >= 0) return pdfBytes(await demoCallPdf(demoCall + 1), `Sample call report ${demoCall + 1}.pdf`);
   const emails = await clinicDoctorEmails(createAdminClient(), cid);
   if (p.get("kind") === "call" && UUID.test(p.get("id") ?? "")) return quizPdf(emails, { kind: "call", id: p.get("id")! });
   const n = Number(p.get("n"));
   if (p.get("kind") === "session" && UUID.test(p.get("va") ?? "") && Number.isInteger(n)) return quizPdf(emails, { kind: "session", va: p.get("va")!, n });
   return new Response("Not found.", { status: 404 });
 }
+
+const pdfBytes = (bytes: Uint8Array, name: string) =>
+  new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${name}"`, "Cache-Control": "private, no-store" } });

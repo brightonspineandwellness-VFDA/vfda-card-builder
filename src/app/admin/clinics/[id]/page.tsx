@@ -5,8 +5,10 @@ import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms
 import { LabelChip } from "@/components/builder/label-chip";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { ButtonLink, Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
-import { loadClinicAccess, runNoun, statusLabel, sopKey, sopTitle } from "@/lib/access";
-import { isPlanner } from "@/lib/builders";
+import { loadClinicAccess, runNoun, statusLabel, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
+import { isCore, isPlanner } from "@/lib/builders";
+import { jumpToAction, m3PartAction, opCompleteAction, type Checkpoint } from "@/lib/test-actions";
+import { demoOpKey, DEMO_W1_KEY, isTestClinic } from "@/lib/test-mode";
 import {
   addDoctor,
   removeDoctorAction,
@@ -24,7 +26,7 @@ import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
 import { coachVerifyAction, dossierAction, reopenStepAction } from "@/lib/proof-actions";
 import { stepRecords } from "@/lib/proofs";
-import { getClinicSteps, READINESS_KEY, STAGE2, STAGE2_KEYS } from "@/lib/steps";
+import { DEMO_QUIZ_KEY, getClinicSteps, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS } from "@/lib/steps";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,6 +63,8 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         description={clinic.trello_board_name ? `Trello: ${clinic.trello_board_name}` : "Trello board not linked yet"}
         actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
+
+      {isTestClinic(clinic) && <TestControls id={id} access={access} done={done} />}
 
       <Card title="Unlock mode">
         <div className="flex flex-wrap gap-3">
@@ -373,5 +377,115 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         <DeleteClinic clinicId={id} name={clinic.name} />
       </Card>
     </>
+  );
+}
+
+// Test controls: TEST Clinic only. Start any section fresh, then complete or undo single parts.
+const JUMPS: { to: Checkpoint; label: string }[] = [
+  { to: "m1", label: "Mission 01 (reset everything)" },
+  { to: "A", label: "Dossier A" },
+  { to: "B", label: "Dossier B" },
+  { to: "C", label: "Dossier C" },
+  { to: "final", label: "Final interview" },
+  { to: "hire", label: "Mission 03: hire" },
+  { to: "w1", label: "Field training week 1" },
+  { to: "w2", label: "Field training week 2" },
+  { to: "shadow", label: "30-day Shadow" },
+];
+
+function TestControls({ id, access, done }: { id: string; access: BuilderAccess[]; done: Set<string> }) {
+  const core = access.filter((a) => isCore(a.builder));
+  const row = "flex flex-wrap items-center gap-2";
+  const name = "w-56 text-sm font-semibold";
+  const quizzes = done.has(DEMO_QUIZ_KEY) ? "Weeks 1 and 2 done" : done.has(DEMO_W1_KEY) ? "Week 1 done" : "None";
+  return (
+    <Card
+      title="Test controls (TEST Clinic only)"
+      description="For testing every section as a doctor would. Start at: puts the office at the start of that section, with everything before it done and everything after it cleared (debrief chats from that dossier on start fresh). Then use View as doctor. Mission 01 (reset everything) deletes every chat and card in the app for this office; cards already on Trello stay there."
+    >
+      <div className="flex flex-col gap-2 rounded border border-line p-3">
+        <span className="text-sm font-semibold">Start at</span>
+        <div className="flex flex-wrap gap-2">
+          {JUMPS.map((j) => (
+            <ActionButton
+              key={j.to}
+              action={jumpToAction.bind(null, id, j.to)}
+              confirm={j.to === "m1" ? "Reset TEST Clinic completely? Every chat and card in the app for this office is deleted." : undefined}
+            >
+              {j.label}
+            </ActionButton>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded border border-line p-3">
+        <span className="text-sm font-semibold">Mission 01 · one operation at a time</span>
+        <span className="text-sm text-muted">Complete marks it done without building it and opens the next one. Lock and unlock are in Builders for this clinic below.</span>
+        {core.map((a, i) => {
+          const on = done.has(demoOpKey(a.builder.slug));
+          const next = core[i + 1]?.builder.id ?? null;
+          return (
+            <div key={a.builder.id} className={row}>
+              <span className={name}>
+                {i + 1}. {a.builder.name}
+              </span>
+              {on ? (
+                <ActionButton action={opCompleteAction.bind(null, id, a.builder.slug, next, false)}>Undo complete</ActionButton>
+              ) : (
+                <ActionButton action={opCompleteAction.bind(null, id, a.builder.slug, next, true)}>Complete</ActionButton>
+              )}
+              <ActionButton action={resetInterview.bind(null, id, a.builder.id)} confirm={`Clear the ${a.builder.name} chat and card for TEST Clinic?`}>
+                Reset chat
+              </ActionButton>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-2 rounded border border-line p-3">
+        <span className="text-sm font-semibold">Mission 02 · one dossier at a time</span>
+        <span className="text-sm text-muted">Single steps: Reopen in the Mission 02 card below. Final interview: its pass button below.</span>
+        {STAGE2.map((g) => (
+          <div key={g.code} className={row}>
+            <span className={name}>
+              Dossier {g.code} · {g.name}
+            </span>
+            <ActionButton action={dossierAction.bind(null, id, g.code, "complete")}>Complete</ActionButton>
+            <ActionButton action={dossierAction.bind(null, id, g.code, "lock")}>Lock</ActionButton>
+            <ActionButton action={dossierAction.bind(null, id, g.code, "fresh")} confirm={`Clear the debrief chats for Dossier ${g.code} and everything after it?`}>
+              Lock + clear chats
+            </ActionButton>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-2 rounded border border-line p-3">
+        <span className="text-sm font-semibold">Mission 03 and Shadow · Demo VA results</span>
+        <span className="text-sm text-muted">
+          The quiz weeks fill in a sample VA (&quot;Demo VA&quot;) with scores, one retake, sample quiz report PDFs and, with week 2, three call practice
+          reports. Sample data only: nothing is sent to the quiz app. Quizzes now: {quizzes}.
+        </span>
+        <div className={row}>
+          <span className={name}>Hire</span>
+          <ActionButton action={m3PartAction.bind(null, id, "hire", !done.has(HIRE.key))}>{done.has(HIRE.key) ? "Undo hire" : "Mark hired"}</ActionButton>
+        </div>
+        <div className={row}>
+          <span className={name}>Field training week 1</span>
+          <ActionButton action={m3PartAction.bind(null, id, "w1", true)}>Complete</ActionButton>
+          <ActionButton action={m3PartAction.bind(null, id, "w1", false)}>Clear quizzes</ActionButton>
+        </div>
+        <div className={row}>
+          <span className={name}>Field training week 2</span>
+          <ActionButton action={m3PartAction.bind(null, id, "w2", true)}>Complete</ActionButton>
+          <ActionButton action={m3PartAction.bind(null, id, "w2", false)}>Undo (keep week 1)</ActionButton>
+        </div>
+        <div className={row}>
+          <span className={name}>30-day Shadow</span>
+          <ActionButton action={m3PartAction.bind(null, id, "shadow", true)}>Pass all drills</ActionButton>
+          <ActionButton action={m3PartAction.bind(null, id, "shadow", false)}>Reset drills</ActionButton>
+          <span className="text-sm text-muted">{SHADOW_KEYS.filter((k) => done.has(k)).length}/{SHADOW_KEYS.length} passed</span>
+        </div>
+      </div>
+    </Card>
   );
 }
