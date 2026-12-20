@@ -837,8 +837,8 @@ export function CovertDashboard({
           const on = i === 0 ? shadowOpen : false;
           return { ...m, i, planner, on };
         });
-        const nextIdx = months.findIndex((m) => !m.on);
-        const running = months.filter((m) => m.on).length;
+        // Pick-your-own: only the handoff (Shadow) is fixed. Every other op is a training the doctor picks, one a month (in development).
+        const nextIdx = months[0].on ? -1 : 0;
         const SHOW_STANDING = false;
         const STANDING = [
           { name: "Sitrep", role: "MONTHLY REPORT", power: "Your numbers on one page, every month: visits, new patients, collections, no-shows.", from: 2, freq: "MONTHLY" },
@@ -848,7 +848,7 @@ export function CovertDashboard({
         const tag = { ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM } as CSSProperties;
         return (
           <>
-            <SectionHead kicker="BONUS · RELEASED MONTHLY" title="Monthly ops" plainNote note="It starts with a 30-day handoff. Then a new op drops every month, and every op you unlock keeps running." />
+            <SectionHead kicker="BONUS · ONE TRAINING A MONTH" title="Monthly ops" plainNote note="It starts with a 30-day handoff. Then you pick one training a month. Your asset learns the skill without you teaching it." />
             {/* Collapsed by default; opens on its own while the Shadow is running so it's easy to find. */}
             <details className="group" open={shadowOpen && !shadowDone}>
               <summary
@@ -862,7 +862,7 @@ export function CovertDashboard({
                   <span aria-hidden="true" className="mr-2 hidden group-open:inline-block" style={{ color: "#f87171" }}>
                     ▾
                   </span>
-                  {SHOW_STANDING ? "STANDING INTEL · " : ""}RELEASE SCHEDULE · SEASONAL OPS
+                  {SHOW_STANDING ? "STANDING INTEL · " : ""}TRAINING MENU · SEASONAL OPS
                 </span>
                 <span style={{ color: DIM }}>
                   <span className="group-open:hidden">SHOW</span>
@@ -900,16 +900,8 @@ export function CovertDashboard({
             )}
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em" }}>
-              <span style={{ color: "#f87171" }}>RELEASE SCHEDULE · YEAR ONE</span>
-              <span style={{ color: DIM }}>{running ? `${running} OF 12 OPS RUNNING` : "STARTS AT HANDOFF"}</span>
-            </div>
-            <div aria-hidden="true" className="mb-[22px] grid gap-1 [grid-template-columns:repeat(12,minmax(0,1fr))]">
-              {months.map((m) => (
-                <div key={m.name} className="flex flex-col gap-1.5">
-                  <div style={{ height: 8, background: m.on ? "#22c55e" : m.i === nextIdx ? RED : LINE }} />
-                  <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: m.on ? GRN : m.i === nextIdx ? "#f87171" : "#5f6876" }}>M{String(m.i + 1).padStart(2, "0")}</div>
-                </div>
-              ))}
+              <span style={{ color: "#f87171" }}>TRAINING MENU · PICK ONE A MONTH</span>
+              <span style={{ color: DIM }}>AFTER THE 30-DAY HANDOFF</span>
             </div>
             <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
               {months.map((m) => {
@@ -923,9 +915,9 @@ export function CovertDashboard({
                     style={{ background: m.on ? PANEL : "#0b0e12", border: `1px ${open ? "solid" : "dashed"} ${m.on ? "#22c55e" : next ? RED : "#2a313c"}` }}
                   >
                     <div className="flex items-baseline justify-between gap-2" style={tag}>
-                      <span>MONTH {String(m.i + 1).padStart(2, "0")}</span>
+                      <span>{m.i === 0 ? "MONTH 01" : "TRAINING"}</span>
                       <span style={{ color: m.on ? GRN : "#f87171" }}>
-                        {m.on ? (m.i === 0 ? (shadowDone ? "CLEARED" : "DAYS 1-30") : "ACTIVE") : next ? "NEXT DROP" : "CLASSIFIED"}
+                        {m.on ? (m.i === 0 ? (shadowDone ? "CLEARED" : "DAYS 1-30") : "ACTIVE") : next ? "FIRST UP" : "IN DEVELOPMENT"}
                       </span>
                     </div>
                     <div>
@@ -934,19 +926,7 @@ export function CovertDashboard({
                         {m.name}
                       </h3>
                     </div>
-                    {open ? (
-                      <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#aab3c2" }}>{m.power}</p>
-                    ) : (
-                      <div aria-hidden="true" className="relative flex flex-col gap-2 pt-1">
-                        <div style={{ height: 12, width: "88%", background: LINE }} />
-                        <div style={{ height: 12, width: "62%", background: LINE }} />
-                        <span className="absolute top-0 right-1 opacity-80">
-                          <Stamp color={RED} rotate={-10} size={12}>
-                            CLASSIFIED
-                          </Stamp>
-                        </span>
-                      </div>
-                    )}
+                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: open ? "#aab3c2" : "#7d8594" }}>{m.power}</p>
                     <div className="mt-auto flex flex-col gap-2">
                       {m.i === 0 && shadowOpen && (
                         <a
@@ -982,7 +962,7 @@ export function CovertDashboard({
                         </>
                       )}
                       <div className="border-t pt-3" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", borderColor: LINE, color: m.on ? GRN : next ? "#f87171" : DIM }}>
-                        {m.on ? (m.i === 0 ? (shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DRILLS PASSED` : "STARTS AT HANDOFF") : "RUNNING EVERY MONTH") : m.i === 0 ? "STARTS WHEN FIELD TRAINING IS DONE" : next ? "DROPS NEXT MONTH" : "RELEASED BY VFDA FOR YOUR OFFICE"}
+                        {m.on ? (m.i === 0 ? (shadowOpen ? `${shadowPassed}/${SHADOW_KEYS.length} DRILLS PASSED` : "STARTS AT HANDOFF") : "RUNNING EVERY MONTH") : m.i === 0 ? "STARTS WHEN FIELD TRAINING IS DONE" : "COMING SOON · YOU PICK THE SKILL"}
                       </div>
                     </div>
                   </li>
