@@ -4,6 +4,7 @@
 // so several fit under the upload limit; the server checks them again.
 
 import { useState, useTransition, type FormEvent } from "react";
+import { KeepOpen } from "@/components/builder/keep-open";
 import { Button, Field, Notice } from "@/components/ui";
 import { submitProofAction } from "@/lib/proof-actions";
 
@@ -84,6 +85,7 @@ export function ProofForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-6">
+      <KeepOpen active={pending} text="Uploading and checking your proof. This takes about 30 seconds." />
       {result?.status === "rejected" && (
         <Notice tone="danger" title="Not quite: please fix and resubmit" role="alert">
           <ul className="list-disc pl-5">
@@ -113,9 +115,12 @@ export function ProofForm({
           <p>{error}</p>
         </Notice>
       )}
-      <Button type="submit" variant="hot" disabled={pending} className="self-start">
-        {pending ? "Checking your proof…" : "Submit proof"}
-      </Button>
+      <div className="flex flex-col gap-1.5">
+        <Button type="submit" variant="hot" disabled={pending} className="self-start">
+          {pending ? "Checking your proof…" : "Submit proof"}
+        </Button>
+        <span className="text-sm text-muted">After you click, keep this page open for about 30 seconds while your proof uploads and is checked.</span>
+      </div>
     </form>
   );
 }

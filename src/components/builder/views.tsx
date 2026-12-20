@@ -499,9 +499,18 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
     <>
       {banner}
       {header}
-      <Notice tone="info" title="What to submit">
-        <p>{spec.intro}</p>
-      </Notice>
+      <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
+        <h2 className="text-lg font-semibold">How to submit your proof</h2>
+        <p className="text-muted">{spec.intro}</p>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 leading-relaxed">
+          {spec.how.map((h) => (
+            <li key={h}>{h}</li>
+          ))}
+        </ol>
+        <p className="text-sm text-muted">
+          VFDA checks it, usually within one business day. When it&apos;s verified, the next step opens. If something&apos;s missing, it comes back here with what to fix.
+        </p>
+      </section>
       {proof?.status === "submitted" && (
         <Notice tone="warning" title="Waiting for VFDA">
           <p>You submitted proof on {new Date(proof.submitted_at).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" })}. VFDA will verify it. You can resubmit below if something changed.</p>
