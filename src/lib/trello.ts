@@ -5,6 +5,7 @@ import "server-only";
 // of every clinic's board (the same one Board Oracle uses works).
 
 import type { CardDraft, LabelColor } from "@/lib/builders";
+import { BUILT_CARDS } from "@/lib/card-templates";
 import { findList } from "@/lib/trello-lists";
 
 const API = "https://api.trello.com/1";
@@ -15,10 +16,10 @@ export const trelloConfigured = () => !!(process.env.TRELLO_API_KEY && process.e
 // Until then they download the card as a PDF and mark it done.
 // Lab SOPs (repeatable card builders) push to the clinic's Trello board; the 7 operations finish as a PDF.
 // The 7 operations and Lab SOPs push to the doctor's board; planners and the handbook finish as PDFs.
-// Safehouse debriefs that also make a (yellow) Trello card: Secret handshake (phone & text scripts) and Inbox command.
-export const SAFEHOUSE_TRELLO = new Set(["s2-scripts", "s2-email"]);
+// Safehouse debriefs that end with their Trello card (Mission 02 cards 8-18; see src/lib/card-templates.ts).
+
 export const canPushToTrello = (b: { repeatable: boolean; kind: string; slug?: string }) =>
-  trelloConfigured() && (b.kind === "card" || b.kind === "extra" || (b.kind === "safehouse" && SAFEHOUSE_TRELLO.has(b.slug ?? "")));
+  trelloConfigured() && (b.kind === "card" || b.kind === "extra" || (b.kind === "safehouse" && BUILT_CARDS.has(b.slug ?? "")));
 export const trelloPushEnabled = () => trelloConfigured() && (process.env.TRELLO_PUSH ?? "").trim().toLowerCase() === "on";
 
 async function call<T>(
@@ -160,4 +161,25 @@ export async function pushCard(input: {
     for (const item of list.items) await call("POST", `/checklists/${cl.id}/checkItems`, { name: item, pos: "bottom" });
   }
   return { id: done.id, url: done.url, updated, coverIssue };
+}
+
+// An open card on the board with this exact name (so a copied VFDA card isn't added twice).
+export async function findCardByName(boardId: string, name: string): Promise<string | null> {
+  const cards = await call<{ id: string; name: string }[]>("GET", `/boards/${boardId}/cards`, { filter: "open", fields: "name" });
+  return cards.find((c) => c.name.trim() === name.trim())?.id ?? null;
+}
+
+// Puts one of VFDA's cards on the office's board as VFDA wrote it (Mission 02, C-1 to C-3), in the "VFDA Review"
+// list. Best effort: the step still counts if Trello isn't linked or answers with an error.
+export async function copyTemplateCard(boardId: string, card: CardDraft, color: LabelColor): Promise<string | null> {
+  try {
+    const lists = await getListsWith(boardId, "VFDA Review");
+    const list = findList(lists, "VFDA Review") ?? lists[lists.length - 1];
+    if (!list) return null;
+    const done = await pushCard({ boardId, listId: list.id, existingCardId: await findCardByName(boardId, card.title), card, coverColor: color });
+    return done.url;
+  } catch (e) {
+    console.error("copyTemplateCard:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }

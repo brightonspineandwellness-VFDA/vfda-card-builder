@@ -379,6 +379,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
   const plan = isChat(entry.builder);
   const safehouse = isSafehouse(entry.builder);
+  const trelloCard = safehouse && canPushToTrello(entry.builder);
   const noun = runNoun(entry.builder);
   const name = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
   const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: plan ? "Plan" : "Card" }];
@@ -411,7 +412,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
       <OptionBHeader
         back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
         title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
-        sub={safehouse ? "Review your setup guide, download the PDF, follow it, then tick your self-check." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
+        sub={trelloCard ? "Review your card, push it to your Trello board, download the PDF, then tick your self-check." : safehouse ? "Review your setup guide, download the PDF, follow it, then tick your self-check." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
       <CardEditor
@@ -438,7 +439,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         interviewHref={`${base}/b/${slug}`}
         isAdmin={!!asAdmin}
         planner={plan}
-        noun={safehouse ? "setup guide" : "plan"}
+        noun={trelloCard ? "Trello card" : safehouse ? "setup guide" : "plan"}
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
       />
     </>
