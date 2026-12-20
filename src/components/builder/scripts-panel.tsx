@@ -9,7 +9,7 @@ import { buttonClass } from "@/components/ui";
 import { SAFE_BYTES, shrinkForUpload } from "@/lib/client-upload";
 import { uploadDeadDropAction, type DeadDropState } from "@/lib/dead-drop-actions";
 
-export function ScriptsPanel({ clinicId, base, scriptsUrl, uploaded }: { clinicId?: string; base: string; scriptsUrl?: string; uploaded: number }) {
+export function ScriptsPanel({ clinicId, base, phoneUrl, textUrl, uploaded }: { clinicId?: string; base: string; phoneUrl?: string; textUrl?: string; uploaded: number }) {
   const [state, upload, pending] = useActionState<DeadDropState, FormData>(uploadDeadDropAction.bind(null, clinicId, base), {});
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -48,12 +48,19 @@ export function ScriptsPanel({ clinicId, base, scriptsUrl, uploaded }: { clinicI
   return (
     <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
       <span className="text-sm font-semibold">Your scripts</span>
-      {scriptsUrl && (
+      {(phoneUrl || textUrl) && (
         <>
-          <span className="text-[0.8125rem] leading-relaxed text-muted">Start from VFDA&apos;s proven phone and text scripts.</span>
-          <a href={scriptsUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
-            Download VFDA&apos;s scripts ↓
-          </a>
+          <span className="text-[0.8125rem] leading-relaxed text-muted">Start from VFDA&apos;s proven scripts (opens in Google Docs: File → Download to keep a copy).</span>
+          {phoneUrl && (
+            <a href={phoneUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
+              VFDA phone scripts ↗
+            </a>
+          )}
+          {textUrl && (
+            <a href={textUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
+              VFDA text scripts ↗
+            </a>
+          )}
         </>
       )}
       <span className="text-[0.8125rem] leading-relaxed text-muted">
