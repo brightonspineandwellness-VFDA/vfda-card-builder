@@ -47,12 +47,18 @@ export type Builder = {
   // "handbook": Standing Orders, the employee handbook (one per office, open unless VFDA locks it,
   // outside the core cards' unlock chain; shown as Special equipment).
   // "extra": an optional operation (8. Ledger, billing): open any time, not part of Mission 01.
-  kind: "card" | "planner" | "handbook" | "extra";
+  // "safehouse": a Mission 02 debrief (slug = its step key in src/lib/steps.ts). One per office, free-flowing chat
+  // like a planner, ends in a setup PDF; opens one step at a time once Mission 01 is done; the step itself is done
+  // only when VFDA verifies the doctor's proof (src/lib/proofs.ts).
+  kind: "card" | "planner" | "handbook" | "extra" | "safehouse";
 };
 
 export const isPlanner = (b: Pick<Builder, "kind">) => b.kind === "planner";
 export const isHandbook = (b: Pick<Builder, "kind">) => b.kind === "handbook";
 export const isExtra = (b: Pick<Builder, "kind">) => b.kind === "extra";
+export const isSafehouse = (b: Pick<Builder, "kind">) => b.kind === "safehouse";
+// Free-flowing chat that ends in a PDF (no sections, no scope check, no completeness check, no Trello push).
+export const isChat = (b: Pick<Builder, "kind">) => b.kind === "planner" || b.kind === "safehouse";
 // The 7 core cards (Mission 01): one interview each, in the unlock chain.
 export const isCore = (b: Pick<Builder, "kind" | "repeatable">) => !b.repeatable && b.kind === "card";
 

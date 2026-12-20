@@ -5,14 +5,16 @@ import { PlannerChat } from "@/components/builder/planner-chat";
 import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboard";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
-import { isCore, isExtra, isPlanner } from "@/lib/builders";
+import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, stage1DoneOf, type BuilderAccess } from "@/lib/access";
+import { ProofForm } from "@/components/builder/proof-form";
+import { latestProofs, PROOF } from "@/lib/proofs";
+import { isChat, isCore, isExtra, isPlanner, isSafehouse } from "@/lib/builders";
 import { pushSealedAction, reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
 import { canPushToTrello, trelloConfigured } from "@/lib/trello";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed } from "@/lib/steps";
+import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed, stage2Open, stage2Step } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
 import { shadowPlan } from "@/lib/shadow";
@@ -40,11 +42,12 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const { clinic, access } = loaded;
-  const [steps, deadDrop, quizzes] = await Promise.all([
+  const [steps, deadDrop, quizzes, proofs] = await Promise.all([
     getClinicSteps(db, clinicId),
     loadDeadDrop(db, clinicId),
     // The quiz app finds this clinic's office by its doctors' emails.
     clinicQuizzes(db, clinicId),
+    latestProofs(db, clinicId),
   ]);
   return (
     <>
@@ -57,7 +60,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {access.length === 0 ? (
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
-        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
+        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} proofStatus={new Map([...proofs].map(([k, p]) => [k, p.status]))} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
       )}
     </>
   );
@@ -245,7 +248,8 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
-  const plan = isPlanner(entry.builder);
+  const plan = isChat(entry.builder);
+  const safehouse = isSafehouse(entry.builder);
   const noun = runNoun(entry.builder);
   const title = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
   const crumbs = sop
@@ -294,9 +298,9 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
       <>
         {banner}
         <OptionBHeader
-          back={{ href: `${base}/b/${entry.builder.slug}`, label: "Saved plans" }}
+          back={safehouse ? { href: `${base}#mission-02`, label: "Mission 02" } : { href: `${base}/b/${entry.builder.slug}`, label: "Saved plans" }}
           title={sop ? sopTitle(sop, noun) : entry.builder.name}
-          sub={`${entry.builder.name} · one month per plan · your chat saves as you go`}
+          sub={safehouse ? "Mission 02 · Build the safehouse · your chat saves as you go" : `${entry.builder.name} · one month per plan · your chat saves as you go`}
           chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
         />
         <PlannerChat
@@ -309,6 +313,8 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
           initial={{ messages: interview.messages, sectionsDone: interview.sections_done, allDone: false, sopName: interview.sop_name }}
           planHref={`${base}/b/${slug}/card`}
           hasPlan={!!interview.card}
+          mode={safehouse ? "safehouse" : "planner"}
+          proofHref={safehouse ? `${base}/proof/${entry.builder.slug}` : undefined}
         />
       </>
     );
@@ -360,7 +366,8 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
-  const plan = isPlanner(entry.builder);
+  const plan = isChat(entry.builder);
+  const safehouse = isSafehouse(entry.builder);
   const noun = runNoun(entry.builder);
   const name = sop ? `${entry.builder.name}: ${sopTitle(sop, noun)}` : entry.builder.name;
   const crumbs = [{ label: "Your cards", href: base }, { label: name, href: `${base}/b/${slug}` }, { label: plan ? "Plan" : "Card" }];
@@ -393,7 +400,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
       <OptionBHeader
         back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
         title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
-        sub={plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
+        sub={safehouse ? "Review your setup guide, download the PDF, then follow it and submit your proof." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
       <CardEditor
@@ -420,6 +427,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         interviewHref={`${base}/b/${slug}`}
         isAdmin={!!asAdmin}
         planner={plan}
+        noun={safehouse ? "setup guide" : "plan"}
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
       />
     </>
@@ -441,6 +449,77 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
       <ShadowView clinicName={loaded.clinic.name} steps={steps} base={base} clinicId={asAdmin ? clinicId : undefined} open={fieldTrainingDone(quizzes)} briefings={briefings} />
+    </>
+  );
+}
+
+// Mission 02 proof: what to submit for one safehouse step, its latest proof and the form.
+export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View & { stepKey: string }) {
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, clinicId);
+  if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
+  const step = stage2Step(stepKey);
+  const spec = PROOF[stepKey];
+  if (!step || step.mode !== "debrief" || !spec) notFound();
+  const [done, proofs] = await Promise.all([getClinicSteps(db, clinicId), latestProofs(db, clinicId)]);
+  const open = stage2Open(stepKey, stage1DoneOf(loaded.clinic, loaded.access, done), done);
+  const debrief = loaded.access.find((a) => a.builder.slug === stepKey);
+  const proof = proofs.get(stepKey);
+  const back = `${base}#mission-02`;
+  const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
+  const header = <OptionBHeader back={{ href: back, label: "Mission 02" }} title={`Proof: ${step.name}`} sub={step.real} />;
+  if (done.has(stepKey))
+    return (
+      <>
+        {banner}
+        {header}
+        <Notice tone="success" title="Verified">
+          <p>VFDA verified this step{proof?.review_note ? `: ${proof.review_note}` : "."}</p>
+        </Notice>
+      </>
+    );
+  if (!open || !debrief?.interview?.card)
+    return (
+      <>
+        {banner}
+        {header}
+        <Notice tone="info" title={!open ? "This step isn't open yet" : "Finish the debrief first"}>
+          <p>{!open ? (debrief?.waitingOn ?? "It opens when the step before it is verified.") : "Do the debrief and build your setup PDF, then come back here to submit your proof."}</p>
+          {open && debrief && (
+            <p className="mt-2">
+              <a className={linkClass} href={`${base}/b/${debrief.builder.slug}`}>
+                Open the debrief
+              </a>
+            </p>
+          )}
+        </Notice>
+      </>
+    );
+  return (
+    <>
+      {banner}
+      {header}
+      <Notice tone="info" title="What to submit">
+        <p>{spec.intro}</p>
+      </Notice>
+      {proof?.status === "submitted" && (
+        <Notice tone="warning" title="Waiting for VFDA">
+          <p>You submitted proof on {new Date(proof.submitted_at).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" })}. VFDA will verify it. You can resubmit below if something changed.</p>
+        </Notice>
+      )}
+      {proof?.status === "rejected" && (
+        <Notice tone="danger" title="Sent back: please fix and resubmit">
+          {proof.review_note && <p>{proof.review_note}</p>}
+          {!!proof.ai?.reasons.length && (
+            <ul className="mt-1 list-disc pl-5">
+              {proof.ai.reasons.map((r, i) => (
+                <li key={i}>{r}</li>
+              ))}
+            </ul>
+          )}
+        </Notice>
+      )}
+      <ProofForm stepKey={stepKey} clinicId={asAdmin ? clinicId : undefined} fields={spec.fields} shots={spec.shots} back={back} />
     </>
   );
 }

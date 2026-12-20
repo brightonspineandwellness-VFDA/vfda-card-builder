@@ -3,6 +3,7 @@
 // A planner's chat (Social Media and Marketing: Flux, Kova): one free-flowing
 // conversation for one month's plan. No parts to tick off: the planner leads
 // (month, questions, outline, posts in batches), then "Build my plan PDF".
+// mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my setup PDF", then proof).
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -40,6 +41,8 @@ export function PlannerChat({
   initial,
   planHref,
   hasPlan,
+  mode = "planner",
+  proofHref,
 }: {
   slug: string;
   clinicId?: string;
@@ -50,7 +53,10 @@ export function PlannerChat({
   initial: ChatState;
   planHref: string;
   hasPlan: boolean;
+  mode?: "planner" | "safehouse";
+  proofHref?: string;
 }) {
+  const sh = mode === "safehouse";
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +111,7 @@ export function PlannerChat({
           {pending && (
             <p className="flex items-center gap-2 px-1 text-sm text-muted" role="status">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-hot" aria-hidden="true" />
-              Writing… longer batches of posts can take a minute or two.
+              {sh ? "Writing…" : "Writing… longer batches of posts can take a minute or two."}
             </p>
           )}
         </div>
@@ -130,7 +136,7 @@ export function PlannerChat({
               }
             }}
             rows={4}
-            placeholder="Answer, ask for changes, or say “next batch”…"
+            placeholder={sh ? "Your answer…" : "Answer, ask for changes, or say “next batch”…"}
             className="resize-y border-0! bg-transparent! px-0! text-[0.9375rem] leading-relaxed shadow-none! focus-visible:outline-none"
             disabled={pending}
           />
@@ -147,26 +153,50 @@ export function PlannerChat({
         <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-feature p-5 text-white border border-line">
           <span className="text-xs font-bold tracking-wider text-[#C3C7DA] uppercase">How it works</span>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-[#E4E6F0]">
-            <li>Pick the month and answer the questions</li>
-            <li>Approve the calendar outline</li>
-            <li>Approve the posts, a batch at a time</li>
-            <li>Build your plan PDF</li>
+            {sh ? (
+              <>
+                <li>Answer a few quick questions</li>
+                <li>See your gaps and what VFDA recommends</li>
+                <li>Build your setup PDF and follow it</li>
+                <li>Submit your proof: VFDA verifies it and the next step opens</li>
+              </>
+            ) : (
+              <>
+                <li>Pick the month and answer the questions</li>
+                <li>Approve the calendar outline</li>
+                <li>Approve the posts, a batch at a time</li>
+                <li>Build your plan PDF</li>
+              </>
+            )}
           </ol>
         </section>
         <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
-          <span className="text-sm font-semibold">{hasPlan ? "Your plan PDF" : "When the month is written"}</span>
+          <span className="text-sm font-semibold">{sh ? (hasPlan ? "Your setup PDF" : "When the questions are done") : hasPlan ? "Your plan PDF" : "When the month is written"}</span>
           <span className="text-[0.8125rem] leading-relaxed text-muted">
-            {hasPlan
-              ? "Changed anything here since? Rebuild the plan on the next page, then download the new PDF."
-              : "Everything you approved here goes into a branded PDF, with a weekly checklist your VA ticks off."}
+            {sh
+              ? hasPlan
+                ? "Changed anything here since? Rebuild it on the next page, then download the new PDF."
+                : "Your gaps and the steps to fix them go into a branded PDF you follow."
+              : hasPlan
+                ? "Changed anything here since? Rebuild the plan on the next page, then download the new PDF."
+                : "Everything you approved here goes into a branded PDF, with a weekly checklist your VA ticks off."}
           </span>
           <a href={planHref} className={buttonClass(hasPlan || started ? "primary" : "secondary", "md", "w-full")}>
-            {hasPlan ? "Review my plan →" : "Build my plan PDF →"}
+            {sh ? (hasPlan ? "Review my setup PDF →" : "Build my setup PDF →") : hasPlan ? "Review my plan →" : "Build my plan PDF →"}
           </a>
         </section>
+        {sh && proofHref && hasPlan && (
+          <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+            <span className="text-sm font-semibold">Set it up? Prove it.</span>
+            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, submit your proof. VFDA verifies it, then the next step opens.</span>
+            <a href={proofHref} className={buttonClass("hot", "md", "w-full")}>
+              Submit proof →
+            </a>
+          </section>
+        )}
         <p className="px-1.5 text-xs leading-relaxed text-muted">Never type patient names or health details here.</p>
         <Link href={home} className={buttonClass("ghost", "sm", "self-start")}>
-          ← All cards
+          {sh ? "← Mission 02" : "← All cards"}
         </Link>
       </aside>
     </div>

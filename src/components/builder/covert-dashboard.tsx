@@ -1,6 +1,6 @@
 // The doctor's dashboard, "covert ops" look (Dr. Matt's design canvas, Covert version).
 //   Mission 01: the 7 core cards (operations); Special equipment: The Lab (custom SOPs)
-//   Mission 02: set up & pre-hire checklist   (doctor ticks; opens when Mission 01 is done)
+//   Mission 02: the safehouse, one step at a time (debrief → setup PDF → proof → VFDA verifies; opens when Mission 01 is done)
 //   Mission 03: hire & onboard checklist      (doctor ticks; opens when Mission 02 is done)
 //   Monthly ops: the bonus planners (Flux, Kova, Beacon, Axel), released by VFDA per clinic.
 
@@ -159,6 +159,67 @@ function WeekReports({ vas, week, base }: { vas: QuizVa[]; week: number; base: s
   );
 }
 
+// One Mission 02 step. "read" steps are ticked (StepRow); the others go debrief → setup PDF → proof → VFDA verifies.
+function SafehouseRow({
+  step,
+  entry,
+  done,
+  next,
+  open,
+  proof,
+  base,
+}: {
+  step: Step;
+  entry?: BuilderAccess;
+  done: boolean;
+  next: boolean;
+  open: boolean;
+  proof?: "submitted" | "rejected" | "verified";
+  base: string;
+}) {
+  const built = !!entry?.interview?.card;
+  const started = entry?.status === "in_progress";
+  const coach = step.mode === "coach";
+  const s = done
+    ? { label: "VERIFIED", color: GRN, href: undefined }
+    : !open
+      ? { label: "", color: DIM, href: undefined }
+      : !built
+        ? { label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: entry ? `${base}/b/${entry.builder.slug}` : undefined }
+        : coach
+          ? { label: "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: `${base}/b/${entry!.builder.slug}/card` }
+          : proof === "submitted"
+            ? { label: "UNDER REVIEW", color: "#fbbf24", href: `${base}/proof/${step.key}` }
+            : proof === "rejected"
+              ? { label: "FIX & RESUBMIT", color: RED, href: `${base}/proof/${step.key}` }
+              : { label: "SUBMIT PROOF", color: RED, href: `${base}/proof/${step.key}` };
+  const nameColor = done ? "#aab3c2" : next ? "#ffffff" : open ? "#c3cad6" : DIM;
+  const body = (
+    <>
+      <span
+        aria-hidden="true"
+        className="flex h-[18px] w-[18px] shrink-0"
+        style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
+      />
+      <span className="min-w-0 flex-1" title={step.real} style={{ fontSize: 15, color: nameColor, fontWeight: next && !done ? 600 : 400 }}>
+        {step.name}
+      </span>
+      {s.label && (
+        <span className="shrink-0" style={{ ...MONO, fontSize: 10.5, fontWeight: 600, letterSpacing: "0.1em", color: s.color, border: `1px solid ${s.color}`, padding: "2px 6px" }}>
+          {s.label}
+        </span>
+      )}
+    </>
+  );
+  return s.href ? (
+    <a href={s.href} className="flex min-h-[34px] w-full items-center gap-3 no-underline hover:opacity-90">
+      {body}
+    </a>
+  ) : (
+    <div className="flex min-h-[34px] w-full items-center gap-3">{body}</div>
+  );
+}
+
 export function CovertDashboard({
   clinicName,
   access,
@@ -169,7 +230,9 @@ export function CovertDashboard({
   deadDrop = [],
   needsCheck = new Set<string>(),
   needsPush = new Set<string>(),
+  proofStatus = new Map<string, "submitted" | "rejected" | "verified">(),
 }: {
+  proofStatus?: Map<string, "submitted" | "rejected" | "verified">; // Mission 02: each step's latest proof
   needsPush?: Set<string>; // finished operations not yet on the office's linked Trello board: push first, then the field manual
   needsCheck?: Set<string>; // finished operations whose latest card hasn't passed the check (PDF would be a draft)
   clinicName: string;
@@ -185,6 +248,7 @@ export function CovertDashboard({
   const extras = access.filter((a) => a.builder.kind === "extra"); // optional operations after Endgame (8. Ledger)
   const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
   const planners = access.filter((a) => a.builder.kind === "planner");
+  const safehouse = new Map(access.filter((a) => a.builder.kind === "safehouse").map((a) => [a.builder.slug, a])); // Mission 02 debriefs
 
   // An operation is cleared when it's finished, on the office's Trello board (if one is linked) and its field
   // manual is downloaded (sealed). Mission 02 opens when all 7 are cleared.
@@ -546,7 +610,10 @@ export function CovertDashboard({
                   {g.steps.map((s) => {
                     const done = steps.has(s.key);
                     const next = s.key === nextS2?.key;
-                    return <StepRow key={s.key} step={s} done={done} next={next} open={open} action={tick(s.key)} />;
+                    // One step at a time: a step opens once every step before it is verified.
+                    const stepOpen = s1Done && STAGE2_KEYS.slice(0, STAGE2_KEYS.indexOf(s.key)).every((k) => steps.has(k));
+                    if (s.mode === "read") return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
+                    return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} proof={proofStatus.get(s.key)} base={base} />;
                   })}
                   {complete && (
                     <span className="pointer-events-none absolute top-2 right-1 opacity-90">
@@ -583,7 +650,7 @@ export function CovertDashboard({
                   </a>
                 ) : (
                   <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: `1px solid ${RED}`, color: "#f87171", ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
-                    TICK EACH ONE WHEN IT&apos;S DONE
+                    EACH STEP OPENS WHEN THE ONE BEFORE IT IS VERIFIED
                   </div>
                 )}
               </div>

@@ -30,6 +30,7 @@ export function CardEditor({
   interviewHref,
   isAdmin,
   planner = false,
+  noun = "plan",
   finished = null,
 }: {
   slug: string;
@@ -48,6 +49,7 @@ export function CardEditor({
   isAdmin: boolean;
   // A monthly Social Media and Marketing plan: ends as a PDF (no check, no Trello).
   planner?: boolean;
+  noun?: string; // what a planner-style result is called: "plan", or "setup guide" for safehouse debriefs
   // The passing check for this card, if any: its safety items, mismatches and notes.
   finished?: Quality | null;
 }) {
@@ -158,10 +160,12 @@ export function CardEditor({
   if (!card) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
-        <h2>{planner ? "Ready to build your plan?" : "Ready to build your card?"}</h2>
+        <h2>{planner ? `Ready to build your ${noun}?` : "Ready to build your card?"}</h2>
         <p className="text-muted">
           {planner
-            ? "I'll gather everything you approved in the chat (strategy, calendar and every post or piece) into your monthly plan, with a weekly checklist for your VA. You can edit it, then download the PDF. This can take a couple of minutes."
+            ? noun === "plan"
+              ? "I'll gather everything you approved in the chat (strategy, calendar and every post or piece) into your monthly plan, with a weekly checklist for your VA. You can edit it, then download the PDF. This can take a couple of minutes."
+              : `I'll turn the chat into your ${noun}: your gaps, the steps to fix them, and what to submit as proof. You can edit it, then download the PDF. This takes about a minute.`
             : `I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish${pushEnabled ? ", push it to Trello" : ""} and download your PDF. This takes about a minute.`}
         </p>
         {message && (
@@ -170,7 +174,7 @@ export function CardEditor({
           </Notice>
         )}
         <Button variant="hot" onClick={build} disabled={pending}>
-          {building ? (planner ? "Building your plan…" : "Building your card…") : planner ? "Build my plan" : "Build my card"}
+          {building ? (planner ? `Building your ${noun}…` : "Building your card…") : planner ? `Build my ${noun}` : "Build my card"}
         </Button>
       </div>
     );
@@ -180,7 +184,7 @@ export function CardEditor({
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
       <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2>{planner ? "Your plan" : "Your card"}</h2>
+          <h2>{planner ? `Your ${noun}` : "Your card"}</h2>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={build} disabled={pending}>
               {building ? "Rebuilding…" : planner ? "Rebuild from my chat" : "Rebuild from my answers"}
@@ -195,18 +199,18 @@ export function CardEditor({
             <p>{message.text}</p>
           </Notice>
         )}
-        <Field label={planner ? "Plan title" : "Card title"} htmlFor="title">
+        <Field label={planner ? "Title" : "Card title"} htmlFor="title">
           <input id="title" value={title} onChange={(e) => edit(setTitle)(e.target.value)} className="w-full" />
         </Field>
         <Field
-          label={planner ? "The plan" : "Description"}
+          label={planner ? `The ${noun}` : "Description"}
           htmlFor="desc"
           helper={planner ? "Markdown: ## and ### for headings, - for bullets, ** for bold." : "Markdown: ## for headings, ** for bold. [Doctor to confirm: …] marks anything you didn't cover."}
         >
           <textarea id="desc" value={description} onChange={(e) => edit(setDescription)(e.target.value)} rows={16} className="w-full font-mono text-sm" />
         </Field>
         <div className="flex flex-col gap-3">
-          <h3>{planner ? "VA weekly checklists" : "Checklists"}</h3>
+          <h3>{planner ? (noun === "plan" ? "VA weekly checklists" : "Checklists") : "Checklists"}</h3>
           {lists.map((l, n) => (
             <div key={n} className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-line p-3">
               <div className="flex gap-2">
@@ -245,7 +249,7 @@ export function CardEditor({
       {planner ? (
         <aside className="flex w-full flex-col gap-4 lg:w-80">
           <div className="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-hot bg-surface p-5">
-            <h2>Your plan PDF</h2>
+            <h2>Your {noun} PDF</h2>
             {dirty ? (
               <p className="text-sm text-muted">Save your changes first, then download the PDF.</p>
             ) : (
@@ -253,7 +257,7 @@ export function CardEditor({
                 Download PDF
               </a>
             )}
-            <p className="text-sm text-muted">Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done.</p>
+            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then submit your proof from the dashboard."}</p>
             <a href={interviewHref} className={buttonClass("ghost", "sm", "self-start")}>
               ← Back to the chat
             </a>

@@ -16,9 +16,14 @@ import "server-only";
 //
 // Planners (Social Media and Marketing: Flux, Kova) are repeatable too (one plan per run),
 // but stay locked in either mode until VFDA opens them for the clinic.
+//
+// Safehouse debriefs (Mission 02) open one step at a time: Mission 01 done and every step before it
+// verified (src/lib/steps.ts). VFDA's override still wins.
 
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
-import { getClinic, getInterviews, getOverrides, getVersions, isCore, isExtra, isHandbook, isPlanner, listBuilders } from "@/lib/builders";
+import { getClinic, getInterviews, getOverrides, getVersions, isCore, isExtra, isHandbook, isPlanner, isSafehouse, listBuilders } from "@/lib/builders";
+import { DEMO_M1, getClinicSteps, sealedKey, stage2Open, stage2Step, STAGE2_STEPS } from "@/lib/steps";
+import { canPushToTrello } from "@/lib/trello";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
 
@@ -67,6 +72,7 @@ export function computeAccess(
   versions: Map<string, BuilderVersion>,
   interviews: Interview[],
   overrides: Map<string, "locked" | "open">,
+  safehouseOpen: (slug: string) => { open: boolean; waitingOn: string } = () => ({ open: false, waitingOn: "Opens with Mission 02" }),
 ): BuilderAccess[] {
   const repeatable = new Set(builders.filter((b) => b.repeatable).map((b) => b.id));
   const byBuilder = new Map(interviews.filter((i) => !repeatable.has(i.builder_id) && i.seq === 1).map((i) => [i.builder_id, i]));
@@ -88,6 +94,13 @@ export function computeAccess(
       };
     }
     const interview = byBuilder.get(builder.id) ?? null;
+    if (isSafehouse(builder)) {
+      const gate = safehouseOpen(builder.slug);
+      const open = override === "locked" ? false : override === "open" ? true : gate.open;
+      const started = !!interview && (interview.status === "pushed" || interview.messages.some((m) => m.role === "user"));
+      const status: CardStatus = !open ? "locked" : interview?.status === "pushed" ? "pushed" : started ? "in_progress" : "open";
+      return { builder, version, interview, override, status, waitingOn: open ? null : override === "locked" ? "VFDA will unlock this for you" : gate.waitingOn, sops: [], key: builder.slug };
+    }
     if (isHandbook(builder) || isExtra(builder)) {
       // Standing Orders and optional operations (8. Ledger): one per office, open any time unless VFDA locks it.
       const open = override !== "locked";
@@ -124,16 +137,38 @@ export const nextCore = (access: BuilderAccess[], builderId: string) => {
   return n >= 0 ? (chain[n + 1] ?? null) : null;
 };
 
+// Mission 01 is done when every core card is finished, on the linked Trello board (when it can be pushed) and its
+// field manual downloaded (sealed). Same rule as the dashboard and the step ticks.
+export function stage1DoneOf(clinic: Pick<Clinic, "trello_board_id">, access: BuilderAccess[], done: Set<string>): boolean {
+  if (done.has(DEMO_M1)) return true;
+  const core = access.filter((a) => isCore(a.builder));
+  const onTrello = (a: BuilderAccess) => !clinic.trello_board_id || !canPushToTrello(a.builder) || !!a.interview?.trello_card_url;
+  return core.length > 0 && core.every((a) => a.status === "pushed" && done.has(sealedKey(a.builder.slug)) && onTrello(a));
+}
+
 export async function loadClinicAccess(db: Db, clinicId: string) {
   const clinic = await getClinic(db, clinicId);
   if (!clinic) return null;
-  const [builders, interviews, overrides] = await Promise.all([
+  const [builders, interviews, overrides, done] = await Promise.all([
     listBuilders(db, { activeOnly: true }),
     getInterviews(db, clinicId),
     getOverrides(db, clinicId),
+    getClinicSteps(db, clinicId),
   ]);
   const versions = await getVersions(db, builders.map((b) => b.id));
-  return { clinic, access: computeAccess(clinic, builders, versions, interviews, overrides) };
+  // Core cards don't depend on safehouse access, so Mission 01 is worked out first, then the safehouse gates.
+  const base = computeAccess(clinic, builders, versions, interviews, overrides);
+  if (!builders.some(isSafehouse)) return { clinic, access: base };
+  const s1 = stage1DoneOf(clinic, base, done);
+  const gate = (slug: string) => {
+    const step = stage2Step(slug);
+    if (!step) return { open: false, waitingOn: "Not part of Mission 02" };
+    if (!s1) return { open: false, waitingOn: "Opens when Mission 01 is complete" };
+    if (stage2Open(slug, s1, done)) return { open: true, waitingOn: "" };
+    const before = STAGE2_STEPS[STAGE2_STEPS.indexOf(step) - 1];
+    return { open: false, waitingOn: `Opens when "${before?.name ?? "the step before"}" is verified` };
+  };
+  return { clinic, access: computeAccess(clinic, builders, versions, interviews, overrides, gate) };
 }
 
 export const STATUS_LABEL: Record<CardStatus, string> = {
