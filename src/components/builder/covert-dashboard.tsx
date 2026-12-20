@@ -297,7 +297,7 @@ export function CovertDashboard({
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
-    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "Readiness check with Dr. Matt") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
+    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "Final interview with Dr. Matt") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
   const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
 
   const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
@@ -607,7 +607,9 @@ export function CovertDashboard({
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
           // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
           const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key)));
-          const complete = open && doneCount === g.steps.length; // a locked dossier never shows as cleared
+          // The last dossier ends with the final interview (the readiness check with Dr. Matt) before hire.
+          const last = gi === STAGE2.length - 1;
+          const complete = open && doneCount === g.steps.length && (!last || ready); // a locked dossier never shows as cleared
           const hasNext = open && !complete;
           const nextD = STAGE2[gi + 1];
           return (
@@ -619,7 +621,7 @@ export function CovertDashboard({
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>DOSSIER {g.code}</span>
-                <span style={{ color: complete ? GRN : open ? DIM : DIM }}>{complete ? "CLEARED" : open ? `${doneCount}/${g.steps.length}` : "SEALED"}</span>
+                <span style={{ color: complete ? GRN : open ? DIM : DIM }}>{complete ? "CLEARED" : open ? `${doneCount + (last && ready ? 1 : 0)}/${g.steps.length + (last ? 1 : 0)}` : "SEALED"}</span>
               </div>
               <h3 style={{ ...OSW, fontWeight: 700, fontSize: 30, lineHeight: 1.05, color: open ? "#e6e9ee" : "#5f6876" }}>{g.name}</h3>
               {open ? (
@@ -655,6 +657,32 @@ export function CovertDashboard({
                       );
                     return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} base={base} />;
                   })}
+                  {last && (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex min-h-[34px] items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-[18px] w-[18px] shrink-0 items-center justify-center"
+                          style={{ border: `2px solid ${ready ? "#22c55e" : s2Steps ? RED : "#2f3742"}`, background: ready ? "#22c55e" : "transparent", boxSizing: "border-box", color: "#04140a", fontSize: 12, fontWeight: 700 }}
+                        >
+                          {ready ? "✓" : ""}
+                        </span>
+                        <span style={{ fontSize: 15, color: ready ? GRN : s2Steps ? "#e6e9ee" : DIM }}>Final interview with Dr. Matt</span>
+                      </div>
+                      {s2Steps && !ready && (
+                        <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
+                          <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Then Mission 03 opens.</span>
+                          {readinessUrl ? (
+                            <a href={readinessUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
+                              BOOK YOUR FINAL INTERVIEW ↗
+                            </a>
+                          ) : (
+                            <span style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>YOUR VFDA COACH WILL REACH OUT TO BOOK IT</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {complete && (
                     <span className="pointer-events-none absolute top-2 right-1 opacity-90">
                       <Stamp color={GRN} rotate={-10} size={14} bg={PANEL}>
@@ -700,7 +728,7 @@ export function CovertDashboard({
                   </a>
                 ) : (
                   <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: `1px solid ${RED}`, color: "#f87171", ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
-                    EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE
+                    {last && doneCount === g.steps.length ? "LAST: YOUR FINAL INTERVIEW WITH DR. MATT" : "EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE"}
                   </div>
                 )}
               </div>
@@ -709,32 +737,6 @@ export function CovertDashboard({
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : s2Steps ? RED : LINE }}>
-        <div>
-          <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
-          <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
-            {s2Done
-              ? "Readiness check passed. Your office is ready for its human asset."
-              : s2Steps
-                ? "Last step: a 15-minute readiness check with Dr. Matt. Share your screen and he goes through every safehouse step with you. Then Mission 03 opens."
-                : "Complete Mission 02, then a 15-minute readiness check with Dr. Matt, and your office is ready for its human asset."}
-          </div>
-          {s2Steps && !ready && readinessUrl && (
-            <a href={readinessUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block no-underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.1em", color: "#12060a", background: RED, padding: "10px 16px", borderRadius: 4 }}>
-              BOOK YOUR READINESS CHECK ↗
-            </a>
-          )}
-          {s2Steps && !ready && !readinessUrl && (
-            <div className="mt-2" style={{ ...MONO, fontSize: 12, letterSpacing: "0.1em", color: RED }}>
-              YOUR VFDA COACH WILL REACH OUT TO BOOK IT
-            </div>
-          )}
-        </div>
-        <Stamp color={s2Done ? GRN : s2Steps ? RED : DIM} size={14}>
-          {s2Done ? "GRANTED" : s2Steps ? "READINESS CHECK" : `${STAGE2_KEYS.length - s2} TO GO`}
-        </Stamp>
-      </div>
-
       {/* Mission 03: hire & onboard */}
       <div id="mission-03" />
       <SectionHead

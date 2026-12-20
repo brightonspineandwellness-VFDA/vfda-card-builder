@@ -211,7 +211,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
       <span id="mission-02" />
       <Card
         title="Mission 02 · Build the safehouse"
-        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the readiness check opens Mission 03.`}
+        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the final interview (readiness check) opens Mission 03.`}
       >
         <div className="mb-2 flex flex-col gap-2 rounded border border-line p-3">
           <span className="text-sm font-semibold">Quick controls (demos and walkthrough videos)</span>
@@ -276,7 +276,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
           })}
           <section className="flex flex-wrap items-center justify-between gap-2 py-4">
             <span>
-              <span className="font-semibold">Readiness check (15 minutes with Dr. Matt)</span>
+              <span className="font-semibold">Final interview before hire (readiness check, 15 minutes with Dr. Matt)</span>
               <span className="block text-sm text-muted">
                 {done.has(READINESS_KEY)
                   ? `Passed · ${records.get(READINESS_KEY) ? showDate(records.get(READINESS_KEY)!.submitted_at) : ""}`
@@ -294,7 +294,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
                 <>
                   <input name="note" placeholder="Note (optional)" className="w-48" />
                   <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
-                    Readiness passed: open Mission 03
+                    Final interview passed: open Mission 03
                   </button>
                 </>
               )}

@@ -12,7 +12,7 @@ import type { Db } from "@/lib/builders";
 
 export type SelfCheck = { intro: string; items: string[] };
 
-const INTRO = "Tick each one once it's really done. Your VFDA coach goes over these with you in your readiness check before you hire.";
+const INTRO = "Tick each one once it's really done. Your VFDA coach goes over these with you in your final interview with Dr. Matt before you hire.";
 
 export const SELF_CHECKS: Record<string, SelfCheck> = {
   "s2-1password": {
