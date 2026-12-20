@@ -18,7 +18,7 @@ import { appUrl, dmVfda, escapeHtml, postToSlack, sendEmail } from "@/lib/notify
 import { createAdminClient } from "@/lib/supabase/server";
 import { createSop, ensureInterview } from "@/lib/interviews";
 import { isSealed, sealedKey } from "@/lib/steps";
-import { canPushToTrello, getLists, getListsWith, pushCard, trelloConfigured } from "@/lib/trello";
+import { canPushToTrello, findCardByName, getLists, getListsWith, pushCard, trelloConfigured } from "@/lib/trello";
 import { findList } from "@/lib/trello-lists";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
@@ -509,7 +509,11 @@ export async function pushCardAction(
     const result = await pushCard({
       boardId: clinic.trello_board_id,
       listId,
-      existingCardId: interview.trello_card_id,
+      // Mission 02: the office's board is a copy of VFDA's, so the step's card is already there (mostly blank).
+      // The first push fills that card instead of adding a second one.
+      existingCardId:
+        interview.trello_card_id ??
+        (isSafehouse(ctx.entry.builder) ? await findCardByName(clinic.trello_board_id, interview.card.title).catch(() => null) : null),
       card: interview.card,
       coverColor: ctx.entry.builder.label_color,
     });

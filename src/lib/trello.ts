@@ -166,7 +166,8 @@ export async function pushCard(input: {
 // An open card on the board with this exact name (so a copied VFDA card isn't added twice).
 export async function findCardByName(boardId: string, name: string): Promise<string | null> {
   const cards = await call<{ id: string; name: string }[]>("GET", `/boards/${boardId}/cards`, { filter: "open", fields: "name" });
-  return cards.find((c) => c.name.trim() === name.trim())?.id ?? null;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  return cards.find((c) => norm(c.name) === norm(name))?.id ?? null;
 }
 
 // Puts one of VFDA's cards on the office's board as VFDA wrote it (Mission 02, C-1 to C-3), in the "VFDA Review"
