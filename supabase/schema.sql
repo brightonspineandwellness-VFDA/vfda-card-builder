@@ -72,7 +72,7 @@ create table public.builders (
   default_list       text not null default '',  -- Trello list name the card goes to by default
   unlock_order       integer not null default 0,
   repeatable         boolean not null default false, -- one interview per SOP, as many as needed (SOP Architect)
-  kind               text not null default 'card' check (kind in ('card', 'planner', 'handbook', 'extra')), -- planner: monthly planners (add-planners.sql); handbook: Standing Orders (add-standing-orders.sql); extra: optional operations (add-ledger.sql)
+  kind               text not null default 'card' check (kind in ('card', 'planner', 'handbook', 'extra', 'safehouse')), -- planner: monthly planners (add-planners.sql); handbook: Standing Orders (add-standing-orders.sql); extra: optional operations (add-ledger.sql); safehouse: Mission 02 debriefs (add-safehouse.sql)
   active             boolean not null default false, -- false = hidden from doctors (draft)
   current_version_id uuid,
   created_at         timestamptz not null default now(),

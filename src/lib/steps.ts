@@ -6,7 +6,13 @@ import type { Db } from "@/lib/builders";
 import type { QuizVa } from "@/lib/quiz-app";
 
 // name: the code name on the dashboard (Dr. Matt's covert canvas); real: what the step actually is.
-export type Step = { key: string; name: string; real?: string };
+// Mission 02 (the safehouse) steps also have a mode:
+//   "debrief": a safehouse debrief (builder kind "safehouse", slug = the step key), then the doctor submits proof
+//              and VFDA verifies it (src/lib/proofs.ts). Verified = the step's row in clinic_steps.
+//   "coach":   a safehouse debrief, then VFDA verifies after a live session (the doctor submits no proof).
+//   "read":    no debrief: the doctor reads a VFDA Trello card and ticks it.
+export type StepMode = "debrief" | "coach" | "read";
+export type Step = { key: string; name: string; real?: string; mode?: StepMode };
 export type StepGroup = { code: string; name: string; steps: Step[] };
 
 export const STAGE2: StepGroup[] = [
@@ -14,30 +20,30 @@ export const STAGE2: StepGroup[] = [
     code: "A",
     name: "Secure Comms",
     steps: [
-      { key: "s2-1password", name: "Digital keys to your office", real: "1Password" },
-      { key: "s2-slack", name: "Private line to your team", real: "Slack" },
-      { key: "s2-connectwise", name: "Remote access to your office computers", real: "ConnectWise" },
+      { key: "s2-1password", name: "Digital keys to your office", real: "1Password", mode: "debrief" },
+      { key: "s2-slack", name: "Private line to your team", real: "Slack", mode: "debrief" },
+      { key: "s2-connectwise", name: "Remote access to your office computers", real: "ScreenConnect (live install)", mode: "coach" },
     ],
   },
   {
     code: "B",
     name: "Inside Access",
     steps: [
-      { key: "s2-scripts", name: "Secret handshake", real: "Phone & text scripts" },
-      { key: "s2-texting", name: "Patient messaging keys", real: "Texting platform login & training" },
-      { key: "s2-ehr-logins", name: "Records vault keys", real: "EHR logins for training" },
-      { key: "s2-using-slack", name: "Back-channel drills", real: "Using Slack" },
-      { key: "s2-email", name: "Inbox command", real: "Managing email" },
+      { key: "s2-scripts", name: "Secret handshake", real: "Phone & text scripts", mode: "debrief" },
+      { key: "s2-texting", name: "Patient messaging keys", real: "Texting platform", mode: "debrief" },
+      { key: "s2-ehr-logins", name: "Records vault keys", real: "EHR access & practice patients", mode: "debrief" },
+      { key: "s2-using-slack", name: "Back-channel drills", real: "Team Slack drills", mode: "debrief" },
+      { key: "s2-email", name: "Inbox command", real: "Inbox rules", mode: "debrief" },
     ],
   },
   {
     code: "C",
     name: "Final Briefing",
     steps: [
-      { key: "s2-csw", name: "Clean transmission", real: "CSW format" },
-      { key: "s2-eod", name: "End-of-day debrief", real: "EOD reporting" },
-      { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel" },
-      { key: "s2-modules", name: "Advanced clearance", real: "Access to Modules 4 & 5" },
+      { key: "s2-csw", name: "Clean transmission", real: "CSW format", mode: "read" },
+      { key: "s2-eod", name: "End-of-day debrief", real: "EOD reporting", mode: "read" },
+      { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel", mode: "read" },
+      { key: "s2-modules", name: "Advanced clearance", real: "Hiring videos + welcome email", mode: "debrief" },
     ],
   },
 ];
@@ -104,6 +110,13 @@ export const BRIEFINGS: { number: number; week: number; drills: [number, number]
 ];
 
 export const STAGE2_KEYS = STAGE2.flatMap((g) => g.steps.map((s) => s.key));
+export const STAGE2_STEPS = STAGE2.flatMap((g) => g.steps);
+export const stage2Step = (key: string) => STAGE2_STEPS.find((s) => s.key === key) ?? null;
+// Mission 02 opens one step at a time: a step is open once Mission 01 is done and every step before it is verified.
+export const stage2Open = (key: string, stage1Done: boolean, done: Set<string>) => {
+  const i = STAGE2_KEYS.indexOf(key);
+  return i >= 0 && stage1Done && STAGE2_KEYS.slice(0, i).every((k) => done.has(k));
+};
 export const STAGE3_KEYS = [HIRE.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);
 

@@ -73,6 +73,7 @@ export async function cardPdf(input: {
   builderName: string;
   draft: boolean;
   planner?: boolean;
+  safehouse?: boolean; // a Mission 02 setup guide: its checklists are the doctor's, not the VA's
   review?: PdfReview | null;
 }): Promise<Uint8Array> {
   const pdf = await Pdf.create({
@@ -92,7 +93,7 @@ export async function cardPdf(input: {
     });
   if (input.card.description.trim()) description(pdf, input.card.description);
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
-  if (input.planner && lists.length) pdf.heading("VA checklist: tick each one when it's done", { keep: 60 });
+  if (input.planner && lists.length) pdf.heading(input.safehouse ? "Checklist: tick each one when it's done" : "VA checklist: tick each one when it's done", { keep: 60 });
   for (const c of lists) checklist(pdf, c.name, c.items);
   if (input.review) reviewSection(pdf, input.review);
   if (!input.planner) checklist(pdf, REVIEW.name, REVIEW.items);

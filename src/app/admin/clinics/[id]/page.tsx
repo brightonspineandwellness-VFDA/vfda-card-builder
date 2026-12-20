@@ -22,6 +22,9 @@ import {
 import { requireRole } from "@/lib/auth";
 import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
+import { coachVerifyAction, reviewProofAction } from "@/lib/proof-actions";
+import { latestProofs, PROOF, signedProofUrls } from "@/lib/proofs";
+import { getClinicSteps, STAGE2 } from "@/lib/steps";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,8 +49,9 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
   const loaded = await loadClinicAccess(db, id);
   if (!loaded) notFound();
   const { clinic, access } = loaded;
-  const doctors = await loadDoctors(db, id);
+  const [doctors, done, proofs] = await Promise.all([loadDoctors(db, id), getClinicSteps(db, id), latestProofs(db, id)]);
   const auto = clinic.unlock_mode === "auto";
+  const shots = new Map(await Promise.all([...proofs.values()].map(async (p) => [p.id, await signedProofUrls(db, p.files)] as const)));
 
   return (
     <>
@@ -57,6 +61,92 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         description={clinic.trello_board_name ? `Trello: ${clinic.trello_board_name}` : "Trello board not linked yet"}
         actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
+
+      <span id="proofs" />
+      <Card title="Mission 02 proofs" description="Each safehouse step opens when the one before it is verified. Check the proof (and anything VFDA checks itself), then verify or send it back with what to fix.">
+        <div className="flex flex-col divide-y divide-line">
+          {STAGE2.flatMap((g) => g.steps.map((s) => ({ g, s }))).map(({ g, s }) => {
+            const p = proofs.get(s.key);
+            const spec = PROOF[s.key];
+            const isDone = done.has(s.key);
+            return (
+              <section key={s.key} className="flex flex-col gap-2 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {g.code} · {s.name} <span className="font-normal text-muted">({s.real})</span>
+                  </span>
+                  <StatusBadge
+                    label={isDone ? "Verified" : s.mode === "read" ? "Doctor ticks it" : s.mode === "coach" ? "Awaiting live install" : p?.status === "submitted" ? "Proof to review" : p?.status === "rejected" ? "Sent back" : "No proof yet"}
+                    tone={isDone ? "success" : p?.status === "submitted" ? "warning" : undefined}
+                  />
+                </div>
+                {s.mode === "coach" && (
+                  <form className="flex flex-wrap items-end gap-2">
+                    <input name="note" placeholder="Note (optional), e.g. who did the install" className="min-w-[240px] flex-1" />
+                    {isDone ? (
+                      <button formAction={coachVerifyAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
+                        Reopen
+                      </button>
+                    ) : (
+                      <button formAction={coachVerifyAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                        Live install done: verify
+                      </button>
+                    )}
+                  </form>
+                )}
+                {spec?.vfdaChecks && !isDone && <p className="text-sm text-muted">VFDA checks: {spec.vfdaChecks}</p>}
+                {p && s.mode === "debrief" && (
+                  <div className="flex flex-col gap-2 rounded border border-line p-3 text-sm">
+                    <span className="text-muted">Submitted {showDate(p.submitted_at)}{p.reviewed_at ? ` · reviewed ${showDate(p.reviewed_at)}` : ""}</span>
+                    {spec?.fields.map((f) => (
+                      <p key={f.key}>
+                        <span className="font-semibold">{f.label}:</span> {p.fields[f.key] || "(blank)"}
+                      </p>
+                    ))}
+                    {p.ai && (
+                      <p>
+                        <span className="font-semibold">Automatic check: {p.ai.verdict}.</span> {p.ai.summary}
+                        {p.ai.reasons.length > 0 && ` ${p.ai.reasons.join(" ")}`}
+                        {p.ai.phi_or_secret && " (Patient info or a password was visible: the screenshots were deleted.)"}
+                      </p>
+                    )}
+                    {p.review_note && <p><span className="font-semibold">Note:</span> {p.review_note}</p>}
+                    {(shots.get(p.id) ?? []).filter(Boolean).length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {(shots.get(p.id) ?? []).filter(Boolean).map((u, i) => (
+                          <a key={i} href={u} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={u} alt={`Proof screenshot ${i + 1}`} className="h-28 w-auto rounded border border-line" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {p.status === "submitted" && (
+                      <form className="flex flex-wrap items-end gap-2">
+                        <input name="note" placeholder="What to fix (needed to send back)" className="min-w-[240px] flex-1" />
+                        <button formAction={reviewProofAction.bind(null, p.id, "reject")} className="rounded border border-line px-3 py-1.5 text-sm">
+                          Send back
+                        </button>
+                        <button formAction={reviewProofAction.bind(null, p.id, "verify")} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                          Verify
+                        </button>
+                      </form>
+                    )}
+                    {p.status === "verified" && isDone && (
+                      <form className="flex flex-wrap items-end gap-2">
+                        <input name="note" placeholder="Why it's reopened" className="min-w-[240px] flex-1" />
+                        <button formAction={reviewProofAction.bind(null, p.id, "reject")} className="rounded border border-line px-3 py-1.5 text-sm">
+                          Reopen
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </Card>
 
       <Card title="Unlock mode">
         <div className="flex flex-wrap gap-3">

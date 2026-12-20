@@ -47,6 +47,23 @@ which the app now reads). It adds four monthly planners: **VFDA Flux** (social m
   Mandatory Standards. "Build my plan PDF" compiles what was approved in the chat into a branded PDF with a weekly VA
   checklist. No Trello push, no completeness check. Edit their prompts under Builders like any other.
 
+## Mission 02: the safehouse (debriefs and proof)
+
+Run `supabase/add-safehouse.sql` once in the SQL Editor **before deploying this version**. It adds builder kind `safehouse`,
+the `step_proofs` table, a private storage bucket `safehouse-proofs` for proof screenshots, and the 9 safehouse debriefs
+(prompts in `references/safehouse/*.md`; edit them later under Builders like any other).
+
+- Mission 02 opens when Mission 01 is complete, **one step at a time**: each step opens when the step before it is verified.
+- Most steps: a short debrief chat (5–10 minutes) → **Build my setup PDF** → the doctor follows it → **Submit proof**
+  (answers + screenshots, `src/lib/proofs.ts`). An automatic check sends back proof that's clearly wrong or shows patient
+  info or a password (those screenshots are deleted). Everything else waits for VFDA.
+- VFDA verifies or sends back each proof on the clinic page (**Mission 02 proofs**, Slack ping on every submission).
+  Verifying ticks the step, which opens the next one.
+- Remote access (A-3) is installed live: after the session, VFDA clicks **Live install done: verify** on the clinic page.
+- Clean transmission, End-of-day debrief and Rules of engagement have no debrief: the doctor reads the card and ticks it.
+- Before going live, fill in the placeholders in the debrief prompts (VFDA's Slack invite email, booking links, the
+  verification phone number, Trello card and video links). See `references/safehouse/`.
+
 ## Quiz reports (Field training)
 
 The dashboard's Field training card shows each VA's quiz results from the VFDA VA Quiz app: best score per

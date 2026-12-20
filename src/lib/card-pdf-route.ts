@@ -2,7 +2,7 @@ import "server-only";
 
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, resolveEntry, runNoun, sopTitle } from "@/lib/access";
-import { isCore, isPlanner } from "@/lib/builders";
+import { isChat, isCore, isSafehouse } from "@/lib/builders";
 import { sealedKey } from "@/lib/steps";
 import { cardPdf } from "@/lib/card-pdf";
 import { qualityPassed } from "@/lib/quality";
@@ -36,10 +36,10 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   const card = entry.interview?.card;
   if (!card) return fail(404, "Build the card first.");
 
-  const planner = isPlanner(entry.builder);
+  const planner = isChat(entry.builder); // plans and safehouse setup PDFs: no draft mark, no review checklist
   const draft = !planner && !qualityPassed(entry.interview);
   const assignment = entry.builder.repeatable && entry.interview ? sopTitle(entry.interview, runNoun(entry.builder)) : entry.builder.name;
-  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft, planner, review: reviewOf(entry.interview) });
+  const bytes = await cardPdf({ card, clinicName: loaded.clinic.name, builderName: entry.builder.repeatable ? entry.builder.name : assignment, draft, planner, safehouse: isSafehouse(entry.builder), review: reviewOf(entry.interview) });
   const base =
     `VFDA - ${loaded.clinic.name} - ${assignment}${draft ? " - DRAFT" : ""}`
       .replace(/[^A-Za-z0-9 ._-]+/g, " ")

@@ -9,7 +9,8 @@ const openingOf = (entry: BuilderAccess, deadDropFiles = 0) => {
   // Planners just ask their first question (which month).
   if (entry.builder.kind === "planner") return entry.version?.sections[0]?.question ?? "Which month is this plan for?";
   const first = entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.";
-  const q = `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
+  // Safehouse debriefs (Mission 02): free-flowing, so just their first question (it says "First: ...").
+  const q = entry.builder.kind === "safehouse" ? first : `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
   return deadDropFiles
     ? `I've got the ${deadDropFiles} file${deadDropFiles === 1 ? "" : "s"} in your Dead Drop, so I'll skip whatever they already cover and only ask what's missing.\n\n${q}`
     : q;

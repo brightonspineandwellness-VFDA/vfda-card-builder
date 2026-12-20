@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
-import { getKnowledge, isCore, isPlanner, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
+import { getKnowledge, isChat, isCore, isPlanner, isSafehouse, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
 import { appUrl, dmVfda, escapeHtml, postToSlack, sendEmail } from "@/lib/notify";
@@ -165,8 +165,8 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own:
   const v = ctx.entry.version!;
   const sop = withDeadDrop(own, officeDocs(ctx));
   const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
-  if (isPlanner(ctx.entry.builder)) {
-    // Planners: a free-flowing chat, no sections to tick off.
+  if (isChat(ctx.entry.builder)) {
+    // Planners and safehouse debriefs: a free-flowing chat, no sections to tick off.
     const reply = await plannerTurn({
       builder: ctx.entry.builder,
       version: v,
@@ -217,8 +217,8 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
     const v = ctx.entry.version!;
     const messages: Message[] = [...interview.messages, { role: "user", text: body, at: now() }];
 
-    // Planners hold to their own scope (their hard blocks); no separate check.
-    if (isPlanner(ctx.entry.builder)) return { ok: true, data: await runTurn(ctx, interview, messages, { name: interview.sop_name, text: interview.sop_text }) };
+    // Planners and safehouse debriefs hold to their own scope; no separate check.
+    if (isChat(ctx.entry.builder)) return { ok: true, data: await runTurn(ctx, interview, messages, { name: interview.sop_name, text: interview.sop_text }) };
 
     // Layer 1: the scope check. Off-topic messages get a fixed answer and never reach the interview.
     const lastQuestion = [...interview.messages].reverse().find((m) => m.role === "assistant")?.text ?? "";
@@ -277,7 +277,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview || !interview.messages.some((m) => m.role === "user")) return fail("Answer a few questions first.");
-  if (isPlanner(ctx.entry.builder)) {
+  if (isChat(ctx.entry.builder)) {
     try {
       const plan = await buildPlan({ builder: ctx.entry.builder, version: ctx.entry.version!, messages: interview.messages, practice: practiceOf(ctx) });
       const first = interview.status !== "pushed";
@@ -285,7 +285,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
       await save(ctx.db, interview.id, { card: plan, status: "pushed", pushed_at: now(), pushed_by: ctx.userId });
       if (first)
         void postToSlack(
-          `Plan built: *${ctx.entry.builder.name}: ${plan.title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and plan: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
+          `${isSafehouse(ctx.entry.builder) ? "Safehouse setup PDF built" : "Plan built"}: *${ctx.entry.builder.name}: ${plan.title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and plan: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`,
         );
       return { ok: true, data: plan };
     } catch (e) {
@@ -315,7 +315,7 @@ export async function saveCardAction(slug: string, card: CardDraft, clinicId?: s
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview) return fail("Start the interview first.");
-  const clean = (isPlanner(ctx.entry.builder) ? cleanPlan : cleanCard)({
+  const clean = (isChat(ctx.entry.builder) ? cleanPlan : cleanCard)({
     title: String(card?.title ?? ""),
     description: String(card?.description ?? ""),
     checklists: Array.isArray(card?.checklists)
@@ -390,7 +390,7 @@ export async function completeCardAction(slug: string, clinicId?: string, force 
   const ctx = await authorize(slug, clinicId);
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
-  if (isPlanner(ctx.entry.builder)) return fail("Plans don't need a check: download the PDF.");
+  if (isChat(ctx.entry.builder)) return fail("This doesn't need a check: download the PDF.");
   if (!interview?.card) return fail("Build the card first.");
   const card = interview.card;
   const last = interview.quality;
@@ -462,7 +462,7 @@ export async function pushCardAction(
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
-  if (isPlanner(ctx.entry.builder)) return fail("Plans finish as a PDF, not a Trello card.");
+  if (isChat(ctx.entry.builder)) return fail("This finishes as a PDF, not a Trello card.");
   if (!canPushToTrello(ctx.entry.builder)) return fail("This card finishes as a PDF. Download it from this page.");
   if (!qualityPassed(interview)) {
     const q = await check(ctx, { ...interview, card: interview.card }).catch(() => null);
