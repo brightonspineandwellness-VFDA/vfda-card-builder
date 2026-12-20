@@ -261,7 +261,10 @@ export function CovertDashboard({
   const core = access.filter((a) => !a.builder.repeatable && a.builder.kind === "card");
   const handbook = access.find((a) => a.builder.kind === "handbook");
   const extras = access.filter((a) => a.builder.kind === "extra"); // optional operations after Endgame (8. Ledger)
-  const labs = access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner");
+  // The Lab (custom SOP builder) is hidden from the dashboard for now: VFDA is keeping it for the monthly missions.
+  // Its pages still work, and VFDA can still open it per clinic. Set SHOW_LAB to true to bring the card back.
+  const SHOW_LAB = false;
+  const labs = SHOW_LAB ? access.filter((a) => a.builder.repeatable && a.builder.kind !== "planner") : [];
   const planners = access.filter((a) => a.builder.kind === "planner");
   const safehouse = new Map(access.filter((a) => a.builder.kind === "safehouse").map((a) => [a.builder.slug, a])); // Mission 02 debriefs
 
@@ -1016,7 +1019,6 @@ export function CovertDashboard({
             </div>
             <ul className="mt-3.5 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
               {[
-                { name: "Clearance Check", note: "Every patient's insurance re-verified before benefits reset.", when: "EVERY JANUARY" },
                 { name: "The Vault", note: "Your playbook reviewed and updated, card by card.", when: "EVERY QUARTER" },
               ].map((x) => (
                 <li key={x.name} className="flex items-center justify-between gap-4 rounded-md px-6 py-5" style={{ background: PANEL, border: "1px dashed #3a4350" }}>
