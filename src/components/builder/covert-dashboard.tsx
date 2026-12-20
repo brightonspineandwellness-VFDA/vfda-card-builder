@@ -288,16 +288,31 @@ export function CovertDashboard({
   const s3Total = 1 + QUIZ_WEEKS.length;
   const s3Done = s3 === s3Total;
 
-  const totalAll = core.length + STAGE2_KEYS.length + s3Total;
-  const total = s1 + s2 + s3;
-  const pct = totalAll ? Math.round((total / totalAll) * 100) : 0;
+  // Overall progress: the system (Missions 01 and 02, ending with the final interview) is 80%; hiring and onboarding
+  // (the hire, then the VA's tests and final training) take it to 95%; the 30-day Shadow is the last 5%.
+  const sysTotal = core.length + STAGE2_KEYS.length + 1;
+  const sys = s1 + s2 + (ready ? 1 : 0);
+  const sysDone = s1Done && s2Done;
+  const pct = Math.min(
+    100,
+    Math.floor((sysTotal ? (sys / sysTotal) * 80 : 0) + (s3Total ? (s3 / s3Total) * 15 : 0) + (SHADOW_KEYS.length ? (shadowPassed / SHADOW_KEYS.length) * 5 : 0)),
+  );
+  const filled = Math.floor(pct / 5); // the bar: 20 blocks of 5% (16 system, 3 hire & onboard, 1 Shadow)
   const stageNum = !s1Done ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
 
   const nextCore = core.findIndex((a) => !cleared(a));
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
-    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "Final interview with Dr. Matt") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
+    stageNum === 1
+      ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}`
+      : stageNum === 2
+        ? (nextS2?.name ?? "Final interview with Dr. Matt")
+        : stageNum === 3
+          ? (nextS3?.name ?? "")
+          : shadowDone
+            ? "Mission complete"
+            : "30-day Shadow";
   const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
 
   const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
@@ -356,22 +371,29 @@ export function CovertDashboard({
         <div className="flex flex-[0_1_420px] flex-col gap-4 rounded-md border p-7" style={{ background: PANEL, borderColor: LINE }}>
           <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
             <span>MISSION STATUS</span>
-            <span>
-              {total}/{totalAll}
-            </span>
+            <span>{sysDone ? "SYSTEM 100% BUILT" : `SYSTEM ${sys}/${sysTotal}`}</span>
           </div>
           <div style={{ ...OSW, fontWeight: 700, fontSize: 96, lineHeight: 1 }}>
             {pct}
             <span style={{ fontSize: 48, color: DIM }}>%</span>
           </div>
-          <div aria-hidden="true" className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${Math.max(totalAll, 1)}, minmax(0, 1fr))` }}>
-            {Array.from({ length: totalAll }, (_, i) => (
-              <div key={i} style={{ height: 18, background: i < total ? RED : LINE }} />
+          <div aria-hidden="true" className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(20, minmax(0, 1fr))" }}>
+            {Array.from({ length: 20 }, (_, i) => (
+              <div key={i} style={{ height: 18, background: i < filled ? (i < 16 ? RED : GRN) : i < 16 ? LINE : "#1a2a20" }} />
             ))}
           </div>
-          <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.1em", color: "#f87171" }}>
-            {stageNum ? `MISSION 0${stageNum} OF 03 · IN PROGRESS` : "ALL MISSIONS COMPLETE"}
+          <div className="flex justify-between" style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", color: DIM }}>
+            <span>SYSTEM · 80%</span>
+            <span>HIRE &amp; ONBOARD · 15% · SHADOW · 5%</span>
           </div>
+          <div style={{ ...MONO, fontSize: 13, letterSpacing: "0.1em", color: "#f87171" }}>
+            {stageNum ? `MISSION 0${stageNum} OF 03 · IN PROGRESS` : shadowDone ? "ALL MISSIONS COMPLETE" : "30-DAY SHADOW · IN PROGRESS"}
+          </div>
+          {sysDone && (
+            <div style={{ fontSize: 14, lineHeight: 1.45, color: "#aab3c2" }}>
+              Your system is 100% built. The last 20% is your asset: hire, field training and the final training, then the 30-day Shadow.
+            </div>
+          )}
           <div>
             <div style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>NEXT OBJECTIVE</div>
             {nextHref ? (
