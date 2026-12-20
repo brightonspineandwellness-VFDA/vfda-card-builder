@@ -9,7 +9,7 @@ import { loadClinicAccess, stage1DoneOf } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { appUrl, postToSlack } from "@/lib/notify";
 import { SELF_CHECKS } from "@/lib/proofs";
-import { getClinicSteps, READINESS_KEY, stage2Open, stage2Step, STAGE2_KEYS } from "@/lib/steps";
+import { getClinicSteps, READINESS_KEY, STAGE2, stage2Open, stage2Step, STAGE2_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -92,4 +92,38 @@ export async function reopenStepAction(clinicId: string, stepKey: string, form: 
   await db.from("step_proofs").insert({ clinic_id: clinicId, step_key: stepKey, status: "rejected", fields: {}, files: [], ai: null, review_note: note, submitted_by: user.id, reviewed_by: user.id, reviewed_at: now() });
   await db.from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", stepKey);
   refresh(clinicId);
+}
+
+// VFDA: set a whole dossier's state on the clinic page (for demos and walkthrough videos).
+//   "complete": every step of this dossier and the ones before it is done.
+//   "lock":     this dossier and everything after it (plus the readiness check) is undone, so this dossier is the
+//               current one again; debrief chats and setup PDFs are kept.
+//   "fresh":    like "lock", and the debrief chats of those steps are deleted too, so each debrief starts over.
+export async function dossierAction(clinicId: string, code: string, mode: "complete" | "lock" | "fresh"): Promise<{ ok: true; data: null } | { ok: false; error: string }> {
+  const user = await getCurrentUser();
+  if (user?.role !== "vfda_admin" || !UUID.test(clinicId)) return { ok: false, error: "Not allowed." };
+  const gi = STAGE2.findIndex((d) => d.code === code);
+  if (gi < 0) return { ok: false, error: "Unknown dossier." };
+  const db = createAdminClient();
+  if (mode === "complete") {
+    const keys = STAGE2.slice(0, gi + 1).flatMap((d) => d.steps.map((s) => s.key));
+    const { error } = await db
+      .from("clinic_steps")
+      .upsert(keys.map((k) => ({ clinic_id: clinicId, step_key: k, done_by: user.id })), { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const keys = STAGE2.slice(gi).flatMap((d) => d.steps.map((s) => s.key));
+    const { error } = await db.from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", [...keys, READINESS_KEY]);
+    if (error) return { ok: false, error: error.message };
+    if (mode === "fresh") {
+      const { data: builders } = await db.from("builders").select("id").eq("kind", "safehouse").in("slug", keys);
+      const ids = (builders ?? []).map((b: { id: string }) => b.id);
+      if (ids.length) {
+        const { error: e2 } = await db.from("interviews").delete().eq("clinic_id", clinicId).in("builder_id", ids);
+        if (e2) return { ok: false, error: e2.message };
+      }
+    }
+  }
+  refresh(clinicId);
+  return { ok: true, data: null };
 }
