@@ -231,7 +231,9 @@ export function CovertDashboard({
   needsCheck = new Set<string>(),
   needsPush = new Set<string>(),
   proofStatus = new Map<string, "submitted" | "rejected" | "verified">(),
+  boardUrl,
 }: {
+  boardUrl?: string; // the clinic's Trello board (Dossier C's read steps point to their cards there)
   proofStatus?: Map<string, "submitted" | "rejected" | "verified">; // Mission 02: each step's latest proof
   needsPush?: Set<string>; // finished operations not yet on the office's linked Trello board: push first, then the field manual
   needsCheck?: Set<string>; // finished operations whose latest card hasn't passed the check (PDF would be a draft)
@@ -612,7 +614,30 @@ export function CovertDashboard({
                     const next = s.key === nextS2?.key;
                     // One step at a time: a step opens once every step before it is verified.
                     const stepOpen = s1Done && STAGE2_KEYS.slice(0, STAGE2_KEYS.indexOf(s.key)).every((k) => steps.has(k));
-                    if (s.mode === "read") return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
+                    if (s.mode === "read")
+                      return (
+                        <div key={s.key} className="flex flex-col gap-1.5">
+                          <StepRow step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />
+                          {stepOpen && !done && !!s.brief?.length && (
+                            <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
+                              <span>{s.brief[0]}</span>
+                              {s.brief.length > 1 && (
+                                <ul className="flex list-disc flex-col gap-0.5 pl-4">
+                                  {s.brief.slice(1).map((b) => (
+                                    <li key={b}>{b}</li>
+                                  ))}
+                                </ul>
+                              )}
+                              {boardUrl && (
+                                <a href={boardUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
+                                  OPEN YOUR TRELLO BOARD ↗
+                                </a>
+                              )}
+                              <span style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", color: DIM }}>TICK IT WHEN YOU&apos;VE READ IT</span>
+                            </div>
+                          )}
+                        </div>
+                      );
                     return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} proof={proofStatus.get(s.key)} base={base} />;
                   })}
                   {complete && (

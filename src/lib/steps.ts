@@ -12,7 +12,8 @@ import type { QuizVa } from "@/lib/quiz-app";
 //   "coach":   a safehouse debrief, then VFDA verifies after a live session (the doctor submits no proof).
 //   "read":    no debrief: the doctor reads a VFDA Trello card and ticks it.
 export type StepMode = "debrief" | "coach" | "read";
-export type Step = { key: string; name: string; real?: string; mode?: StepMode };
+// brief: for "read" steps, the short copy shown under the step on the dashboard (first line is the lead).
+export type Step = { key: string; name: string; real?: string; mode?: StepMode; brief?: string[] };
 export type StepGroup = { code: string; name: string; steps: Step[] };
 
 export const STAGE2: StepGroup[] = [
@@ -40,9 +41,20 @@ export const STAGE2: StepGroup[] = [
     code: "C",
     name: "Final Briefing",
     steps: [
-      { key: "s2-csw", name: "Clean transmission", real: "CSW format", mode: "read" },
-      { key: "s2-eod", name: "End-of-day debrief", real: "EOD reporting", mode: "read" },
-      { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel", mode: "read" },
+      { key: "s2-csw", name: "Clean transmission", real: "CSW format", mode: "read", brief: ["Most VA mistakes start with an unclear message. Read your CSW card before you message your asset."] },
+      {
+        key: "s2-eod",
+        name: "End-of-day debrief",
+        real: "EOD reporting",
+        mode: "read",
+        brief: [
+          "Your asset reports to you every day. Read your EOD card. Three rules:",
+          "Every day, including slow days.",
+          "Detailed at the start. \"All good\" isn't a report.",
+          "You respond daily. Unanswered reports get shorter and less honest.",
+        ],
+      },
+      { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel", mode: "read", brief: ["How you correct your asset decides whether they improve or shut down. Read your decision wheel card before you correct them."] },
       { key: "s2-modules", name: "Advanced clearance", real: "Hiring videos + welcome email", mode: "debrief" },
     ],
   },
