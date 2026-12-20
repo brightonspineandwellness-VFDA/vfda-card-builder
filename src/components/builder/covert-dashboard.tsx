@@ -761,6 +761,21 @@ export function CovertDashboard({
           );
         })}
       </div>
+      {/* Final interview passed: the office is cleared to hire (Mission 03 opens below). */}
+      {s2Done && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: GRN }}>
+          <div>
+            <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
+            <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
+              Final interview passed. Your system is 100% built and your office is cleared to hire its human asset. Mission 03 is open.
+            </div>
+          </div>
+          <Stamp color={GRN} size={14}>
+            GRANTED
+          </Stamp>
+        </div>
+      )}
+
       {/* Mission 03: hire & onboard */}
       <div id="mission-03" />
       <SectionHead
