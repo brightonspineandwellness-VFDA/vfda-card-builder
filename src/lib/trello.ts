@@ -4,8 +4,8 @@ import "server-only";
 // TRELLO_API_KEY + TRELLO_TOKEN: a token for a Trello account that is a member
 // of every clinic's board (the same one Board Oracle uses works).
 
-import type { CardDraft, LabelColor } from "@/lib/builders";
-import { BUILT_CARDS } from "@/lib/card-templates";
+import type { CardDraft, Db, LabelColor } from "@/lib/builders";
+import { BUILT_CARDS, COPIED_CARDS, getTemplate, templateCard } from "@/lib/card-templates";
 import { findList } from "@/lib/trello-lists";
 
 const API = "https://api.trello.com/1";
@@ -166,7 +166,8 @@ export async function pushCard(input: {
 // An open card on the board with this exact name (so a copied VFDA card isn't added twice).
 export async function findCardByName(boardId: string, name: string): Promise<string | null> {
   const cards = await call<{ id: string; name: string }[]>("GET", `/boards/${boardId}/cards`, { filter: "open", fields: "name" });
-  return cards.find((c) => c.name.trim() === name.trim())?.id ?? null;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  return cards.find((c) => norm(c.name) === norm(name))?.id ?? null;
 }
 
 // Puts one of VFDA's cards on the office's board as VFDA wrote it (Mission 02, C-1 to C-3), in the "VFDA Review"
@@ -181,5 +182,17 @@ export async function copyTemplateCard(boardId: string, card: CardDraft, color: 
   } catch (e) {
     console.error("copyTemplateCard:", e instanceof Error ? e.message : String(e));
     return null;
+  }
+}
+
+// Dossier C opens: VFDA's CSW, EOD and decision wheel cards go onto the office's board as VFDA wrote them, so the
+// doctor reads them there (VFDA's own board is private). Best effort and safe to repeat (no duplicates).
+export async function copyDossierCCards(db: Db, clinicId: string): Promise<void> {
+  if (!trelloConfigured()) return;
+  const { data: clinic } = await db.from("clinics").select("trello_board_id").eq("id", clinicId).maybeSingle();
+  if (!clinic?.trello_board_id) return;
+  for (const key of COPIED_CARDS) {
+    const t = await getTemplate(db, key);
+    if (t) await copyTemplateCard(clinic.trello_board_id, templateCard(t), t.cover ?? "blue");
   }
 }
