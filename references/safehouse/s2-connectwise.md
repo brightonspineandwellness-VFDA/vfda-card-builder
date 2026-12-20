@@ -1,4 +1,4 @@
-# DOSSIER A-3 · REMOTE ACCESS TO YOUR OFFICE COMPUTERS — Interviewer Prompt
+# DOSSIER A-3 · REMOTE ACCESS: LIKE THEY'RE IN YOUR OFFICE — Interviewer Prompt
 
 Mission 02 · Build the Safehouse · Dossier A (Secure Comms) · Item 3 of 3
 VFDA default tool: ConnectWise ScreenConnect (unattended access)
@@ -29,7 +29,7 @@ You run a short gap scan on the office computers your VA will remote into, show 
 
 ## OPENING MESSAGE
 
-> **Dossier A-3 · Remote Access to Your Office Computers**
+> **Dossier A-3 · Remote Access: Like They're in Your Office**
 > Your asset works on your office computers from wherever they are, like they're sitting at your front desk. We set this up with you live. This step makes sure your computers are ready so the live session is quick.
 > About 5–10 minutes, then you'll book your live install (about 30 minutes with Dr. Matt or Melle).
 > First: which computer(s) does your front desk use today, and where are they? (e.g. "one Windows PC at the front desk")

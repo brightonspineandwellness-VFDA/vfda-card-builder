@@ -21,9 +21,9 @@ export const STAGE2: StepGroup[] = [
     code: "A",
     name: "Secure Comms",
     steps: [
-      { key: "s2-1password", name: "Digital keys to your office", real: "1Password", mode: "debrief" },
-      { key: "s2-slack", name: "Private line to your team", real: "Slack", mode: "debrief" },
-      { key: "s2-connectwise", name: "Remote access to your office computers", real: "ScreenConnect (live install)", mode: "coach" },
+      { key: "s2-1password", name: "Digital keys", real: "1Password", mode: "debrief" },
+      { key: "s2-slack", name: "Private communication and automatic accountability", real: "Slack", mode: "debrief" },
+      { key: "s2-connectwise", name: "Remote access: like they're in your office", real: "ScreenConnect (live install)", mode: "coach" },
     ],
   },
   {

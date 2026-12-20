@@ -663,6 +663,16 @@ export function CovertDashboard({
                     </span>
                   )}
                 </div>
+              ) : s1Done ? (
+                // Mission 02 is open but this dossier isn't yet: show what's ahead, nothing to click.
+                <div className="flex flex-col">
+                  {g.steps.map((s) => (
+                    <div key={s.key} className="flex min-h-[34px] items-center gap-3" title={s.real}>
+                      <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0" style={{ border: "2px solid #2f3742", boxSizing: "border-box" }} />
+                      <span style={{ fontSize: 15, color: DIM }}>{s.name}</span>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div aria-hidden="true" className="relative flex flex-col gap-2.5 pt-1">
                   {g.steps.map((s, k) => (

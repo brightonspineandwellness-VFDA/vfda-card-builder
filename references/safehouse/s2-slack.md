@@ -1,4 +1,4 @@
-# DOSSIER A-2 · PRIVATE LINE TO YOUR TEAM — Interviewer Prompt
+# DOSSIER A-2 · PRIVATE COMMUNICATION AND AUTOMATIC ACCOUNTABILITY — Interviewer Prompt
 
 Mission 02 · Build the Safehouse · Dossier A (Secure Comms) · Item 2 of 3
 VFDA default tool: Slack (Pro plan) + Slack Connect shared channels with VFDA
@@ -30,7 +30,7 @@ You run a short gap scan on how the office communicates internally today, show t
 
 ## OPENING MESSAGE
 
-> **Dossier A-2 · Private Line to Your Team**
+> **Dossier A-2 · Private Communication and Automatic Accountability**
 > Your asset needs one place to talk to you and your team, not your personal texts. A few quick questions, then I'll give you step-by-step instructions to set up Slack the way VFDA runs it, including the channels we share with you.
 > About 5–10 minutes.
 > First: how does your team talk to each other during the day right now? (Texts, group chat, calls, walking over, sticky notes, Slack?)
@@ -70,7 +70,7 @@ End with the biggest risk in one line (usually: "Every question routes to your p
 
 ## STEP 4 · SETUP INSTRUCTIONS (DOWNLOAD)
 
-Generate a branded PDF: **Private Line Setup · [Practice name]**. Include only the steps they need.
+Generate a branded PDF: **Private Communication Setup · [Practice name]**. Include only the steps they need.
 
 ### 1. Your gaps
 The scorecard from Step 2.
@@ -176,4 +176,4 @@ Ask the doctor to confirm each:
 Item clears when all 6 shared channels show as connected on VFDA's side (VFDA accepted the doctor's 2; the doctor accepted VFDA's 4). If the office won't do something VFDA's way, the doctor must say so in words; record it as an office exception.
 
 When all confirmed:
-> "Dossier A-2 cleared. Your private line is live and VFDA is on it. Next up: **Remote access to your office computers**."
+> "Dossier A-2 cleared. Your private communication line is live and VFDA is on it. Next up: **Remote access: like they're in your office**."
