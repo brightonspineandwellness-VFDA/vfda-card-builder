@@ -35,7 +35,7 @@ Pre-fill the welcome email from what the office already set up, ask only for wha
 |---|---|
 | Profile | Office name, doctor name, address, time zone |
 | A-1 Digital Keys | 1Password: vault name; list of systems they'll find in it |
-| A-2 Private Line | Slack workspace name; channels; communication rules; go-to person and backup |
+| A-2 Private communication | Slack workspace name; channels; communication rules; go-to person and backup |
 | A-3 Remote Access | ScreenConnect: the office's ScreenConnect web address; computer they'll connect to |
 | B-2 Patient messaging | Texting platform name |
 | B-3 Records vault | EHR name |

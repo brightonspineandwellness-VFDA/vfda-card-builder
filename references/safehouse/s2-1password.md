@@ -1,4 +1,4 @@
-# DOSSIER A-1 · DIGITAL KEYS TO YOUR OFFICE — Interviewer Prompt (v2)
+# DOSSIER A-1 · DIGITAL KEYS — Interviewer Prompt (v2)
 
 Mission 02 · Build the Safehouse · Dossier A (Secure Comms) · Item 1 of 3
 VFDA default tool: 1Password Teams Starter Pack (up to 10 people); 1Password Business for larger offices
@@ -27,7 +27,7 @@ You run a short gap scan on how the office handles logins and passwords today, s
 
 ## OPENING MESSAGE
 
-> **Dossier A-1 · Digital Keys to Your Office**
+> **Dossier A-1 · Digital Keys**
 > Your asset needs keys to every system they'll touch, without you texting passwords. A few quick questions to find the gaps, then I'll recommend the setup and give you step-by-step instructions to download.
 > About 5–10 minutes. You'll never type a password here.
 > First: how does your office share logins with staff today? (Written down, texted, everyone uses one login, a password manager, or something else?)
@@ -110,4 +110,4 @@ The item doesn't check off on download alone. Ask the doctor to confirm each:
 If anything is a "no," tell them what's left and that they can come back to finish. If the office won't do something VFDA's way, the doctor must say so in words; record it as an office exception.
 
 When all are confirmed:
-> "Dossier A-1 cleared. Your asset's keys are ready. Next up: **Remote access to your office computers**."
+> "Dossier A-1 cleared. Your asset's keys are ready. Next up: **Private communication and automatic accountability**."

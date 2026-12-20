@@ -2,7 +2,7 @@
 
 Mission 02 · Build the Safehouse · Dossier B (Inside Access) · Item 4 of 5
 What it is: the doctor and at least one team member practice using Slack the VFDA way **before** the VA arrives, so nobody is going at it cold
-Depends on: Dossier A-2 (Private line) cleared
+Depends on: Dossier A-2 (Private communication and automatic accountability) cleared
 Runs under: VFDA Master Interviewer V2.1 + VFDA Mandatory Standards V1.0 (loaded server-side). Pulls channel names and communication rules from A-2.
 
 **Pattern:** quick check → drill sheet (download) → team runs the drills in Slack → VFDA sees the results in the shared channels → sign-off → next item unlocks.
