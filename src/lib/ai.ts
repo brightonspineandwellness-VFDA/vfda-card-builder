@@ -471,7 +471,10 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
   (| a | b | lines) for the gap report. No "#" headings.
 - The download: you do NOT create files, PDFs, links or downloads. The app does: when the gap report and recommendation are
   done and the doctor has answered what's needed, tell the doctor to click "Build my setup PDF" (right of the chat). It
-  compiles the download the instructions describe from this chat.
+  compiles the download the instructions describe from this chat. For Secret handshake (scripts) and Inbox command, that
+  page also has "Push card to Trello": tell the doctor to push it so the card lands on their board, then download the PDF.
+- Secret handshake: the doctor can download VFDA's scripts or upload their own office's scripts from the panel beside the
+  chat; uploads land in <uploaded_doc>. Use their uploaded scripts first and fill only the gaps from VFDA's.
 - After the PDF: the doctor follows it, then ticks the step's self-check on the dashboard (the sign-off list), which opens
   the next step. No uploads. Before hiring, Dr. Matt does a 15-minute readiness check with them on every safehouse step.
   If the instructions mention submitting proof or screenshots, ignore that part: it's been replaced by the self-check.

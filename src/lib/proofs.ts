@@ -84,6 +84,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "My answer, archive and escalate lists are right",
       "Escalation contacts are named",
       "My VA's access to the inbox is set up and saved in our password manager",
+      "The Inbox Command card is on our Trello board",
     ],
   },
   "s2-modules": {

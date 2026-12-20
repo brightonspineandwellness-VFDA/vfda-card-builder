@@ -6,7 +6,7 @@
 // mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my setup PDF", then the self-check).
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { RichText } from "@/components/rich-text";
 import { buttonClass, Notice } from "@/components/ui";
 import type { Message } from "@/lib/builders";
@@ -43,6 +43,7 @@ export function PlannerChat({
   hasPlan,
   mode = "planner",
   proofHref,
+  sidebarTop,
 }: {
   slug: string;
   clinicId?: string;
@@ -55,6 +56,7 @@ export function PlannerChat({
   hasPlan: boolean;
   mode?: "planner" | "safehouse";
   proofHref?: string;
+  sidebarTop?: ReactNode; // extra panel at the top of the sidebar (Secret handshake: download / upload scripts)
 }) {
   const sh = mode === "safehouse";
   const [state, setState] = useState(initial);
@@ -150,6 +152,7 @@ export function PlannerChat({
       </section>
 
       <aside className="flex flex-col gap-3.5">
+        {sidebarTop}
         <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-feature p-5 text-white border border-line">
           <span className="text-xs font-bold tracking-wider text-[#C3C7DA] uppercase">How it works</span>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-[#E4E6F0]">
