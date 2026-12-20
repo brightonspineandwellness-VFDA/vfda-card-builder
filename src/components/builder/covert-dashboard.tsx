@@ -839,6 +839,7 @@ export function CovertDashboard({
         });
         const nextIdx = months.findIndex((m) => !m.on);
         const running = months.filter((m) => m.on).length;
+        const SHOW_STANDING = false;
         const STANDING = [
           { name: "Sitrep", role: "MONTHLY REPORT", power: "Your numbers on one page, every month: visits, new patients, collections, no-shows.", from: 2, freq: "MONTHLY" },
           { name: "Internal Affairs", role: "QUALITY CHECK", power: "Your asset's work audited and scored, with what to fix.", from: 3, freq: "MONTHLY" },
@@ -861,7 +862,7 @@ export function CovertDashboard({
                   <span aria-hidden="true" className="mr-2 hidden group-open:inline-block" style={{ color: "#f87171" }}>
                     ▾
                   </span>
-                  STANDING INTEL · RELEASE SCHEDULE · SEASONAL OPS
+                  {SHOW_STANDING ? "STANDING INTEL · " : ""}RELEASE SCHEDULE · SEASONAL OPS
                 </span>
                 <span style={{ color: DIM }}>
                   <span className="group-open:hidden">SHOW</span>
@@ -869,6 +870,9 @@ export function CovertDashboard({
                 </span>
               </summary>
 
+            {/* Standing intel (Sitrep, Internal Affairs, Live Fire) is hidden for now. Set SHOW_STANDING to true to bring it back. */}
+            {SHOW_STANDING && (
+            <>
             <div className="mb-3.5 flex items-center gap-2.5" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em", color: GRN }}>
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: GRN, boxShadow: `0 0 10px ${GRN}` }} />
               STANDING INTEL · DELIVERED EVERY MONTH
@@ -892,6 +896,8 @@ export function CovertDashboard({
                 </li>
               ))}
             </ul>
+            </>
+            )}
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3" style={{ ...MONO, fontSize: 13, letterSpacing: "0.16em" }}>
               <span style={{ color: "#f87171" }}>RELEASE SCHEDULE · YEAR ONE</span>
