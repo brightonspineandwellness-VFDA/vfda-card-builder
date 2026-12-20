@@ -13,6 +13,7 @@ import { DeadDrop } from "@/components/builder/dead-drop";
 import { SealDownload } from "@/components/builder/seal-download";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
+import { demoOpKey } from "@/lib/test-mode";
 import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
@@ -124,7 +125,7 @@ function WeekReports({ vas, week, base }: { vas: QuizVa[]; week: number; base: s
                 <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", color: "#fbbf24", border: "1px solid #fbbf24", padding: "1px 6px" }}>RETAKEN</span>
               )}
               {q.report_pdf ? (
-                <a href={q.report_pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={pdfLink}>
+                <a href={q.report_pdf.startsWith("demo:") ? `${base}/quiz-pdf?kind=demo-quiz&n=${q.report_pdf.slice(5)}` : q.report_pdf} target="_blank" rel="noopener noreferrer" className="hover:underline" style={pdfLink}>
                   REPORT PDF ↗
                 </a>
               ) : (
@@ -268,6 +269,7 @@ export function CovertDashboard({
   // manual is downloaded (sealed). Mission 02 opens when all 7 are cleared.
   const cleared = (a: BuilderAccess) =>
     steps.has(DEMO_M1) ||
+    steps.has(demoOpKey(a.builder.slug)) ||
     (a.status === "pushed" && steps.has(sealedKey(a.builder.slug)) && !needsPush.has(a.builder.slug) && !needsCheck.has(a.builder.slug));
   const s1 = core.filter(cleared).length;
   const s1Done = core.length > 0 && s1 === core.length;
