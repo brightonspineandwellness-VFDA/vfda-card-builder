@@ -13,7 +13,7 @@ import { DeadDrop } from "@/components/builder/dead-drop";
 import { SealDownload } from "@/components/builder/seal-download";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
-import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -159,14 +159,14 @@ function WeekReports({ vas, week, base }: { vas: QuizVa[]; week: number; base: s
   );
 }
 
-// One Mission 02 step. "read" steps are ticked (StepRow); the others go debrief → setup PDF → proof → VFDA verifies.
+// One Mission 02 step. "read" steps are ticked (StepRow); the others go debrief → setup PDF → self-check
+// ("coach" A-3: VFDA marks it done after the live install).
 function SafehouseRow({
   step,
   entry,
   done,
   next,
   open,
-  proof,
   base,
 }: {
   step: Step;
@@ -174,25 +174,20 @@ function SafehouseRow({
   done: boolean;
   next: boolean;
   open: boolean;
-  proof?: "submitted" | "rejected" | "verified";
   base: string;
 }) {
   const built = !!entry?.interview?.card;
   const started = entry?.status === "in_progress";
   const coach = step.mode === "coach";
   const s = done
-    ? { label: "VERIFIED", color: GRN, href: undefined }
+    ? { label: "DONE", color: GRN, href: undefined }
     : !open
       ? { label: "", color: DIM, href: undefined }
       : !built
         ? { label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: entry ? `${base}/b/${entry.builder.slug}` : undefined }
         : coach
           ? { label: "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: `${base}/b/${entry!.builder.slug}/card` }
-          : proof === "submitted"
-            ? { label: "UNDER REVIEW", color: "#fbbf24", href: `${base}/proof/${step.key}` }
-            : proof === "rejected"
-              ? { label: "FIX & RESUBMIT", color: RED, href: `${base}/proof/${step.key}` }
-              : { label: "SUBMIT PROOF", color: RED, href: `${base}/proof/${step.key}` };
+          : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}` };
   const nameColor = done ? "#aab3c2" : next ? "#ffffff" : open ? "#c3cad6" : DIM;
   const body = (
     <>
@@ -230,11 +225,11 @@ export function CovertDashboard({
   deadDrop = [],
   needsCheck = new Set<string>(),
   needsPush = new Set<string>(),
-  proofStatus = new Map<string, "submitted" | "rejected" | "verified">(),
   boardUrl,
+  readinessUrl,
 }: {
   boardUrl?: string; // the clinic's Trello board (Dossier C's read steps point to their cards there)
-  proofStatus?: Map<string, "submitted" | "rejected" | "verified">; // Mission 02: each step's latest proof
+  readinessUrl?: string; // where the doctor books the readiness check (READINESS_BOOKING_URL)
   needsPush?: Set<string>; // finished operations not yet on the office's linked Trello board: push first, then the field manual
   needsCheck?: Set<string>; // finished operations whose latest card hasn't passed the check (PDF would be a draft)
   clinicName: string;
@@ -260,7 +255,10 @@ export function CovertDashboard({
   const s1 = core.filter(cleared).length;
   const s1Done = core.length > 0 && s1 === core.length;
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
-  const s2Done = s2 === STAGE2_KEYS.length;
+  const s2Steps = s2 === STAGE2_KEYS.length;
+  // Mission 03 opens after the 12 steps AND the 15-minute readiness check with VFDA.
+  const ready = steps.has(READINESS_KEY);
+  const s2Done = s2Steps && ready;
   const hired = steps.has(HIRE.key);
   // A training week is cleared when a VA has taken all its quizzes.
   const weekDone = (week: number) => weekDoneOf(quizzes, week);
@@ -282,7 +280,7 @@ export function CovertDashboard({
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
-    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
+    stageNum === 1 ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}` : stageNum === 2 ? (nextS2?.name ?? "Readiness check with Dr. Matt") : stageNum === 3 ? (nextS3?.name ?? "") : "Mission complete";
   const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
 
   const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
@@ -638,7 +636,7 @@ export function CovertDashboard({
                           )}
                         </div>
                       );
-                    return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} proof={proofStatus.get(s.key)} base={base} />;
+                    return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} base={base} />;
                   })}
                   {complete && (
                     <span className="pointer-events-none absolute top-2 right-1 opacity-90">
@@ -675,7 +673,7 @@ export function CovertDashboard({
                   </a>
                 ) : (
                   <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: `1px solid ${RED}`, color: "#f87171", ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
-                    EACH STEP OPENS WHEN THE ONE BEFORE IT IS VERIFIED
+                    EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE
                   </div>
                 )}
               </div>
@@ -684,15 +682,29 @@ export function CovertDashboard({
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : LINE }}>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-5 rounded-md border px-7 py-6" style={{ background: PANEL, borderColor: s2Done ? GRN : s2Steps ? RED : LINE }}>
         <div>
           <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
           <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
-            Complete Mission 02 and your office is ready for its human asset.
+            {s2Done
+              ? "Readiness check passed. Your office is ready for its human asset."
+              : s2Steps
+                ? "Last step: a 15-minute readiness check with Dr. Matt. Share your screen and he goes through every safehouse step with you. Then Mission 03 opens."
+                : "Complete Mission 02, then a 15-minute readiness check with Dr. Matt, and your office is ready for its human asset."}
           </div>
+          {s2Steps && !ready && readinessUrl && (
+            <a href={readinessUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block no-underline" style={{ ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.1em", color: "#12060a", background: RED, padding: "10px 16px", borderRadius: 4 }}>
+              BOOK YOUR READINESS CHECK ↗
+            </a>
+          )}
+          {s2Steps && !ready && !readinessUrl && (
+            <div className="mt-2" style={{ ...MONO, fontSize: 12, letterSpacing: "0.1em", color: RED }}>
+              YOUR VFDA COACH WILL REACH OUT TO BOOK IT
+            </div>
+          )}
         </div>
-        <Stamp color={s2Done ? GRN : DIM} size={14}>
-          {s2Done ? "GRANTED" : `${STAGE2_KEYS.length - s2} TO GO`}
+        <Stamp color={s2Done ? GRN : s2Steps ? RED : DIM} size={14}>
+          {s2Done ? "GRANTED" : s2Steps ? "READINESS CHECK" : `${STAGE2_KEYS.length - s2} TO GO`}
         </Stamp>
       </div>
 

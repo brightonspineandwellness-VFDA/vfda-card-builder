@@ -22,9 +22,9 @@ import {
 import { requireRole } from "@/lib/auth";
 import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { coachVerifyAction, reviewProofAction } from "@/lib/proof-actions";
-import { latestProofs, PROOF, signedProofUrls } from "@/lib/proofs";
-import { getClinicSteps, STAGE2 } from "@/lib/steps";
+import { coachVerifyAction, reopenStepAction } from "@/lib/proof-actions";
+import { stepRecords } from "@/lib/proofs";
+import { getClinicSteps, READINESS_KEY, STAGE2, STAGE2_KEYS } from "@/lib/steps";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,9 +49,9 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
   const loaded = await loadClinicAccess(db, id);
   if (!loaded) notFound();
   const { clinic, access } = loaded;
-  const [doctors, done, proofs] = await Promise.all([loadDoctors(db, id), getClinicSteps(db, id), latestProofs(db, id)]);
+  const [doctors, done, records] = await Promise.all([loadDoctors(db, id), getClinicSteps(db, id), stepRecords(db, id)]);
   const auto = clinic.unlock_mode === "auto";
-  const shots = new Map(await Promise.all([...proofs.values()].map(async (p) => [p.id, await signedProofUrls(db, p.files)] as const)));
+  const s2Count = STAGE2_KEYS.filter((k) => done.has(k)).length;
 
   return (
     <>
@@ -62,89 +62,80 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
 
-      <span id="proofs" />
-      <Card title="Mission 02 proofs" description="Each safehouse step opens when the one before it is verified. Check the proof (and anything VFDA checks itself), then verify or send it back with what to fix.">
+      <span id="mission-02" />
+      <Card
+        title="Mission 02 · Build the safehouse"
+        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the readiness check opens Mission 03.`}
+      >
         <div className="flex flex-col divide-y divide-line">
           {STAGE2.flatMap((g) => g.steps.map((s) => ({ g, s }))).map(({ g, s }) => {
-            const p = proofs.get(s.key);
-            const spec = PROOF[s.key];
+            const r = records.get(s.key);
             const isDone = done.has(s.key);
             return (
-              <section key={s.key} className="flex flex-col gap-2 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <section key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span>
                   <span className="font-semibold">
-                    {g.code} · {s.name} <span className="font-normal text-muted">({s.real})</span>
-                  </span>
+                    {g.code} · {s.name}
+                  </span>{" "}
+                  <span className="text-muted">({s.real})</span>
+                  {r && <span className="block text-sm text-muted">{r.review_note ?? r.status} · {showDate(r.submitted_at)}</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
                   <StatusBadge
-                    label={isDone ? "Verified" : s.mode === "read" ? "Doctor ticks it" : s.mode === "coach" ? "Awaiting live install" : p?.status === "submitted" ? "Proof to review" : p?.status === "rejected" ? "Sent back" : "No proof yet"}
-                    tone={isDone ? "success" : p?.status === "submitted" ? "warning" : undefined}
+                    label={isDone ? (s.mode === "read" ? "Read" : s.mode === "coach" ? "Installed" : "Self-checked") : s.mode === "coach" ? "Awaiting live install" : "Not done"}
+                    tone={isDone ? "success" : undefined}
                   />
-                </div>
-                {s.mode === "coach" && (
-                  <form className="flex flex-wrap items-end gap-2">
-                    <input name="note" placeholder="Note (optional), e.g. who did the install" className="min-w-[240px] flex-1" />
-                    {isDone ? (
-                      <button formAction={coachVerifyAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
-                        Reopen
-                      </button>
-                    ) : (
-                      <button formAction={coachVerifyAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
-                        Live install done: verify
-                      </button>
-                    )}
-                  </form>
-                )}
-                {spec?.vfdaChecks && !isDone && <p className="text-sm text-muted">VFDA checks: {spec.vfdaChecks}</p>}
-                {p && s.mode === "debrief" && (
-                  <div className="flex flex-col gap-2 rounded border border-line p-3 text-sm">
-                    <span className="text-muted">Submitted {showDate(p.submitted_at)}{p.reviewed_at ? ` · reviewed ${showDate(p.reviewed_at)}` : ""}</span>
-                    {spec?.fields.map((f) => (
-                      <p key={f.key}>
-                        <span className="font-semibold">{f.label}:</span> {p.fields[f.key] || "(blank)"}
-                      </p>
-                    ))}
-                    {p.ai && (
-                      <p>
-                        <span className="font-semibold">Automatic check: {p.ai.verdict}.</span> {p.ai.summary}
-                        {p.ai.reasons.length > 0 && ` ${p.ai.reasons.join(" ")}`}
-                        {p.ai.phi_or_secret && " (Patient info or a password was visible: the screenshots were deleted.)"}
-                      </p>
-                    )}
-                    {p.review_note && <p><span className="font-semibold">Note:</span> {p.review_note}</p>}
-                    {(shots.get(p.id) ?? []).filter(Boolean).length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {(shots.get(p.id) ?? []).filter(Boolean).map((u, i) => (
-                          <a key={i} href={u} target="_blank" rel="noreferrer">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={u} alt={`Proof screenshot ${i + 1}`} className="h-28 w-auto rounded border border-line" />
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {p.status === "submitted" && (
-                      <form className="flex flex-wrap items-end gap-2">
-                        <input name="note" placeholder="What to fix (needed to send back)" className="min-w-[240px] flex-1" />
-                        <button formAction={reviewProofAction.bind(null, p.id, "reject")} className="rounded border border-line px-3 py-1.5 text-sm">
-                          Send back
-                        </button>
-                        <button formAction={reviewProofAction.bind(null, p.id, "verify")} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
-                          Verify
-                        </button>
-                      </form>
-                    )}
-                    {p.status === "verified" && isDone && (
-                      <form className="flex flex-wrap items-end gap-2">
-                        <input name="note" placeholder="Why it's reopened" className="min-w-[240px] flex-1" />
-                        <button formAction={reviewProofAction.bind(null, p.id, "reject")} className="rounded border border-line px-3 py-1.5 text-sm">
+                  {s.mode === "coach" && (
+                    <form className="flex items-center gap-2">
+                      {isDone ? (
+                        <button formAction={coachVerifyAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
                           Reopen
                         </button>
-                      </form>
-                    )}
-                  </div>
-                )}
+                      ) : (
+                        <button formAction={coachVerifyAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                          Live install done
+                        </button>
+                      )}
+                    </form>
+                  )}
+                  {s.mode === "debrief" && isDone && (
+                    <form className="flex items-center gap-2">
+                      <input name="note" placeholder="Why (optional)" className="w-40" />
+                      <button formAction={reopenStepAction.bind(null, id, s.key)} className="rounded border border-line px-3 py-1.5 text-sm">
+                        Reopen
+                      </button>
+                    </form>
+                  )}
+                </span>
               </section>
             );
           })}
+          <section className="flex flex-wrap items-center justify-between gap-2 py-4">
+            <span>
+              <span className="font-semibold">Readiness check (15 minutes with Dr. Matt)</span>
+              <span className="block text-sm text-muted">
+                {done.has(READINESS_KEY)
+                  ? `Passed · ${records.get(READINESS_KEY) ? showDate(records.get(READINESS_KEY)!.submitted_at) : ""}`
+                  : s2Count === STAGE2_KEYS.length
+                    ? "All 12 steps done: book it, go through every step on their screen, then mark it passed. That opens Mission 03."
+                    : "Opens to book when all 12 steps are done."}
+              </span>
+            </span>
+            <form className="flex flex-wrap items-center gap-2">
+              {done.has(READINESS_KEY) ? (
+                <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, false)} className="rounded border border-line px-3 py-1.5 text-sm">
+                  Reopen
+                </button>
+              ) : (
+                <>
+                  <input name="note" placeholder="Note (optional)" className="w-48" />
+                  <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                    Readiness passed: open Mission 03
+                  </button>
+                </>
+              )}
+            </form>
+          </section>
         </div>
       </Card>
 

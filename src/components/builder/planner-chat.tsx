@@ -3,7 +3,7 @@
 // A planner's chat (Social Media and Marketing: Flux, Kova): one free-flowing
 // conversation for one month's plan. No parts to tick off: the planner leads
 // (month, questions, outline, posts in batches), then "Build my plan PDF".
-// mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my setup PDF", then proof).
+// mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my setup PDF", then the self-check).
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -158,7 +158,7 @@ export function PlannerChat({
                 <li>Answer a few quick questions</li>
                 <li>See your gaps and what VFDA recommends</li>
                 <li>Build your setup PDF and follow it</li>
-                <li>Submit your proof: VFDA verifies it and the next step opens</li>
+                <li>Tick your self-check: the next step opens</li>
               </>
             ) : (
               <>
@@ -187,10 +187,10 @@ export function PlannerChat({
         </section>
         {sh && proofHref && hasPlan && (
           <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
-            <span className="text-sm font-semibold">Set it up? Prove it.</span>
-            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, submit your proof. VFDA verifies it, then the next step opens.</span>
+            <span className="text-sm font-semibold">All set up?</span>
+            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, tick your self-check and the next step opens.</span>
             <a href={proofHref} className={buttonClass("hot", "md", "w-full")}>
-              Submit proof →
+              Self-check →
             </a>
           </section>
         )}

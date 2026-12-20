@@ -6,8 +6,8 @@ import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboa
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, stage1DoneOf, type BuilderAccess } from "@/lib/access";
-import { ProofForm } from "@/components/builder/proof-form";
-import { latestProofs, PROOF } from "@/lib/proofs";
+import { SelfCheckForm } from "@/components/builder/self-check-form";
+import { SELF_CHECKS } from "@/lib/proofs";
 import { isChat, isCore, isExtra, isPlanner, isSafehouse } from "@/lib/builders";
 import { pushSealedAction, reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
@@ -42,12 +42,11 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const { clinic, access } = loaded;
-  const [steps, deadDrop, quizzes, proofs] = await Promise.all([
+  const [steps, deadDrop, quizzes] = await Promise.all([
     getClinicSteps(db, clinicId),
     loadDeadDrop(db, clinicId),
     // The quiz app finds this clinic's office by its doctors' emails.
     clinicQuizzes(db, clinicId),
-    latestProofs(db, clinicId),
   ]);
   return (
     <>
@@ -60,7 +59,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {access.length === 0 ? (
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
-        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} boardUrl={clinic.trello_board_id ? `https://trello.com/b/${clinic.trello_board_id}` : undefined} proofStatus={new Map([...proofs].map(([k, p]) => [k, p.status]))} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
+        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} boardUrl={clinic.trello_board_id ? `https://trello.com/b/${clinic.trello_board_id}` : undefined} readinessUrl={process.env.READINESS_BOOKING_URL?.trim() || undefined} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
       )}
     </>
   );
@@ -400,7 +399,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
       <OptionBHeader
         back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
         title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
-        sub={safehouse ? "Review your setup guide, download the PDF, then follow it and submit your proof." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
+        sub={safehouse ? "Review your setup guide, download the PDF, follow it, then tick your self-check." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
       <CardEditor
@@ -453,28 +452,27 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   );
 }
 
-// Mission 02 proof: what to submit for one safehouse step, its latest proof and the form.
+// Mission 02 self-check: the step's sign-off list, ticked by the doctor once it's really set up.
 export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View & { stepKey: string }) {
   const db = createAdminClient();
   const loaded = await loadClinicAccess(db, clinicId);
   if (!loaded) return <Notice tone="warning" title="No clinic yet">Your login isn&apos;t linked to a clinic. Ask your VFDA coach.</Notice>;
   const step = stage2Step(stepKey);
-  const spec = PROOF[stepKey];
-  if (!step || step.mode !== "debrief" || !spec) notFound();
-  const [done, proofs] = await Promise.all([getClinicSteps(db, clinicId), latestProofs(db, clinicId)]);
+  const check = SELF_CHECKS[stepKey];
+  if (!step || step.mode !== "debrief" || !check) notFound();
+  const done = await getClinicSteps(db, clinicId);
   const open = stage2Open(stepKey, stage1DoneOf(loaded.clinic, loaded.access, done), done);
   const debrief = loaded.access.find((a) => a.builder.slug === stepKey);
-  const proof = proofs.get(stepKey);
   const back = `${base}#mission-02`;
   const banner = asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />;
-  const header = <OptionBHeader back={{ href: back, label: "Mission 02" }} title={`Proof: ${step.name}`} sub={step.real} />;
+  const header = <OptionBHeader back={{ href: back, label: "Mission 02" }} title={`Self-check: ${step.name}`} sub={step.real} />;
   if (done.has(stepKey))
     return (
       <>
         {banner}
         {header}
-        <Notice tone="success" title="Verified">
-          <p>VFDA verified this step{proof?.review_note ? `: ${proof.review_note}` : "."}</p>
+        <Notice tone="success" title="Done">
+          <p>This step is complete. Your VFDA coach goes over it with you in your readiness check before you hire.</p>
         </Notice>
       </>
     );
@@ -484,7 +482,7 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
         {banner}
         {header}
         <Notice tone="info" title={!open ? "This step isn't open yet" : "Finish the debrief first"}>
-          <p>{!open ? (debrief?.waitingOn ?? "It opens when the step before it is verified.") : "Do the debrief and build your setup PDF, then come back here to submit your proof."}</p>
+          <p>{!open ? (debrief?.waitingOn ?? "It opens when the step before it is done.") : "Do the debrief and build your setup PDF, then come back here to tick your self-check."}</p>
           {open && debrief && (
             <p className="mt-2">
               <a className={linkClass} href={`${base}/b/${debrief.builder.slug}`}>
@@ -499,36 +497,8 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
     <>
       {banner}
       {header}
-      <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
-        <h2 className="text-lg font-semibold">How to submit your proof</h2>
-        <p className="text-muted">{spec.intro}</p>
-        <ol className="flex list-decimal flex-col gap-1.5 pl-5 leading-relaxed">
-          {spec.how.map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ol>
-        <p className="text-sm text-muted">
-          VFDA checks it, usually within one business day. When it&apos;s verified, the next step opens. If something&apos;s missing, it comes back here with what to fix.
-        </p>
-      </section>
-      {proof?.status === "submitted" && (
-        <Notice tone="warning" title="Waiting for VFDA">
-          <p>You submitted proof on {new Date(proof.submitted_at).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "America/New_York" })}. VFDA will verify it. You can resubmit below if something changed.</p>
-        </Notice>
-      )}
-      {proof?.status === "rejected" && (
-        <Notice tone="danger" title="Sent back: please fix and resubmit">
-          {proof.review_note && <p>{proof.review_note}</p>}
-          {!!proof.ai?.reasons.length && (
-            <ul className="mt-1 list-disc pl-5">
-              {proof.ai.reasons.map((r, i) => (
-                <li key={i}>{r}</li>
-              ))}
-            </ul>
-          )}
-        </Notice>
-      )}
-      <ProofForm stepKey={stepKey} clinicId={asAdmin ? clinicId : undefined} fields={spec.fields} shots={spec.shots} back={back} />
+      <p className="text-muted">{check.intro}</p>
+      <SelfCheckForm stepKey={stepKey} clinicId={asAdmin ? clinicId : undefined} items={check.items} back={back} />
     </>
   );
 }

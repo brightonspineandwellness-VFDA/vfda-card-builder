@@ -47,22 +47,21 @@ which the app now reads). It adds four monthly planners: **VFDA Flux** (social m
   Mandatory Standards. "Build my plan PDF" compiles what was approved in the chat into a branded PDF with a weekly VA
   checklist. No Trello push, no completeness check. Edit their prompts under Builders like any other.
 
-## Mission 02: the safehouse (debriefs and proof)
+## Mission 02: the safehouse (debriefs, self-checks, readiness check)
 
-Run `supabase/add-safehouse.sql` once in the SQL Editor **before deploying this version**. It adds builder kind `safehouse`,
-the `step_proofs` table, a private storage bucket `safehouse-proofs` for proof screenshots, and the 9 safehouse debriefs
-(prompts in `references/safehouse/*.md`; edit them later under Builders like any other).
+Run `supabase/add-safehouse.sql` once (builder kind `safehouse`, the 9 debriefs, `step_proofs`), then
+`supabase/add-readiness.sql` once **before deploying the readiness gate** (it marks the readiness check done for clinics
+already past Mission 02, so nobody loses access).
 
-- Mission 02 opens when Mission 01 is complete, **one step at a time**: each step opens when the step before it is verified.
-- Most steps: a short debrief chat (5–10 minutes) → **Build my setup PDF** → the doctor follows it → **Submit proof**
-  (answers + screenshots, `src/lib/proofs.ts`). An automatic check sends back proof that's clearly wrong or shows patient
-  info or a password (those screenshots are deleted). Everything else waits for VFDA.
-- VFDA verifies or sends back each proof on the clinic page (**Mission 02 proofs**, Slack ping on every submission).
-  Verifying ticks the step, which opens the next one.
-- Remote access (A-3) is installed live: after the session, VFDA clicks **Live install done: verify** on the clinic page.
-- Clean transmission, End-of-day debrief and Rules of engagement have no debrief: the doctor reads the card and ticks it.
-- Before going live, fill in the placeholders in the debrief prompts (VFDA's Slack invite email, booking links, the
-  verification phone number, Trello card and video links). See `references/safehouse/`.
+- Mission 02 opens when Mission 01 is complete, **one step at a time**: each step opens when the step before it is done.
+- Debrief steps: a short debrief chat (5–10 minutes: gap questions, recommendation) → **Build my setup PDF** → the doctor
+  follows it → **Self-check** (ticks the step's sign-off list, `src/lib/proofs.ts`) → the next step opens. No uploads.
+- Remote access (A-3) is installed live: after the session, VFDA clicks **Live install done** on the clinic page.
+- Clean transmission, End-of-day debrief and Rules of engagement: the doctor reads the card and ticks it.
+- **Readiness check:** when all 12 steps are done, Slack pings VFDA and the dashboard asks the doctor to book a 15-minute
+  check with Dr. Matt (`READINESS_BOOKING_URL`; without it, "your VFDA coach will reach out"). Dr. Matt goes through
+  every step on their screen, then clicks **Readiness passed** on the clinic page. Only then does Mission 03 open.
+- VFDA can reopen any step on the clinic page; the doctor redoes its self-check.
 
 ## Quiz reports (Field training)
 
