@@ -54,7 +54,7 @@ Check the Dead Drop and earlier debriefs first; skip anything already answered.
 | Check | Gap if… |
 |---|---|
 | One home base | Work talk is spread across personal texts, group chats and calls |
-| Slack in place | No workspace, or on the free plan (free can't share channels with VFDA, and history disappears after 90 days) |
+| Slack in place | No workspace, on the free plan (free can't share channels with VFDA, and history disappears after 90 days), or the office uses Teams or another tool instead |
 | Clear contacts | Nobody named for the VA to go to besides the doctor |
 | Urgent path | No rule for what's urgent and how to escalate it |
 | Coverage | No set hours when someone answers the VA |
@@ -66,7 +66,7 @@ End with the biggest risk in one line (usually: "Every question routes to your p
 - **Slack on the Pro plan.** Required for shared channels with VFDA, and keeps full message history (SOP answers, EOD reports, Loom reviews). Pro is billed per active member, so a small office with a doctor, VA and 1–3 staff stays small. Pricing is on Slack's site; don't quote numbers.
 - **Already on paid Slack:** keep the workspace, add the VFDA channels.
 - **Already on free Slack:** upgrade to Pro before sharing channels.
-- **Using Microsoft Teams or something else:** VFDA's training, EOD reports and Shadow agent run in Slack, so Slack is required for the VFDA channels. Their internal chat can stay where it is if they insist; record it as an office exception.
+- **Using Microsoft Teams (or another chat tool): Slack is still required. This is Dr. Matt's rule, not an option.** Slack is the only way VFDA can deliver the VA's training, see the end-of-day reports and run the 30-day Shadow check-ins, so the VA, the doctor and VFDA work in Slack during the program. Expect pushback and handle it plainly and kindly: they only need Slack for the VFDA program, the first few months while the VA is trained and handed off. After that, if they'd rather go back to Teams, they can drop Slack. Their own team can keep using Teams for other things in the meantime. Never offer Teams (or anything else) instead of Slack, and don't record it as an office exception. If they still refuse, tell them to talk to their VFDA coach, and keep going with the debrief.
 
 ## STEP 4 · SETUP INSTRUCTIONS (DOWNLOAD)
 
