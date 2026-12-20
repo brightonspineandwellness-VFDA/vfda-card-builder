@@ -62,83 +62,6 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
 
-      <span id="mission-02" />
-      <Card
-        title="Mission 02 · Build the safehouse"
-        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the readiness check opens Mission 03.`}
-      >
-        <div className="flex flex-col divide-y divide-line">
-          {STAGE2.flatMap((g) => g.steps.map((s) => ({ g, s }))).map(({ g, s }) => {
-            const r = records.get(s.key);
-            const isDone = done.has(s.key);
-            return (
-              <section key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <span>
-                  <span className="font-semibold">
-                    {g.code} · {s.name}
-                  </span>{" "}
-                  <span className="text-muted">({s.real})</span>
-                  {r && <span className="block text-sm text-muted">{r.review_note ?? r.status} · {showDate(r.submitted_at)}</span>}
-                </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    label={isDone ? (s.mode === "read" ? "Read" : s.mode === "coach" ? "Installed" : "Self-checked") : s.mode === "coach" ? "Awaiting live install" : "Not done"}
-                    tone={isDone ? "success" : undefined}
-                  />
-                  {s.mode === "coach" && (
-                    <form className="flex items-center gap-2">
-                      {isDone ? (
-                        <button formAction={coachVerifyAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
-                          Reopen
-                        </button>
-                      ) : (
-                        <button formAction={coachVerifyAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
-                          Live install done
-                        </button>
-                      )}
-                    </form>
-                  )}
-                  {s.mode === "debrief" && isDone && (
-                    <form className="flex items-center gap-2">
-                      <input name="note" placeholder="Why (optional)" className="w-40" />
-                      <button formAction={reopenStepAction.bind(null, id, s.key)} className="rounded border border-line px-3 py-1.5 text-sm">
-                        Reopen
-                      </button>
-                    </form>
-                  )}
-                </span>
-              </section>
-            );
-          })}
-          <section className="flex flex-wrap items-center justify-between gap-2 py-4">
-            <span>
-              <span className="font-semibold">Readiness check (15 minutes with Dr. Matt)</span>
-              <span className="block text-sm text-muted">
-                {done.has(READINESS_KEY)
-                  ? `Passed · ${records.get(READINESS_KEY) ? showDate(records.get(READINESS_KEY)!.submitted_at) : ""}`
-                  : s2Count === STAGE2_KEYS.length
-                    ? "All 12 steps done: book it, go through every step on their screen, then mark it passed. That opens Mission 03."
-                    : "Opens to book when all 12 steps are done."}
-              </span>
-            </span>
-            <form className="flex flex-wrap items-center gap-2">
-              {done.has(READINESS_KEY) ? (
-                <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, false)} className="rounded border border-line px-3 py-1.5 text-sm">
-                  Reopen
-                </button>
-              ) : (
-                <>
-                  <input name="note" placeholder="Note (optional)" className="w-48" />
-                  <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
-                    Readiness passed: open Mission 03
-                  </button>
-                </>
-              )}
-            </form>
-          </section>
-        </div>
-      </Card>
-
       <Card title="Unlock mode">
         <div className="flex flex-wrap gap-3">
           <ActionButton action={setUnlockMode.bind(null, id, "auto")} variant={auto ? "primary" : "secondary"} size="md" pressed={auto}>
@@ -283,6 +206,83 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
             </tbody>
           </Table>
         )}
+      </Card>
+
+      <span id="mission-02" />
+      <Card
+        title="Mission 02 · Build the safehouse"
+        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the readiness check opens Mission 03.`}
+      >
+        <div className="flex flex-col divide-y divide-line">
+          {STAGE2.flatMap((g) => g.steps.map((s) => ({ g, s }))).map(({ g, s }) => {
+            const r = records.get(s.key);
+            const isDone = done.has(s.key);
+            return (
+              <section key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span>
+                  <span className="font-semibold">
+                    {g.code} · {s.name}
+                  </span>{" "}
+                  <span className="text-muted">({s.real})</span>
+                  {r && <span className="block text-sm text-muted">{r.review_note ?? r.status} · {showDate(r.submitted_at)}</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusBadge
+                    label={isDone ? (s.mode === "read" ? "Read" : s.mode === "coach" ? "Installed" : "Self-checked") : s.mode === "coach" ? "Awaiting live install" : "Not done"}
+                    tone={isDone ? "success" : undefined}
+                  />
+                  {s.mode === "coach" && (
+                    <form className="flex items-center gap-2">
+                      {isDone ? (
+                        <button formAction={coachVerifyAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
+                          Reopen
+                        </button>
+                      ) : (
+                        <button formAction={coachVerifyAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                          Live install done
+                        </button>
+                      )}
+                    </form>
+                  )}
+                  {s.mode === "debrief" && isDone && (
+                    <form className="flex items-center gap-2">
+                      <input name="note" placeholder="Why (optional)" className="w-40" />
+                      <button formAction={reopenStepAction.bind(null, id, s.key)} className="rounded border border-line px-3 py-1.5 text-sm">
+                        Reopen
+                      </button>
+                    </form>
+                  )}
+                </span>
+              </section>
+            );
+          })}
+          <section className="flex flex-wrap items-center justify-between gap-2 py-4">
+            <span>
+              <span className="font-semibold">Readiness check (15 minutes with Dr. Matt)</span>
+              <span className="block text-sm text-muted">
+                {done.has(READINESS_KEY)
+                  ? `Passed · ${records.get(READINESS_KEY) ? showDate(records.get(READINESS_KEY)!.submitted_at) : ""}`
+                  : s2Count === STAGE2_KEYS.length
+                    ? "All 12 steps done: book it, go through every step on their screen, then mark it passed. That opens Mission 03."
+                    : "Opens to book when all 12 steps are done."}
+              </span>
+            </span>
+            <form className="flex flex-wrap items-center gap-2">
+              {done.has(READINESS_KEY) ? (
+                <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, false)} className="rounded border border-line px-3 py-1.5 text-sm">
+                  Reopen
+                </button>
+              ) : (
+                <>
+                  <input name="note" placeholder="Note (optional)" className="w-48" />
+                  <button formAction={coachVerifyAction.bind(null, id, READINESS_KEY, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg">
+                    Readiness passed: open Mission 03
+                  </button>
+                </>
+              )}
+            </form>
+          </section>
+        </div>
       </Card>
 
       <Card
