@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
+import { BUILT_CARDS, getTemplate, templateKnowledge } from "@/lib/card-templates";
 import { getKnowledge, isChat, isCore, isPlanner, isSafehouse, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
 import { cardHash, QUALITY_RULES, qualityPassed, runQualityCheck } from "@/lib/quality";
 import { extractText } from "@/lib/extract";
@@ -154,6 +155,14 @@ async function save(db: Db, id: string, patch: Record<string, unknown>) {
   if (error) throw new Error(error.message);
 }
 
+// The builder's knowledge files, plus (Mission 02) VFDA's Trello template for the step's card.
+async function knowledgeOf(ctx: Ctx) {
+  const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
+  if (!isSafehouse(ctx.entry.builder) || !BUILT_CARDS.has(ctx.entry.builder.slug)) return knowledge;
+  const t = await getTemplate(ctx.db, ctx.entry.builder.slug);
+  return t ? [templateKnowledge(t), ...knowledge] : knowledge;
+}
+
 // The card's own upload plus the clinic's Dead Drop.
 function docsOf(ctx: Ctx, i: Interview) {
   const d = withDeadDrop({ name: i.sop_name, text: i.sop_text }, officeDocs(ctx));
@@ -164,7 +173,7 @@ function docsOf(ctx: Ctx, i: Interview) {
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
   const sop = withDeadDrop(own, officeDocs(ctx));
-  const knowledge = await getKnowledge(ctx.db, ctx.entry.builder.id);
+  const knowledge = await knowledgeOf(ctx);
   if (isChat(ctx.entry.builder)) {
     // Planners and safehouse debriefs: a free-flowing chat, no sections to tick off.
     const reply = await plannerTurn({
@@ -277,6 +286,29 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview || !interview.messages.some((m) => m.role === "user")) return fail("Answer a few questions first.");
+  // Mission 02 steps with a Trello card: build the office's card from VFDA's template (same writer as the core cards).
+  // Like the other debriefs, the step's download is done once it's built.
+  const template = isSafehouse(ctx.entry.builder) && BUILT_CARDS.has(ctx.entry.builder.slug) ? await getTemplate(ctx.db, ctx.entry.builder.slug) : null;
+  if (template) {
+    try {
+      const card = await buildCard({
+        builder: { ...ctx.entry.builder, card_title: template.name },
+        version: ctx.entry.version!,
+        knowledge: [templateKnowledge(template), ...(await getKnowledge(ctx.db, ctx.entry.builder.id))],
+        practice: practiceOf(ctx),
+        ...docsOf(ctx, interview),
+        messages: interview.messages,
+      });
+      const first = !interview.card;
+      await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId });
+      if (first)
+        void postToSlack(`Safehouse card built: *${ctx.entry.builder.name}: ${card.title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`);
+      return { ok: true, data: card };
+    } catch (e) {
+      console.error("buildCard (safehouse):", aiErrorMessage(e));
+      return fail("Building the card didn't work this time. Try again in a minute.");
+    }
+  }
   if (isChat(ctx.entry.builder)) {
     try {
       const plan = await buildPlan({ builder: ctx.entry.builder, version: ctx.entry.version!, messages: interview.messages, practice: practiceOf(ctx) });
@@ -481,7 +513,7 @@ export async function pushCardAction(
       card: interview.card,
       coverColor: ctx.entry.builder.label_color,
     });
-    const firstPush = interview.status !== "pushed";
+    const firstPush = !interview.trello_card_id;
     await save(ctx.db, interview.id, {
       status: "pushed",
       trello_card_id: result.id,

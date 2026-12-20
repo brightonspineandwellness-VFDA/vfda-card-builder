@@ -23,6 +23,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "The must-have logins are in it: EHR, scheduling or booking, texting, phone system and email",
       "Two-factor codes no longer go only to my phone (or I've decided the workaround)",
       "My VA will have their own logins wherever the system allows it",
+      "The 1-Password card is on our Trello board",
     ],
   },
   "s2-slack": {
@@ -35,6 +36,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "I accepted VFDA's 4 channel invites",
       "Our communication rules are posted and pinned in announcements",
       "My team is invited and has Slack on their phones",
+      "The Slack setup card is on our Trello board",
     ],
   },
   "s2-scripts": {
@@ -57,6 +59,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "Our text scripts are loaded as templates",
       "The BAA is signed, and business texting registration is done or started",
       "An after-hours auto-reply is on",
+      "The Texting Platform card is on our Trello board",
     ],
   },
   "s2-ehr-logins": {
@@ -67,6 +70,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "Practice patients are ready (training mode or TEST patients) with billing off",
       "My VA's EHR login is saved in our password manager",
       "Someone logged in as the VA user once to test it",
+      "The EHR Logins card is on our Trello board",
     ],
   },
   "s2-using-slack": {
@@ -75,6 +79,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "I ran all 5 drills with at least one team member",
       "Both of our phones got the urgent notification",
       "Questions were answered in threads, and the practice EOD got a reply",
+      "The How to Slack card is on our Trello board",
     ],
   },
   "s2-email": {
@@ -89,7 +94,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
   },
   "s2-modules": {
     intro: `Last step of Mission 02. ${INTRO}`,
-    items: ["I watched every hiring video in Section 4 of Leads4Life", "I reviewed my welcome email draft, and my VA's hours and breaks are right"],
+    items: ["I watched every hiring video in Modules 4 and 5 of Leads4Life", "I reviewed my welcome email draft, and my VA's hours and breaks are right", "The Access to Modules 4 and 5 card is on our Trello board"],
   },
 };
 
