@@ -485,7 +485,7 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
         {banner}
         {header}
         <Notice tone="success" title="Done">
-          <p>This step is complete. Your VFDA coach goes over it with you in your readiness check before you hire.</p>
+          <p>This step is complete. Your VFDA coach goes over it with you in your final interview with Dr. Matt before you hire.</p>
         </Notice>
       </>
     );

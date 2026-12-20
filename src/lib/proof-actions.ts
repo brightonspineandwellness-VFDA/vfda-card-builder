@@ -61,7 +61,7 @@ export async function selfCheckAction(stepKey: string, clinicId: string | undefi
   }
   // Mission 02's last step done: VFDA books the readiness check.
   if (STAGE2_KEYS.every((k) => k === stepKey || done.has(k)))
-    void postToSlack(`*${loaded.clinic.name}* finished Mission 02. Book their 15-minute readiness check: ${appUrl()}/admin/clinics/${cid}#mission-02`);
+    void postToSlack(`*${loaded.clinic.name}* finished Mission 02. Book their 15-minute final interview: ${appUrl()}/admin/clinics/${cid}#mission-02`);
   refresh(cid);
   return { ok: true };
 }
