@@ -179,18 +179,46 @@ function SafehouseRow({
   const built = !!entry?.interview?.card;
   const started = entry?.status === "in_progress";
   const coach = step.mode === "coach";
-  const s = done
-    ? { label: "DONE", color: GRN, href: undefined }
+  const debriefHref = entry ? `${base}/b/${entry.builder.slug}` : undefined;
+  // Chips on the right. Once the debrief is built, its chat and setup PDF stay one click away, next to the self-check.
+  type Chip = { label: string; color: string; href?: string; solid?: boolean };
+  const chips: Chip[] = done
+    ? [...(built && debriefHref ? [{ label: "DEBRIEF & PDF", color: DIM, href: debriefHref }] : []), { label: "DONE", color: GRN }]
     : !open
-      ? { label: "", color: DIM, href: undefined }
+      ? []
       : !built
-        ? { label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: entry ? `${base}/b/${entry.builder.slug}` : undefined }
-        : coach
-          ? { label: "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: `${base}/b/${entry!.builder.slug}/card` }
-          : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}` };
+        ? [{ label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: debriefHref, solid: true }]
+        : [
+            { label: "DEBRIEF & PDF", color: "#c3cad6", href: debriefHref },
+            coach
+              ? { label: "LIVE INSTALL WITH VFDA", color: "#fbbf24" }
+              : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}`, solid: true },
+          ];
   const nameColor = done ? "#aab3c2" : next ? "#ffffff" : open ? "#c3cad6" : DIM;
-  const body = (
-    <>
+  const chip = (c: Chip) => {
+    const style = {
+      ...MONO,
+      fontSize: 10.5,
+      fontWeight: 600,
+      letterSpacing: "0.1em",
+      color: c.solid ? "#12060a" : c.color,
+      background: c.solid ? c.color : "transparent",
+      border: `1px solid ${c.color}`,
+      padding: "3px 7px",
+      whiteSpace: "nowrap" as const,
+    };
+    return c.href ? (
+      <a key={c.label} href={c.href} className="shrink-0 no-underline hover:opacity-85" style={style}>
+        {c.label}
+      </a>
+    ) : (
+      <span key={c.label} className="shrink-0" style={style}>
+        {c.label}
+      </span>
+    );
+  };
+  return (
+    <div className="flex min-h-[34px] w-full flex-wrap items-center gap-x-3 gap-y-1.5">
       <span
         aria-hidden="true"
         className="flex h-[18px] w-[18px] shrink-0"
@@ -199,19 +227,8 @@ function SafehouseRow({
       <span className="min-w-0 flex-1" title={step.real} style={{ fontSize: 15, color: nameColor, fontWeight: next && !done ? 600 : 400 }}>
         {step.name}
       </span>
-      {s.label && (
-        <span className="shrink-0" style={{ ...MONO, fontSize: 10.5, fontWeight: 600, letterSpacing: "0.1em", color: s.color, border: `1px solid ${s.color}`, padding: "2px 6px" }}>
-          {s.label}
-        </span>
-      )}
-    </>
-  );
-  return s.href ? (
-    <a href={s.href} className="flex min-h-[34px] w-full items-center gap-3 no-underline hover:opacity-90">
-      {body}
-    </a>
-  ) : (
-    <div className="flex min-h-[34px] w-full items-center gap-3">{body}</div>
+      <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
+    </div>
   );
 }
 
