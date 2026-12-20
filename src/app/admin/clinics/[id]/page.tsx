@@ -22,7 +22,7 @@ import {
 import { requireRole } from "@/lib/auth";
 import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { coachVerifyAction, reopenStepAction } from "@/lib/proof-actions";
+import { coachVerifyAction, dossierAction, reopenStepAction } from "@/lib/proof-actions";
 import { stepRecords } from "@/lib/proofs";
 import { getClinicSteps, READINESS_KEY, STAGE2, STAGE2_KEYS } from "@/lib/steps";
 
@@ -213,6 +213,24 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         title="Mission 02 · Build the safehouse"
         description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the readiness check opens Mission 03.`}
       >
+        <div className="mb-2 flex flex-col gap-2 rounded border border-line p-3">
+          <span className="text-sm font-semibold">Quick controls (demos and walkthrough videos)</span>
+          <span className="text-sm text-muted">
+            Complete: ticks this dossier and the ones before it. Lock: undoes this dossier and everything after it, so it&apos;s the current one again (chats and PDFs kept). Lock + clear chats: also deletes those debrief chats so each one starts fresh.
+          </span>
+          {STAGE2.map((g) => (
+            <div key={g.code} className="flex flex-wrap items-center gap-2">
+              <span className="w-44 text-sm font-semibold">
+                Dossier {g.code} · {g.name}
+              </span>
+              <ActionButton action={dossierAction.bind(null, id, g.code, "complete")}>Complete</ActionButton>
+              <ActionButton action={dossierAction.bind(null, id, g.code, "lock")}>Lock</ActionButton>
+              <ActionButton action={dossierAction.bind(null, id, g.code, "fresh")} confirm={`Clear the debrief chats for Dossier ${g.code} and everything after it? The doctor's answers in those chats are deleted.`}>
+                Lock + clear chats
+              </ActionButton>
+            </div>
+          ))}
+        </div>
         <div className="flex flex-col divide-y divide-line">
           {STAGE2.flatMap((g) => g.steps.map((s) => ({ g, s }))).map(({ g, s }) => {
             const r = records.get(s.key);
