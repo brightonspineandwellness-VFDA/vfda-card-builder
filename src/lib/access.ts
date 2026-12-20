@@ -166,7 +166,7 @@ export async function loadClinicAccess(db: Db, clinicId: string) {
     if (!s1) return { open: false, waitingOn: "Opens when Mission 01 is complete" };
     if (stage2Open(slug, s1, done)) return { open: true, waitingOn: "" };
     const before = STAGE2_STEPS[STAGE2_STEPS.indexOf(step) - 1];
-    return { open: false, waitingOn: `Opens when "${before?.name ?? "the step before"}" is verified` };
+    return { open: false, waitingOn: `Opens when "${before?.name ?? "the step before"}" is done` };
   };
   return { clinic, access: computeAccess(clinic, builders, versions, interviews, overrides, gate) };
 }
