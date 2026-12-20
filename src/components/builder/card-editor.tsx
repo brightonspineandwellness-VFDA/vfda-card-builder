@@ -182,7 +182,7 @@ export function CardEditor({
           {planner
             ? noun === "plan"
               ? "I'll gather everything you approved in the chat (strategy, calendar and every post or piece) into your monthly plan, with a weekly checklist for your VA. You can edit it, then download the PDF. This can take a couple of minutes."
-              : `I'll turn the chat into your ${noun}: your gaps, the steps to fix them, and what to submit as proof. You can edit it, then download the PDF. This takes about a minute.`
+              : `I'll turn the chat into your ${noun}: your gaps and the steps to fix them. You can edit it, then download the PDF. This takes about a minute.`
             : `I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish${pushEnabled ? ", push it to Trello" : ""} and download your PDF. This takes about a minute.`}
         </p>
         <p className="text-sm font-semibold">Keep this page open while it builds.</p>
@@ -276,7 +276,7 @@ export function CardEditor({
                 Download PDF
               </a>
             )}
-            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then submit your proof from the dashboard."}</p>
+            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then tick your self-check on the dashboard."}</p>
             <a href={interviewHref} className={buttonClass("ghost", "sm", "self-start")}>
               ← Back to the chat
             </a>

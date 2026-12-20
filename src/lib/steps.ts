@@ -122,6 +122,9 @@ export const BRIEFINGS: { number: number; week: number; drills: [number, number]
 ];
 
 export const STAGE2_KEYS = STAGE2.flatMap((g) => g.steps.map((s) => s.key));
+// The 15-minute readiness check with VFDA (Dr. Matt or Melle) after the last Mission 02 step: VFDA marks it done
+// on the clinic page, and only then does Mission 03 open. Not one of the 12 steps.
+export const READINESS_KEY = "s2-readiness";
 export const STAGE2_STEPS = STAGE2.flatMap((g) => g.steps);
 export const stage2Step = (key: string) => STAGE2_STEPS.find((s) => s.key === key) ?? null;
 // Mission 02 opens one step at a time: a step is open once Mission 01 is done and every step before it is verified.
