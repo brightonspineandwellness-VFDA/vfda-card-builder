@@ -498,6 +498,14 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
       {banner}
       {header}
       <p className="text-muted">{check.intro}</p>
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <a className={linkClass} href={`${base}/b/${debrief.builder.slug}/card`}>
+          Review your setup PDF
+        </a>
+        <a className={linkClass} href={`${base}/b/${debrief.builder.slug}`}>
+          Back to the debrief chat
+        </a>
+      </p>
       <SelfCheckForm stepKey={stepKey} clinicId={asAdmin ? clinicId : undefined} items={check.items} back={back} />
     </>
   );
