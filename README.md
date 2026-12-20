@@ -49,9 +49,8 @@ which the app now reads). It adds four monthly planners: **VFDA Flux** (social m
 
 ## Mission 02: the safehouse (debriefs, self-checks, readiness check)
 
-Run `supabase/add-safehouse.sql` once (builder kind `safehouse`, the 9 debriefs, `step_proofs`), then
-`supabase/add-readiness.sql` once **before deploying the readiness gate** (it marks the readiness check done for clinics
-already past Mission 02, so nobody loses access).
+Run `supabase/add-safehouse.sql` once (builder kind `safehouse`, the 9 debriefs, `step_proofs`). The readiness check
+needs no database change (it's the `s2-readiness` row in `clinic_steps`).
 
 - Mission 02 opens when Mission 01 is complete, **one step at a time**: each step opens when the step before it is done.
 - Debrief steps: a short debrief chat (5–10 minutes: gap questions, recommendation) → **Build my setup PDF** → the doctor
