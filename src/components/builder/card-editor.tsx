@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { KeepOpen } from "@/components/builder/keep-open";
 import { Button, buttonClass, Field, Notice } from "@/components/ui";
 import type { CardDraft, Quality } from "@/lib/builders";
 import { findList } from "@/lib/trello-lists";
@@ -157,9 +158,25 @@ export function CardEditor({
     });
   }
 
+  const keepOpen = (
+    <KeepOpen
+      active={pending}
+      text={
+        building
+          ? `Building your ${planner ? noun : "card"}. This takes about a minute${planner && noun === "plan" ? " or two" : ""}.`
+          : checking
+            ? "Checking your card against VFDA's standard. This takes about a minute."
+            : pushEnabled
+              ? "Saving your card and creating it on your Trello board. This can take up to a minute."
+              : "Saving your changes."
+      }
+    />
+  );
+
   if (!card) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-6">
+        {keepOpen}
         <h2>{planner ? `Ready to build your ${noun}?` : "Ready to build your card?"}</h2>
         <p className="text-muted">
           {planner
@@ -168,6 +185,7 @@ export function CardEditor({
               : `I'll turn the chat into your ${noun}: your gaps, the steps to fix them, and what to submit as proof. You can edit it, then download the PDF. This takes about a minute.`
             : `I'll turn your answers into your card in VFDA's format. You can review and edit it, then Check & finish${pushEnabled ? ", push it to Trello" : ""} and download your PDF. This takes about a minute.`}
         </p>
+        <p className="text-sm font-semibold">Keep this page open while it builds.</p>
         {message && (
           <Notice tone={message.tone} role="alert">
             <p>{message.text}</p>
@@ -182,6 +200,7 @@ export function CardEditor({
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
+      {keepOpen}
       <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2>{planner ? `Your ${noun}` : "Your card"}</h2>
@@ -355,6 +374,7 @@ export function CardEditor({
               <Button variant="hot" onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
               </Button>
+              <span className="text-sm text-muted">Keep this page open until it&apos;s done{pushEnabled ? ", including the Trello push" : ""}.</span>
               {failed?.needs_review && !failed.issues.length && !failed.invented.length && (
                 <Notice tone="info" title="Sent to VFDA for review" role="status">
                   <p>{failed.summary} We&apos;ve let VFDA know; they&apos;ll be in touch. You can keep working on your other open cards.</p>
