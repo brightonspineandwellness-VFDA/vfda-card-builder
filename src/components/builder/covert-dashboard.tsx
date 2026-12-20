@@ -643,9 +643,9 @@ export function CovertDashboard({
                                   ))}
                                 </ul>
                               )}
-                              {boardUrl && (
-                                <a href={boardUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
-                                  OPEN YOUR TRELLO BOARD ↗
+                              {(s.card || boardUrl) && (
+                                <a href={s.card || boardUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
+                                  {s.card ? "OPEN THE CARD ↗" : "OPEN YOUR TRELLO BOARD ↗"}
                                 </a>
                               )}
                               <span style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", color: DIM }}>TICK IT WHEN YOU&apos;VE READ IT</span>
