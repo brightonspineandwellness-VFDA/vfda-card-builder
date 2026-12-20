@@ -6,6 +6,7 @@ import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboa
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, stage1DoneOf, type BuilderAccess } from "@/lib/access";
+import { ScriptsPanel } from "@/components/builder/scripts-panel";
 import { SelfCheckForm } from "@/components/builder/self-check-form";
 import { SELF_CHECKS } from "@/lib/proofs";
 import { isChat, isCore, isExtra, isPlanner, isSafehouse } from "@/lib/builders";
@@ -314,6 +315,16 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
           hasPlan={!!interview.card}
           mode={safehouse ? "safehouse" : "planner"}
           proofHref={safehouse ? `${base}/proof/${entry.builder.slug}` : undefined}
+          sidebarTop={
+            entry.builder.slug === "s2-scripts" ? (
+              <ScriptsPanel
+                clinicId={asAdmin ? clinicId : undefined}
+                base={base}
+                scriptsUrl={process.env.VFDA_SCRIPTS_URL?.trim() || undefined}
+                uploaded={(await loadDeadDrop(createAdminClient(), clinicId)).length}
+              />
+            ) : undefined
+          }
         />
       </>
     );

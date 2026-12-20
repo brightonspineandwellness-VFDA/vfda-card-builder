@@ -462,9 +462,9 @@ export async function pushCardAction(
   if ("error" in ctx) return fail(ctx.error);
   const interview = ctx.entry.interview;
   if (!interview?.card) return fail("Build the card first.");
-  if (isChat(ctx.entry.builder)) return fail("This finishes as a PDF, not a Trello card.");
-  if (!canPushToTrello(ctx.entry.builder)) return fail("This card finishes as a PDF. Download it from this page.");
-  if (!qualityPassed(interview)) {
+  if (!canPushToTrello(ctx.entry.builder)) return fail(isChat(ctx.entry.builder) ? "This finishes as a PDF, not a Trello card." : "This card finishes as a PDF. Download it from this page.");
+  // Safehouse debriefs have no completeness check (the doctor reviews the PDF); core cards must pass it first.
+  if (!isSafehouse(ctx.entry.builder) && !qualityPassed(interview)) {
     const q = await check(ctx, { ...interview, card: interview.card }).catch(() => null);
     if (!q?.passed) return fail('This card hasn\'t passed the completeness check yet. Click "Check & finish" to see what\'s missing.');
   }
@@ -492,7 +492,7 @@ export async function pushCardAction(
 
     // What this push unlocked (auto mode): the next builder, if it was locked only because of this one.
     const loaded = await loadClinicAccess(ctx.db, ctx.clinicId);
-    const next = ctx.entry.builder.repeatable || !loaded ? null : nextCore(loaded.access, ctx.entry.builder.id);
+    const next = ctx.entry.builder.repeatable || isSafehouse(ctx.entry.builder) || !loaded ? null : nextCore(loaded.access, ctx.entry.builder.id);
     const before = ctx.others.find((o) => o.builder.id === next?.builder.id);
     const unlocked = firstPush && next && next.status !== "locked" && before?.status === "locked" ? next.builder.name : null;
 
