@@ -714,6 +714,9 @@ export function CovertDashboard({
                       {s2Steps && !ready && (
                         <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
                           <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Then Mission 03 opens.</span>
+                          <a href={`${base}/b/s2-modules/card`} style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                            YOUR WELCOME EMAIL TO YOUR VA: COPY IT HERE →
+                          </a>
                           {readinessUrl ? (
                             <a href={readinessUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
                               BOOK YOUR FINAL INTERVIEW ↗

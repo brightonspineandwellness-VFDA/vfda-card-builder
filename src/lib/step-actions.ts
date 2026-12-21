@@ -11,6 +11,7 @@ import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, READINESS_KEY, SHADOW
 import { createAdminClient } from "@/lib/supabase/server";
 import { COPIED_CARDS, getTemplate, templateCard } from "@/lib/card-templates";
 import { copyTemplateCard, trelloConfigured } from "@/lib/trello";
+import { after } from "next/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -55,10 +56,14 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
   } else if (open) {
     const { error } = await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: stepKey, done_by: user.id, done_at: new Date().toISOString() });
     if (error) console.error("tick step:", error.message);
-    // C-1 to C-3: VFDA's card goes onto the office's Trello board as VFDA wrote it.
-    if (!error && COPIED_CARDS.has(stepKey) && loaded.clinic.trello_board_id && trelloConfigured()) {
-      const t = await getTemplate(db, stepKey);
-      if (t) await copyTemplateCard(loaded.clinic.trello_board_id, templateCard(t), t.cover ?? "blue");
+    // C-1 to C-3: the card is already on the board (copied when Dossier C opens). This re-copy is only a safety
+    // net, so it runs after the response: the doctor's tick saves in a second instead of waiting on Trello.
+    const boardId = loaded.clinic.trello_board_id;
+    if (!error && COPIED_CARDS.has(stepKey) && boardId && trelloConfigured()) {
+      after(async () => {
+        const t = await getTemplate(db, stepKey);
+        if (t) await copyTemplateCard(boardId, templateCard(t), t.cover ?? "blue");
+      });
     }
   }
   revalidatePath(base);

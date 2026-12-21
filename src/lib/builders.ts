@@ -80,7 +80,7 @@ export type Message = {
   role: "assistant" | "user";
   text: string;
   at: string;
-  kind?: "redirect" | "upload" | "check" | "update";
+  kind?: "redirect" | "upload" | "check" | "update" | "email"; // "email": C-4's filled-in welcome email (JSON), not a chat message
   // Builder turns: what the doctor's last answer put on this card, and what was kept for other cards.
   captured?: string[];
   saved?: { fact: string; card: string }[];

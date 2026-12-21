@@ -8,7 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
+import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, draftKickoffEmail, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
+import { KICKOFF_EMAIL_SLUG, KICKOFF_EMAIL_TEMPLATE, type KickoffEmail } from "@/lib/kickoff-email";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
 import { BUILT_CARDS, getTemplate, templateKnowledge } from "@/lib/card-templates";
 import { getKnowledge, isChat, isCore, isPlanner, isSafehouse, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
@@ -689,4 +690,25 @@ export async function sendSopReviewUpdates(): Promise<{ ok: boolean; message: st
     ok: failed.length === 0,
     message: `Updated ${updated} interview${updated === 1 ? "" : "s"} with an uploaded SOP.${left > 0 ? ` ${left} left: click again.` : ""}${failed.length ? ` ${failed.length} failed (try again).` : ""}`,
   };
+}
+
+
+// Dossier C-4: write (or rewrite) the doctor's welcome email to their VA from VFDA's kickoff template, filled with this
+// office's details. Saved with the chat (as an "email" entry the chat doesn't show), so it's ready whenever they come back.
+export async function kickoffEmailAction(slug: string, clinicId?: string): Promise<ActionResult<KickoffEmail>> {
+  const ctx = await authorize(slug, clinicId, true);
+  if ("error" in ctx) return fail(ctx.error);
+  if (ctx.entry.builder.slug !== KICKOFF_EMAIL_SLUG) return fail("This step doesn't have a welcome email.");
+  const interview = ctx.entry.interview;
+  if (!interview?.messages.some((m) => m.role === "user")) return fail("Do the debrief first, then come back for your email.");
+  try {
+    const r = await draftKickoffEmail({ template: KICKOFF_EMAIL_TEMPLATE, messages: interview.messages, practice: practiceOf(ctx), card: interview.card });
+    const email: KickoffEmail = { ...r, at: now() };
+    const messages: Message[] = [...interview.messages.filter((m) => m.kind !== "email"), { role: "assistant", kind: "email", text: JSON.stringify(email), at: email.at }];
+    await save(ctx.db, interview.id, { messages });
+    return { ok: true, data: email };
+  } catch (e) {
+    console.error("kickoffEmail:", aiErrorMessage(e));
+    return fail("Writing your email didn't work. Try again in a moment.");
+  }
 }
