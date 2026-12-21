@@ -170,6 +170,12 @@ function docsOf(ctx: Ctx, i: Interview) {
 }
 
 // One AI turn on top of `messages`, saved. Used by send and upload.
+// Messages the scope check already answered with a redirect, and that redirect, are left out of what the
+// interviewer sees. Otherwise it answers them a turn late, right after the doctor's next real answer.
+function withoutRedirected(messages: Message[]): Message[] {
+  return messages.filter((m, i) => m.kind !== "redirect" && !(m.role === "user" && messages[i + 1]?.kind === "redirect"));
+}
+
 async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own: { name: string | null; text: string | null }) {
   const v = ctx.entry.version!;
   const sop = withDeadDrop(own, officeDocs(ctx));
@@ -197,7 +203,7 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own:
     practice: practiceOf(ctx),
     sopName: sop.name,
     sopText: sop.text,
-    messages,
+    messages: withoutRedirected(messages),
     sectionsDone: interview.sections_done,
   });
   const conflicts = (turn.conflicts ?? []).filter((c) => c.card?.trim() && c.conflict?.trim()).slice(0, 3);

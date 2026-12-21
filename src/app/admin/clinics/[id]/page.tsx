@@ -64,7 +64,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         actions={<ButtonLink href={`/admin/clinics/${id}/doctor-view`}>View as doctor</ButtonLink>}
       />
 
-      {isTestClinic(clinic) && <TestControls id={id} access={access} done={done} />}
+      {isTestClinic(clinic) && <TestControls id={id} clinicName={clinic.name} access={access} done={done} />}
 
       <Card title="Unlock mode">
         <div className="flex flex-wrap gap-3">
@@ -380,7 +380,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-// Test controls: TEST Clinic only. Start any section fresh, then complete or undo single parts.
+// Test controls: test clinics only (src/lib/test-mode.ts). Start any section fresh, then complete or undo single parts.
 const JUMPS: { to: Checkpoint; label: string }[] = [
   { to: "m1", label: "Mission 01 (reset everything)" },
   { to: "A", label: "Dossier A" },
@@ -393,14 +393,14 @@ const JUMPS: { to: Checkpoint; label: string }[] = [
   { to: "shadow", label: "30-day Shadow" },
 ];
 
-function TestControls({ id, access, done }: { id: string; access: BuilderAccess[]; done: Set<string> }) {
+function TestControls({ id, clinicName, access, done }: { id: string; clinicName: string; access: BuilderAccess[]; done: Set<string> }) {
   const core = access.filter((a) => isCore(a.builder));
   const row = "flex flex-wrap items-center gap-2";
   const name = "w-56 text-sm font-semibold";
   const quizzes = done.has(DEMO_QUIZ_KEY) ? "Weeks 1 and 2 done" : done.has(DEMO_W1_KEY) ? "Week 1 done" : "None";
   return (
     <Card
-      title="Test controls (TEST Clinic only)"
+      title="Test controls (test clinics only)"
       description="For testing every section as a doctor would. Start at: puts the office at the start of that section, with everything before it done and everything after it cleared (debrief chats from that dossier on start fresh). Then use View as doctor. Mission 01 (reset everything) deletes every chat and card in the app for this office; cards already on Trello stay there."
     >
       <div className="flex flex-col gap-2 rounded border border-line p-3">
@@ -410,7 +410,7 @@ function TestControls({ id, access, done }: { id: string; access: BuilderAccess[
             <ActionButton
               key={j.to}
               action={jumpToAction.bind(null, id, j.to)}
-              confirm={j.to === "m1" ? "Reset TEST Clinic completely? Every chat and card in the app for this office is deleted." : undefined}
+              confirm={j.to === "m1" ? `Reset ${clinicName} completely? Every chat and card in the app for this office is deleted.` : undefined}
             >
               {j.label}
             </ActionButton>
@@ -434,7 +434,7 @@ function TestControls({ id, access, done }: { id: string; access: BuilderAccess[
               ) : (
                 <ActionButton action={opCompleteAction.bind(null, id, a.builder.slug, next, true)}>Complete</ActionButton>
               )}
-              <ActionButton action={resetInterview.bind(null, id, a.builder.id)} confirm={`Clear the ${a.builder.name} chat and card for TEST Clinic?`}>
+              <ActionButton action={resetInterview.bind(null, id, a.builder.id)} confirm={`Clear the ${a.builder.name} chat and card for ${clinicName}?`}>
                 Reset chat
               </ActionButton>
             </div>
