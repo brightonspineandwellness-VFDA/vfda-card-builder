@@ -169,7 +169,8 @@ async function isRecentRequest(clinicId: string, slug: string) {
 // Sealed core card. The doctor gets the sealed page (Request clearance). In View as doctor, VFDA sees that same
 // page (button shown, not sent) plus Reopen / Open it anyway; with ?edit=1 VFDA gets the builder with a warning.
 async function SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, testSent }: { entry: BuilderAccess; clinicId: string; base: string; asAdmin?: boolean; slug: string; editing?: boolean; testSent?: boolean }) {
-  if (!isCore(entry.builder) || !(await isSealed(createAdminClient(), clinicId, entry.builder.slug))) return null;
+  // A sealed operation whose chat and card were cleared (Reset chat) starts over: nothing to push or download.
+  if (!isCore(entry.builder) || !entry.interview?.card || !(await isSealed(createAdminClient(), clinicId, entry.builder.slug))) return null;
   const reopen = (
     <form action={reopenCardAction.bind(null, entry.builder.slug, clinicId, `${base}/b/${slug}`)}>
       <button type="submit" className="rounded-full border border-line px-4 py-2 font-semibold hover:border-line-strong">
