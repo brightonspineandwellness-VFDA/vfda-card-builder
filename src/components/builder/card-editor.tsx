@@ -74,6 +74,10 @@ export function CardEditor({
   const [conflicts, setConflicts] = useState<string[]>(finished?.conflicts ?? []);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
+  // Push errors show under the push button (the page-level message is off-screen from the sidebar).
+  const [pushError, setPushError] = useState<string | null>(null);
+  // Core cards push only after passing Check & finish (the server refuses otherwise). Plans and safehouse guides have no check.
+  const pushLocked = !planner && !passed && !pushedUrl && !pushed;
   // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation).
   const pushFirst = pushEnabled && !planner && !trelloError && !pushedUrl && !pushed;
 
@@ -150,11 +154,12 @@ export function CardEditor({
 
   function push() {
     setMessage(null);
+    setPushError(null);
     start(async () => {
       if (dirty && !(await saveNow())) return;
       const r = await pushCardAction(slug, listId, clinicId);
       if (r.ok) setPushed(r.data);
-      else setMessage({ tone: "danger", text: r.error });
+      else setPushError(r.error);
     });
   }
 
@@ -258,12 +263,21 @@ export function CardEditor({
                 </Notice>
               ) : (
                 <>
-                  <Button variant="primary" onClick={push} disabled={pending || !listId}>
+                  <Button variant="primary" onClick={push} disabled={pending || !listId || pushLocked}>
                     {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
                   </Button>
                   <p className="text-sm text-muted">
-                    {pushedUrl ? "Updates the same card: no duplicates." : "Creates the card with its cover color, description, checklists and VFDA's review checklist."}
+                    {pushLocked
+                      ? "Unlocks once your card passes Check & finish."
+                      : pushedUrl
+                        ? "Updates the same card: no duplicates."
+                        : "Creates the card with its cover color, description, checklists and VFDA's review checklist."}
                   </p>
+                  {pushError && (
+                    <Notice tone="danger" role="alert">
+                      <p>{pushError}</p>
+                    </Notice>
+                  )}
                   {pushedUrl && (
                     <a href={pushedUrl} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm", "self-start")}>
                       Open current card ↗
@@ -421,6 +435,11 @@ export function CardEditor({
                   <Button variant="hot" onClick={push} disabled={pending || !listId}>
                     {pending ? "Pushing…" : !trelloLists ? "Loading your board…" : "Push card to Trello"}
                   </Button>
+                  {pushError && (
+                    <Notice tone="danger" role="alert">
+                      <p>{pushError}</p>
+                    </Notice>
+                  )}
                   <p className="text-sm text-muted">
                     It goes to <strong>{trelloLists?.find((l) => l.id === listId)?.name ?? "your board"}</strong>. Change the list under Push to Trello if needed.
                   </p>

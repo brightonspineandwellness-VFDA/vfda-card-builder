@@ -1,7 +1,7 @@
 
-// VFDA's test office. Only the clinic named "TEST Clinic" gets the admin Test controls (jump to any section,
-// demo VA results), so a real office can never be wiped by accident.
-export const isTestClinic = (clinic: { name: string }) => clinic.name.trim().toLowerCase() === "test clinic";
+// VFDA's test offices. Only clinics whose name starts with "TEST Clinic" (e.g. "TEST Clinic", "TEST Clinic – Bot")
+// get the admin Test controls (jump to any section, demo VA results), so a real office can never be wiped by accident.
+export const isTestClinic = (clinic: { name: string }) => /^test clinic(\b|$)/.test(clinic.name.trim().toLowerCase());
 
 // Demo VA results (sample data on the test office's dashboard, never from the quiz app):
 // DEMO_QUIZ_KEY ("demo-quizzes", in steps.ts) = both weeks of quizzes; DEMO_W1_KEY = week 1 only.

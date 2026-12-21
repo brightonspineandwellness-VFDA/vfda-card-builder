@@ -1,6 +1,6 @@
 "use server";
 
-// Test controls for VFDA's test office ("TEST Clinic" only, src/lib/test-mode.ts): put the office at the start of
+// Test controls for VFDA's test office (clinics named "TEST Clinic…" only, src/lib/test-mode.ts): put the office at the start of
 // any section, complete or undo single parts, and switch the Demo VA results on, so every section can be tested.
 
 import { refresh } from "next/cache";
@@ -35,7 +35,7 @@ const dossierKeys = (codes: string[]) => STAGE2.filter((d) => codes.includes(d.c
 // and card in the app; cards already on Trello stay there).
 export async function jumpToAction(clinicId: string, to: Checkpoint): Promise<Result> {
   const t = await testOffice(clinicId);
-  if (!t) return fail("Test controls only work on TEST Clinic.");
+  if (!t) return fail("Test controls only work on test clinics (name starts with 'TEST Clinic').");
   const { db } = t;
   const order: Checkpoint[] = ["m1", "A", "B", "C", "final", "hire", "w1", "w2", "shadow"];
   const at = order.indexOf(to);
@@ -85,7 +85,7 @@ export async function jumpToAction(clinicId: string, to: Checkpoint): Promise<Re
 // One Mission 01 operation marked done (or undone) without building it, and the next one opened.
 export async function opCompleteAction(clinicId: string, slug: string, nextBuilderId: string | null, on: boolean): Promise<Result> {
   const t = await testOffice(clinicId);
-  if (!t) return fail("Test controls only work on TEST Clinic.");
+  if (!t) return fail("Test controls only work on test clinics (name starts with 'TEST Clinic').");
   const key = demoOpKey(slug);
   if (on) {
     const { error } = await t.db.from("clinic_steps").upsert({ clinic_id: clinicId, step_key: key, done_by: t.userId }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
@@ -103,7 +103,7 @@ export async function opCompleteAction(clinicId: string, slug: string, nextBuild
 // Mission 03 parts and the Shadow, one at a time.
 export async function m3PartAction(clinicId: string, part: "hire" | "w1" | "w2" | "shadow", on: boolean): Promise<Result> {
   const t = await testOffice(clinicId);
-  if (!t) return fail("Test controls only work on TEST Clinic.");
+  if (!t) return fail("Test controls only work on test clinics (name starts with 'TEST Clinic').");
   const set = async (keys: string[], add: string[]) => {
     const { error } = await t.db.from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", keys);
     if (error) return error.message;
