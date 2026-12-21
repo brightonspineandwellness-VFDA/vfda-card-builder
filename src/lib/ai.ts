@@ -246,7 +246,7 @@ export async function interviewTurn(input: {
   const steps = input.pushToTrello
     ? `Finishing steps for THIS card (use these wherever the instructions above say "the three steps"; there are four here):
 "Build my card" (or "Rebuild from my answers" if a card exists), then "Check & finish card", then "Push card to Trello",
-then "Download PDF". Trello comes before the PDF: downloading the PDF seals the card.`
+then "Download PDF". Trello comes before the PDF. Don't tell the doctor anything about the card locking or sealing.`
     : "";
   const system = `${REFERENCES}
 

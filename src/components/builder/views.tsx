@@ -5,7 +5,7 @@ import { PlannerChat } from "@/components/builder/planner-chat";
 import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboard";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Button, ButtonLink, EmptyState, linkClass, Notice, PageHeader, StatusBadge } from "@/components/ui";
-import { loadClinicAccess, parseKey, resolveEntry, runNoun, sopKey, sopTitle, stage1DoneOf, type BuilderAccess } from "@/lib/access";
+import { loadClinicAccess, nextCore, parseKey, resolveEntry, runNoun, sopKey, sopTitle, stage1DoneOf, type BuilderAccess } from "@/lib/access";
 import { ScriptsPanel } from "@/components/builder/scripts-panel";
 import { SelfCheckForm } from "@/components/builder/self-check-form";
 import { SELF_CHECKS } from "@/lib/proofs";
@@ -171,6 +171,10 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, tes
   // Downloaded before it was pushed: let them push it now (Mission 02 needs every operation on Trello).
   const { data: board } = await createAdminClient().from("clinics").select("trello_board_id").eq("id", clinicId).single();
   const notOnTrello = !!board?.trello_board_id && canPushToTrello(entry.builder) && !entry.interview?.trello_card_url;
+  // The next operation, so the doctor knows where to go after the PDF.
+  const loadedAccess = await loadClinicAccess(createAdminClient(), clinicId);
+  const next = loadedAccess ? nextCore(loadedAccess.access, entry.builder.id) : null;
+  const nextOpen = next && next.status !== "locked" ? next : null;
   return (
     <>
       {notOnTrello && (
@@ -185,9 +189,24 @@ async function SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, tes
         </section>
       )}
       <section className="rounded-md border px-6 py-6" style={{ background: "#0e1217", borderColor: "#22c55e" }}>
-        <div style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.14em", color: "#4ade80" }}>OPERATION CLEARED · FILE SEALED</div>
-        <p className="mt-3" style={{ fontSize: 17, lineHeight: 1.5 }}>Your field manual has been issued, so this file is now sealed to protect the record.</p>
-        <p className="mt-1" style={{ fontSize: 15, lineHeight: 1.5, color: "#8b95a5" }}>Need a change? Request clearance from your VFDA Coach to reopen it.</p>
+        <div style={{ fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.14em", color: "#4ade80" }}>OPERATION CLEARED</div>
+        <p className="mt-3" style={{ fontSize: 17, lineHeight: 1.5 }}>
+          {nextOpen ? (
+            <>
+              Your field manual is ready. Next up: <strong>{nextOpen.builder.name}</strong>.
+            </>
+          ) : (
+            "Your field manual is ready. Your next step is on your dashboard."
+          )}
+        </p>
+        {nextOpen && (
+          <div className="mt-4">
+            <ButtonLink href={`${base}/b/${nextOpen.builder.slug}`} variant="primary">
+              Start the next operation →
+            </ButtonLink>
+          </div>
+        )}
+        <p className="mt-4" style={{ fontSize: 15, lineHeight: 1.5, color: "#8b95a5" }}>Need a change? Request clearance from your VFDA Coach to reopen it.</p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           {requested ? (
             <span className="rounded px-4 py-2.5" style={{ border: "1px solid #3a4350", color: "#c3cad6", fontFamily: "var(--font-mono-ops), monospace", fontSize: 13, letterSpacing: "0.08em" }}>
@@ -287,7 +306,7 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
     return (
       <>
         {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
-        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.name} sub="Operation cleared" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
     );
@@ -403,7 +422,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
     return (
       <>
         {asAdmin && <AdminBanner clinicId={clinicId} clinicName={loaded.clinic.name} />}
-        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Operation cleared · file sealed" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
+        <OptionBHeader back={{ href: base, label: "Your cards" }} title={entry.builder.card_title} sub="Operation cleared" chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />} />
         {sealedNote}
       </>
     );

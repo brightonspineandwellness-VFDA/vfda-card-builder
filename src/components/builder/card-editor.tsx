@@ -76,9 +76,11 @@ export function CardEditor({
   const [checking, setChecking] = useState(false);
   // Push errors show under the push button (the page-level message is off-screen from the sidebar).
   const [pushError, setPushError] = useState<string | null>(null);
+  // The PDF was downloaded on this page: show the next step.
+  const [downloaded, setDownloaded] = useState(false);
   // Core cards push only after passing Check & finish (the server refuses otherwise). Plans and safehouse guides have no check.
   const pushLocked = !planner && !passed && !pushedUrl && !pushed;
-  // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation).
+  // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation; the doctor isn't told).
   const pushFirst = pushEnabled && !planner && !trelloError && !pushedUrl && !pushed;
 
   useEffect(() => {
@@ -449,15 +451,25 @@ export function CardEditor({
                   <span className={buttonClass("secondary", "md", "pointer-events-none self-start opacity-50")} aria-disabled="true">
                     Download PDF (after the push)
                   </span>
-                  <p className="text-sm text-muted">Trello first, PDF last. Once you download the PDF, a finished operation is sealed, so it can&apos;t be pushed after that.</p>
+                  <p className="text-sm text-muted">Trello first, then your PDF.</p>
                 </>
               ) : (
                 <>
                   {pushEnabled && !planner && (pushed || pushedUrl) && <p className="text-sm font-semibold">Step 2 of 2: download your PDF</p>}
-                  <a href={pdfHref} className={buttonClass("primary")} download>
-                    Download PDF
+                  <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary")} download onClick={() => setDownloaded(true)}>
+                    {downloaded ? "Download PDF again" : "Download PDF"}
                   </a>
                   <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
+                  {downloaded && (
+                    <Notice tone="success" title="This one's done" role="status">
+                      <p className="text-sm">{unlocked ? <>Next up: <strong>{unlocked}</strong>. It&apos;s open on your dashboard.</> : "Your next step is waiting on your dashboard."}</p>
+                      <p className="mt-2">
+                        <a href={home} className={buttonClass("primary", "sm")}>
+                          Go to your dashboard →
+                        </a>
+                      </p>
+                    </Notice>
+                  )}
                 </>
               )}
             </>
