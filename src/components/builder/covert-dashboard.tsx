@@ -514,7 +514,17 @@ export function CovertDashboard({
                   >
                     {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
                   </a>
-                ) : toPush ? (
+                ) : null}
+                {complete && (
+                  <a
+                    href={`${href}/card/pdf`}
+                    className="mt-2 flex items-center justify-center py-1 text-center underline"
+                    style={{ color: "#8b95a5", ...MONO, fontSize: 11, letterSpacing: "0.06em" }}
+                  >
+                    DOWNLOAD FIELD MANUAL AGAIN ↓
+                  </a>
+                )}
+                {locked || complete ? null : toPush ? (
                   <a
                     href={`${href}/card`}
                     className="flex h-12 items-center justify-center rounded"
