@@ -934,6 +934,8 @@ Rules:
   workspace, phone/VOIP system such as Weave), the EOD report channel, pay details, first contact, address and email.
 - "Start Time": give the first-day date and time, then the VA's regular schedule by day with the time zone.
 - "Lunch Break": the lunch window and any set breaks, in the office's time zone (say which).
+- Daily Report: keep exactly the template's three items, word for word. Replace its VFDA note with one line saying where
+  to post it (e.g. the office's EOD report Slack channel). Don't add any other questions, formats or extra lines there.
 - Logins: name the office's real tools (e.g. "1Password", "Weave"). Keep the password manager line to the one they use.
 - Anything not known stays as the template's [BRACKET] (for example [VA Name], [Start Date], the onboarding meeting date
   and link, a phone number). Never invent names, dates, links, numbers, emails or prices.

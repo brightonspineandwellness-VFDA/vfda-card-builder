@@ -94,7 +94,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
   },
   "s2-modules": {
     intro: `Last step of Mission 02. ${INTRO}`,
-    items: ["I watched every hiring video in Modules 4 and 5 of Leads4Life", "I reviewed my welcome email draft, and my VA's hours and breaks are right", "The Access to Modules 4 and 5 card is on our Trello board"],
+    items: ["I asked my VFDA coach for access to the hiring videos, and watched them", "I reviewed my welcome email draft, and my VA's hours and breaks are right", "The Access to Modules 4 and 5 card is on our Trello board"],
   },
 };
 
