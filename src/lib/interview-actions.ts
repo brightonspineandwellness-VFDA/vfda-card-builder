@@ -105,10 +105,17 @@ const practiceOf = (ctx: Ctx): PracticeContext => {
         assignment: a.builder.repeatable ? `${a.builder.name}: ${i.card?.title ?? `SOP ${i.seq}`}` : a.builder.card_title,
         confirmed: !!i.card && qualityPassed(i),
         card: i.card ?? undefined,
-        notes: i.card ? undefined : i.messages.flatMap((m) => m.captured ?? []).slice(-60),
+        // Safehouse debriefs have no captured facts: use the doctor's own answers until the card is built.
+        notes: i.card
+          ? undefined
+          : isSafehouse(a.builder)
+            ? i.messages.filter((m) => m.role === "user" && m.kind !== "upload").map((m) => m.text).slice(-20)
+            : i.messages.flatMap((m) => m.captured ?? []).slice(-60),
+        safehouse: isSafehouse(a.builder),
       }))
       .filter((p) => p.card || p.notes?.length),
     forThisCard,
+    safehouseFirst: isSafehouse(ctx.entry.builder),
   };
 };
 

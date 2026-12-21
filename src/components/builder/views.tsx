@@ -12,10 +12,11 @@ import { SELF_CHECKS } from "@/lib/proofs";
 import { isChat, isCore, isExtra, isPlanner, isSafehouse } from "@/lib/builders";
 import { pushSealedAction, reopenCardAction, requestClearanceAction, startSopAction } from "@/lib/interview-actions";
 import { ensureInterview } from "@/lib/interviews";
-import { canPushToTrello, trelloConfigured } from "@/lib/trello";
+import { canPushToTrello, findCardUrls, trelloConfigured } from "@/lib/trello";
+import { COPIED_CARDS, getTemplate } from "@/lib/card-templates";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed, stage2Open, stage2Step } from "@/lib/steps";
+import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed, STAGE2_KEYS, stage2Open, stage2Step } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
 import { shadowPlan } from "@/lib/shadow";
@@ -49,6 +50,24 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
     // The quiz app finds this clinic's office by its doctors' emails.
     clinicQuizzes(db, clinicId),
   ]);
+  // Dossier C's read steps link to their own card on the office's board (not just the board), while any is unread.
+  const readCards: Record<string, string> = {};
+  if (clinic.trello_board_id && trelloConfigured() && [...COPIED_CARDS].some((k) => !steps.has(k))) {
+    try {
+      const titles = new Map<string, string>();
+      for (const k of COPIED_CARDS) {
+        const t = await getTemplate(db, k);
+        if (t) titles.set(k, t.name);
+      }
+      const urls = await findCardUrls(clinic.trello_board_id, [...titles.values()]);
+      for (const [k, name] of titles) {
+        const u = urls.get(name);
+        if (u) readCards[k] = u;
+      }
+    } catch (e) {
+      console.error("read card links:", e instanceof Error ? e.message : String(e));
+    }
+  }
   return (
     <>
       {asAdmin && <AdminBanner clinicId={clinicId} clinicName={clinic.name} />}
@@ -60,7 +79,7 @@ export async function DoctorHomeView({ clinicId, base, asAdmin }: View & { docto
       {access.length === 0 ? (
         <EmptyState title="No cards yet">VFDA is setting up your builders.</EmptyState>
       ) : (
-        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} boardUrl={clinic.trello_board_id ? `https://trello.com/b/${clinic.trello_board_id}` : undefined} readinessUrl={process.env.READINESS_BOOKING_URL?.trim() || undefined} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
+        <CovertDashboard clinicName={clinic.name} access={access} steps={steps} readCards={readCards} boardUrl={clinic.trello_board_id ? `https://trello.com/b/${clinic.trello_board_id}` : undefined} readinessUrl={process.env.READINESS_BOOKING_URL?.trim() || undefined} quizzes={quizzes} deadDrop={deadDrop.map((d) => ({ id: d.id, name: d.name, created_at: d.created_at }))} base={base} clinicId={asAdmin ? clinicId : undefined} needsCheck={new Set(access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && !qualityPassed(a.interview)).map((a) => a.builder.slug))} needsPush={new Set(clinic.trello_board_id ? access.filter((a) => a.status === "pushed" && (isCore(a.builder) || isExtra(a.builder)) && canPushToTrello(a.builder) && !a.interview?.trello_card_url).map((a) => a.builder.slug) : [])} />
       )}
     </>
   );
@@ -486,6 +505,27 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
   );
 }
 
+// After a Mission 02 self-check: where the doctor goes next, so the "Done" page never dead-ends.
+function NextStep({ stepKey, base, access }: { stepKey: string; base: string; access: BuilderAccess[] }) {
+  const nextKey = STAGE2_KEYS[STAGE2_KEYS.indexOf(stepKey) + 1];
+  const next = nextKey ? stage2Step(nextKey) : null;
+  const debrief = next?.mode === "debrief" || next?.mode === "coach" ? access.find((a) => a.builder.slug === next.key) : undefined;
+  const href = debrief ? `${base}/b/${debrief.builder.slug}` : `${base}#mission-02`;
+  return (
+    <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+      <span className="text-sm font-semibold">{next ? `Next up: ${next.name}` : "Next up: your final interview with Dr. Matt"}</span>
+      <span className="text-sm text-muted">
+        {next ? (next.mode === "read" ? "It's on your dashboard: open the card, read it, then tick it." : "It's open now.") : "Book it from your dashboard. Mission 03 opens after it."}
+      </span>
+      <div>
+        <ButtonLink href={href} variant="primary">
+          {debrief ? "Start the next step →" : "Go to your dashboard →"}
+        </ButtonLink>
+      </div>
+    </section>
+  );
+}
+
 // Mission 02 self-check: the step's sign-off list, ticked by the doctor once it's really set up.
 export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View & { stepKey: string }) {
   const db = createAdminClient();
@@ -508,6 +548,7 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
         <Notice tone="success" title="Done">
           <p>This step is complete. Your VFDA coach goes over it with you in your final interview with Dr. Matt before you hire.</p>
         </Notice>
+        <NextStep stepKey={stepKey} base={base} access={loaded.access} />
       </>
     );
   if (!open || !debrief?.interview?.card)
