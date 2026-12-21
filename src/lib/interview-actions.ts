@@ -205,6 +205,7 @@ async function runTurn(ctx: Ctx, interview: Interview, messages: Message[], own:
     sopText: sop.text,
     messages: withoutRedirected(messages),
     sectionsDone: interview.sections_done,
+    pushToTrello: canPushToTrello(ctx.entry.builder),
   });
   const conflicts = (turn.conflicts ?? []).filter((c) => c.card?.trim() && c.conflict?.trim()).slice(0, 3);
   if (conflicts.length)

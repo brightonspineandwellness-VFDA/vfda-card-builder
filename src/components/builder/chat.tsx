@@ -89,6 +89,7 @@ export function Chat({
   initial,
   cardHref,
   hasCard,
+  pushStep = false,
 }: {
   slug: string;
   clinicId?: string;
@@ -99,6 +100,8 @@ export function Chat({
   initial: ChatState;
   cardHref: string;
   hasCard: boolean;
+  // The card goes to Trello before the PDF.
+  pushStep?: boolean;
 }) {
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState("");
@@ -353,8 +356,8 @@ export function Chat({
           <span className="text-sm font-semibold">{state.allDone ? "All parts are green" : `When all ${sections.length} parts are green`}</span>
           <span className="text-[0.8125rem] leading-relaxed text-muted">
             {hasCard
-              ? "Answered more? On the card page: Rebuild from my answers, then Check & finish, then Download PDF."
-              : "Build your card, then Check & finish, then download the PDF."}
+              ? `Answered more? On the card page: Rebuild from my answers, then Check & finish, then ${pushStep ? "Push card to Trello, then " : ""}Download PDF.`
+              : `Build your card, then Check & finish, then ${pushStep ? "push it to Trello, then " : ""}download the PDF.`}
           </span>
           <a href={cardHref} className={buttonClass(state.allDone || hasCard ? "primary" : "secondary", "md", "w-full")}>
             {hasCard ? "Review my card →" : "Build my card →"}

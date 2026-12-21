@@ -368,6 +368,7 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
         }}
         cardHref={`${base}/b/${slug}/card`}
         hasCard={!!interview.card}
+        pushStep={canPushToTrello(entry.builder)}
       />
     </>
   );

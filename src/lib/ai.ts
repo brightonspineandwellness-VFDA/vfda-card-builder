@@ -239,12 +239,19 @@ export async function interviewTurn(input: {
   messages: Message[];
   sectionsDone: string[];
   practice: PracticeContext;
+  // This card goes to the office's Trello board before the PDF (core cards with Trello push on).
+  pushToTrello?: boolean;
 }): Promise<Turn> {
   const v = input.version;
+  const steps = input.pushToTrello
+    ? `Finishing steps for THIS card (use these wherever the instructions above say "the three steps"; there are four here):
+"Build my card" (or "Rebuild from my answers" if a card exists), then "Check & finish card", then "Push card to Trello",
+then "Download PDF". Trello comes before the PDF: downloading the PDF seals the card.`
+    : "";
   const system = `${REFERENCES}
 
 ${APP_ADAPTER}
-
+${steps ? `\n${steps}\n` : ""}
 This assignment (card): "${input.builder.card_title}"
 Scope: ${v.scope}
 
