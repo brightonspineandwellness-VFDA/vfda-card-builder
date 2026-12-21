@@ -6,11 +6,10 @@ import { kickoffEmailAction } from "@/lib/interview-actions";
 import type { KickoffEmail } from "@/lib/kickoff-email";
 
 // Dossier C-4: the doctor's welcome email to their VA, in VFDA's kickoff template with this office's details filled in.
-// Copy it (or open it in their email app) and send it the day they hire. [BRACKETS] are what they fill in then.
+// They download it as a text file, copy it into an email and send it the day they hire. [BRACKETS] are what they fill in then.
 export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; clinicId?: string; initial: KickoffEmail | null }) {
   const [email, setEmail] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<"all" | "body" | null>(null);
   const [pending, start] = useTransition();
 
   function write() {
@@ -21,11 +20,16 @@ export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; c
       else setError(r.error);
     });
   }
-  async function copy(what: "all" | "body") {
+  // A plain-text file they open anywhere and copy from.
+  function download() {
     if (!email) return;
-    await navigator.clipboard.writeText(what === "all" ? `Subject: ${email.subject}\n\n${email.body}` : email.body);
-    setCopied(what);
-    setTimeout(() => setCopied(null), 2000);
+    const text = `Subject: ${email.subject}\r\n\r\n${email.body.replace(/\r?\n/g, "\r\n")}\r\n`;
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Welcome email for your VA.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   }
   const blanks = email ? [...new Set(email.body.match(/\[[^\]\n]{2,60}\]/g) ?? [])] : [];
 
@@ -55,21 +59,15 @@ export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; c
               Fill in before you send: <strong>{blanks.join(", ")}</strong>
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="hot" onClick={() => copy("all")}>
-              {copied === "all" ? "Copied ✓" : "Copy email"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="hot" onClick={download}>
+              Download my welcome email
             </Button>
-            <Button onClick={() => copy("body")}>{copied === "body" ? "Copied ✓" : "Copy body only"}</Button>
-            <a
-              className="inline-flex items-center rounded-full border border-line px-4 py-2 text-sm font-semibold no-underline hover:border-line-strong"
-              href={`mailto:?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(email.body)}`}
-            >
-              Open in my email
-            </a>
             <Button variant="ghost" onClick={write} disabled={pending}>
               {pending ? "Rewriting…" : "Rewrite from my answers"}
             </Button>
           </div>
+          <p className="text-sm text-muted">Open the file, copy everything, paste it into a new email to your VA and send.</p>
         </>
       )}
       {error && (
