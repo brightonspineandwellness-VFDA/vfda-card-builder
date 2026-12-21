@@ -109,7 +109,7 @@ export function PlannerChat({
             <p className="font-semibold">Welcome, {doctorName}.</p>
             <RichText text={welcome} className="text-[0.9375rem] leading-relaxed" />
           </article>
-          {state.messages.map((m, n) => (m.role === "user" ? <DoctorBubble key={n} text={m.text} /> : <PlannerMessage key={n} m={m} name={short} />))}
+          {state.messages.filter((m) => m.kind !== "email").map((m, n) => (m.role === "user" ? <DoctorBubble key={n} text={m.text} /> : <PlannerMessage key={n} m={m} name={short} />))}
           {pending && (
             <p className="flex items-center gap-2 px-1 text-sm text-muted" role="status">
               <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-hot" aria-hidden="true" />
