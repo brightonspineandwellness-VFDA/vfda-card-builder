@@ -123,9 +123,10 @@ export async function pushCard(input: {
   let updated = false;
   if (input.existingCardId) {
     try {
-      const old = await call<{ id: string; idBoard: string }>("GET", `/cards/${input.existingCardId}`, { fields: "idBoard" });
+      const old = await call<{ id: string; idBoard: string; idList: string }>("GET", `/cards/${input.existingCardId}`, { fields: "idBoard,idList" });
       if (old.idBoard === input.boardId) {
-        card = await call("PUT", `/cards/${old.id}`, { ...fields, closed: "false" });
+        // Moved into a new list (e.g. a Dossier template card going to VFDA Review): bottom of the list, like a new card.
+        card = await call("PUT", `/cards/${old.id}`, { ...fields, closed: "false", ...(old.idList !== input.listId ? { pos: "bottom" } : {}) });
         updated = true;
         const lists = await call<{ id: string }[]>("GET", `/cards/${old.id}/checklists`, { fields: "id" });
         for (const l of lists) await call("DELETE", `/checklists/${l.id}`);

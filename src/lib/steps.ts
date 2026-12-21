@@ -129,9 +129,11 @@ export const READINESS_KEY = "s2-readiness";
 export const STAGE2_STEPS = STAGE2.flatMap((g) => g.steps);
 export const stage2Step = (key: string) => STAGE2_STEPS.find((s) => s.key === key) ?? null;
 // Mission 02 opens one step at a time: a step is open once Mission 01 is done and every step before it is verified.
+// "coach" steps (A-3, the live install with VFDA) don't hold the next ones back: the office keeps going while the
+// install is booked, and VFDA ticks it after the session (the dossier isn't cleared until then).
 export const stage2Open = (key: string, stage1Done: boolean, done: Set<string>) => {
   const i = STAGE2_KEYS.indexOf(key);
-  return i >= 0 && stage1Done && STAGE2_KEYS.slice(0, i).every((k) => done.has(k));
+  return i >= 0 && stage1Done && STAGE2_KEYS.slice(0, i).every((k) => done.has(k) || stage2Step(k)?.mode === "coach");
 };
 export const STAGE3_KEYS = [HIRE.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);

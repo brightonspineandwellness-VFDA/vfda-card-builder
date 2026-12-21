@@ -15,7 +15,7 @@ import { ReadTick } from "@/components/builder/read-tick";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { demoOpKey } from "@/lib/test-mode";
-import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, stage2Open, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -170,6 +170,7 @@ function SafehouseRow({
   next,
   open,
   base,
+  bookUrl,
 }: {
   step: Step;
   entry?: BuilderAccess;
@@ -177,13 +178,14 @@ function SafehouseRow({
   next: boolean;
   open: boolean;
   base: string;
+  bookUrl?: string; // A-3: where the office books its live install with VFDA
 }) {
   const built = !!entry?.interview?.card;
   const started = entry?.status === "in_progress";
   const coach = step.mode === "coach";
   const debriefHref = entry ? `${base}/b/${entry.builder.slug}` : undefined;
   // Chips on the right. Once the debrief is built, its chat and setup PDF stay one click away, next to the self-check.
-  type Chip = { label: string; color: string; href?: string; solid?: boolean };
+  type Chip = { label: string; color: string; href?: string; solid?: boolean; external?: boolean };
   const chips: Chip[] = done
     ? [...(built && debriefHref ? [{ label: "DEBRIEF & PDF", color: DIM, href: debriefHref }] : []), { label: "DONE", color: GRN }]
     : !open
@@ -193,7 +195,7 @@ function SafehouseRow({
         : [
             { label: "DEBRIEF & PDF", color: "#c3cad6", href: debriefHref },
             coach
-              ? { label: "LIVE INSTALL WITH VFDA", color: "#fbbf24" }
+              ? { label: bookUrl ? "BOOK LIVE INSTALL ↗" : "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: bookUrl, external: true }
               : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}`, solid: true },
           ];
   const nameColor = done ? "#aab3c2" : next ? "#ffffff" : open ? "#c3cad6" : DIM;
@@ -210,7 +212,7 @@ function SafehouseRow({
       whiteSpace: "nowrap" as const,
     };
     return c.href ? (
-      <a key={c.label} href={c.href} className="shrink-0 no-underline hover:opacity-85" style={style}>
+      <a key={c.label} href={c.href} {...(c.external ? { target: "_blank", rel: "noreferrer" } : {})} className="shrink-0 no-underline hover:opacity-85" style={style}>
         {c.label}
       </a>
     ) : (
@@ -231,6 +233,11 @@ function SafehouseRow({
         {step.name}
       </span>
       <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
+      {coach && built && !done && open && (
+        <span className="w-full pl-[30px]" style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.08em", color: DIM }}>
+          KEEP GOING WITH THE NEXT STEPS. VFDA TICKS THIS ONE AFTER YOUR INSTALL SESSION.
+        </span>
+      )}
     </div>
   );
 }
@@ -310,7 +317,8 @@ export function CovertDashboard({
   const stageNum = !s1Done ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
 
   const nextCore = core.findIndex((a) => !cleared(a));
-  const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key));
+  // A-3 (live install with VFDA) waits on VFDA's tick, so it doesn't stay the "next" step once its debrief is built.
+  const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key) && !(s.mode === "coach" && safehouse.get(s.key)?.interview?.card));
   const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
     stageNum === 1
@@ -647,7 +655,7 @@ export function CovertDashboard({
         {STAGE2.map((g, gi) => {
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
           // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
-          const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key)));
+          const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key) || s.mode === "coach"));
           // The last dossier ends with the final interview (the readiness check with Dr. Matt) before hire.
           const last = gi === STAGE2.length - 1;
           const complete = open && doneCount === g.steps.length && (!last || ready); // a locked dossier never shows as cleared
@@ -671,7 +679,7 @@ export function CovertDashboard({
                     const done = steps.has(s.key);
                     const next = s.key === nextS2?.key;
                     // One step at a time: a step opens once every step before it is verified.
-                    const stepOpen = s1Done && STAGE2_KEYS.slice(0, STAGE2_KEYS.indexOf(s.key)).every((k) => steps.has(k));
+                    const stepOpen = stage2Open(s.key, s1Done, steps);
                     if (s.mode === "read")
                       return (
                         <div key={s.key} className="flex flex-col gap-1.5">
@@ -697,7 +705,7 @@ export function CovertDashboard({
                           )}
                         </div>
                       );
-                    return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} base={base} />;
+                    return <SafehouseRow key={s.key} step={s} entry={safehouse.get(s.key)} done={done} next={next} open={stepOpen} base={base} bookUrl={readinessUrl} />;
                   })}
                   {last && (
                     <div className="flex flex-col gap-1.5">

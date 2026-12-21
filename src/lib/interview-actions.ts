@@ -57,7 +57,7 @@ async function authorize(slug: string, clinicId?: string, allowSealed = false): 
   const entry = resolveEntry(loaded.access, slug);
   if (!entry || !entry.version) return { error: "Card not found." };
   if (user.role === "doctor" && entry.status === "locked") return { error: "This card is locked. " + (entry.waitingOn ?? "") };
-  if (!allowSealed && user.role === "doctor" && isCore(entry.builder) && (await isSealed(db, cid, entry.builder.slug)))
+  if (!allowSealed && user.role === "doctor" && isCore(entry.builder) && entry.interview?.card && (await isSealed(db, cid, entry.builder.slug)))
     return { error: "This operation is cleared and locked. Need a change? Ask your VFDA coach to reopen it." };
   return {
     db,
