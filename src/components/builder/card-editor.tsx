@@ -98,6 +98,8 @@ export function CardEditor({
     setDescription(c.description);
     setLists(toEdit(c));
     setDirty(false);
+    // A rebuilt or saved card hasn't been checked yet: drop the last check's "Not finished yet" notice.
+    setFailed(null);
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
