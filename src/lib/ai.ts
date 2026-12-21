@@ -19,8 +19,10 @@ import { retrieve, RETRIEVE_OVER_CHARS } from "@/lib/retrieve";
 // gave on other cards that belong on this one.
 export type PracticeContext = {
   practiceName: string;
-  prior: { assignment: string; confirmed: boolean; card?: CardDraft; notes?: string[] }[];
+  prior: { assignment: string; confirmed: boolean; card?: CardDraft; notes?: string[]; safehouse?: boolean }[];
   forThisCard?: { fact: string; from: string }[];
+  // The current assignment is a Mission 02 debrief: its sibling debriefs come first in <practice>.
+  safehouseFirst?: boolean;
 };
 
 // The interview and the scope check need to be quick; the card is built once, carefully.
@@ -100,16 +102,19 @@ function knowledgeBlock(files: { name: string; content: string }[], query: strin
 }
 
 function practiceBlock(p: PracticeContext) {
-  let left = 30_000;
+  // Every assignment gets a fair share, so the seven long Mission 01 cards can't crowd out the Mission 02 debriefs.
+  const BUDGET = 60_000;
+  let left = BUDGET;
   const parts: string[] = [];
-  const rank = (a: PracticeContext["prior"][number]) => (a.confirmed ? 2 : a.card ? 1 : 0);
+  const share = Math.max(4_000, Math.min(12_000, Math.floor(BUDGET / Math.max(1, p.prior.length))));
+  const rank = (a: PracticeContext["prior"][number]) => (p.safehouseFirst && a.safehouse ? 3 : 0) + (a.confirmed ? 2 : a.card ? 1 : 0);
   for (const a of [...p.prior].sort((x, y) => rank(y) - rank(x))) {
     if (left <= 0) break;
     const body = a.card
       ? `${a.card.description}\n${a.card.checklists.map((c) => `${c.name}:\n${c.items.map((i) => `- ${i}`).join("\n")}`).join("\n")}`
       : (a.notes ?? []).map((n) => `- ${n}`).join("\n");
     if (!body.trim()) continue;
-    const text = clip(body, Math.min(left, 12_000));
+    const text = clip(body, Math.min(left, share));
     left -= text.length;
     const status = a.confirmed ? "confirmed" : a.card ? "draft, not yet confirmed" : "answers so far, card not built yet";
     parts.push(`<assignment name="${a.assignment.replace(/"/g, "'")}" status="${status}">\n${esc(text)}\n</assignment>`);
@@ -473,6 +478,11 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
   continue from the transcript.
 - Use <practice> (this practice's own cards, including its earlier safehouse debriefs) and <uploaded_doc> (the practice's
   Dead Drop files). Don't re-ask anything they answer: confirm it in one line instead. Never use another practice's information.
+  Names, channel names, logins' system names, hours and contacts given in an earlier safehouse debrief count as answered:
+  reuse them (e.g. the office manager's name, the Slack channel names) instead of asking again or leaving brackets.
+- Contradictions: if the doctor says something here that conflicts with what another card in <practice> has the VA doing
+  (for example, blocking access the VA needs for a task on another card, or different hours), point it out in one short
+  line quoting both, and ask which is right. Use their answer and note the difference on the card for VFDA review.
 - One question at a time. Keep the debrief short; the instructions give the target length.
 - Formatting: plain text with blank lines between paragraphs, **bold** for labels, "- " bullets, and Markdown tables
   (| a | b | lines) for the gap report. No "#" headings.

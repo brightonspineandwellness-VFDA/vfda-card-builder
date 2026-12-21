@@ -170,6 +170,18 @@ export async function findCardByName(boardId: string, name: string): Promise<str
   return cards.find((c) => norm(c.name) === norm(name))?.id ?? null;
 }
 
+// Links to cards on a board by name (one Trello call). Missing names are left out.
+export async function findCardUrls(boardId: string, names: string[]): Promise<Map<string, string>> {
+  const cards = await call<{ id: string; name: string; shortUrl?: string }[]>("GET", `/boards/${boardId}/cards`, { filter: "open", fields: "name,shortUrl" });
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const out = new Map<string, string>();
+  for (const n of names) {
+    const c = cards.find((x) => norm(x.name) === norm(n));
+    if (c) out.set(n, c.shortUrl ?? `https://trello.com/c/${c.id}`);
+  }
+  return out;
+}
+
 // Puts one of VFDA's cards on the office's board as VFDA wrote it (Mission 02, C-1 to C-3), in the "VFDA Review"
 // list. Best effort: the step still counts if Trello isn't linked or answers with an error.
 export async function copyTemplateCard(boardId: string, card: CardDraft, color: LabelColor): Promise<string | null> {

@@ -11,6 +11,7 @@ import { startSopAction } from "@/lib/interview-actions";
 import { toggleStepAction } from "@/lib/step-actions";
 import { DeadDrop } from "@/components/builder/dead-drop";
 import { SealDownload } from "@/components/builder/seal-download";
+import { ReadTick } from "@/components/builder/read-tick";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { demoOpKey } from "@/lib/test-mode";
@@ -225,7 +226,8 @@ function SafehouseRow({
         className="flex h-[18px] w-[18px] shrink-0"
         style={{ background: done ? GRN : "transparent", border: `2px solid ${done ? GRN : next ? RED : "#3a4250"}`, boxSizing: "border-box" }}
       />
-      <span className="min-w-0 flex-1" title={step.real} style={{ fontSize: 15, color: nameColor, fontWeight: next && !done ? 600 : 400 }}>
+      {/* A minimum width, so the chips wrap below a long name instead of squeezing it into one word per line. */}
+      <span className="min-w-[10rem] flex-1" title={step.real} style={{ fontSize: 15, color: nameColor, fontWeight: next && !done ? 600 : 400 }}>
         {step.name}
       </span>
       <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
@@ -244,9 +246,11 @@ export function CovertDashboard({
   needsCheck = new Set<string>(),
   needsPush = new Set<string>(),
   boardUrl,
+  readCards = {},
   readinessUrl,
 }: {
   boardUrl?: string; // the clinic's Trello board (Dossier C's read steps point to their cards there)
+  readCards?: Record<string, string>; // Dossier C read steps: the link to that step's own card on the board, when found
   readinessUrl?: string; // where the doctor books the readiness check (READINESS_BOOKING_URL)
   needsPush?: Set<string>; // finished operations not yet on the office's linked Trello board: push first, then the field manual
   needsCheck?: Set<string>; // finished operations whose latest card hasn't passed the check (PDF would be a draft)
@@ -671,7 +675,8 @@ export function CovertDashboard({
                     if (s.mode === "read")
                       return (
                         <div key={s.key} className="flex flex-col gap-1.5">
-                          <StepRow step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />
+                          {/* The row itself doesn't tick: the doctor confirms with "I've read it" below, after opening the card. */}
+                          <StepRow step={s} done={done} next={next} open={false} canUndo={false} action={tick(s.key)} />
                           {stepOpen && !done && !!s.brief?.length && (
                             <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
                               <span>{s.brief[0]}</span>
@@ -682,12 +687,12 @@ export function CovertDashboard({
                                   ))}
                                 </ul>
                               )}
-                              {boardUrl && (
-                                <a href={boardUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
-                                  OPEN THE CARD ON YOUR TRELLO BOARD ↗
+                              {(readCards[s.key] ?? boardUrl) && (
+                                <a href={readCards[s.key] ?? boardUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
+                                  {readCards[s.key] ? "OPEN THE CARD ON TRELLO ↗" : "OPEN YOUR TRELLO BOARD ↗"}
                                 </a>
                               )}
-                              <span style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", color: DIM }}>TICK IT WHEN YOU&apos;VE READ IT</span>
+                              <ReadTick action={tick(s.key)} />
                             </div>
                           )}
                         </div>
@@ -720,9 +725,10 @@ export function CovertDashboard({
                       )}
                     </div>
                   )}
+                  {/* Below the steps, not over them, so it never covers a step name or its buttons. */}
                   {complete && (
-                    <span className="pointer-events-none absolute top-2 right-1 opacity-90">
-                      <Stamp color={GRN} rotate={-10} size={14} bg={PANEL}>
+                    <span className="pointer-events-none mt-4 self-end opacity-90">
+                      <Stamp color={GRN} rotate={-6} size={14} bg={PANEL}>
                         DOSSIER COMPLETE
                       </Stamp>
                     </span>
