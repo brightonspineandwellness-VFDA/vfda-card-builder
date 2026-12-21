@@ -169,6 +169,9 @@ const APP_ADAPTER = `How the VFDA references apply inside this app (the Card Bui
 - Non-answers: "test", "asdf", "idk", "ok", a single throwaway word, or anything a VA couldn't act on never complete a
   section. Say the card needs real detail for their VA and ask again, more specifically (counts toward the three follow-ups).
   If after that the doctor truly doesn't know, flag it for VFDA assistance and continue, as the Master Interviewer says.
+- The doctor's own words: wording from the knowledge files (the Trello template, VFDA's default terms) is not something
+  the doctor said. Never tell the doctor you're replacing, renaming or switching from a term ("instead of X") unless X
+  appears in the doctor's own messages, <practice> or <uploaded_doc>. Just use the doctor's term.
 - "Skip": accept only when the doctor says in their own words that the practice doesn't do it (not applicable), or that
   it needs VFDA help. A bare "skip" on an essential part is not enough: ask once what they mean.
 - The final document: you do NOT generate a .docx, links or files, and you don't write the card in the chat. When every
