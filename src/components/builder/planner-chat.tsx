@@ -43,6 +43,7 @@ export function PlannerChat({
   hasPlan,
   mode = "planner",
   proofHref,
+  bookHref,
   sidebarTop,
 }: {
   slug: string;
@@ -56,6 +57,7 @@ export function PlannerChat({
   hasPlan: boolean;
   mode?: "planner" | "safehouse";
   proofHref?: string;
+  bookHref?: string; // A-3: ends with booking the live install ("" = no booking link set: the coach reaches out)
   sidebarTop?: ReactNode; // extra panel at the top of the sidebar (Secret handshake: download / upload scripts)
 }) {
   const sh = mode === "safehouse";
@@ -161,7 +163,7 @@ export function PlannerChat({
                 <li>Answer a few quick questions</li>
                 <li>See your gaps and what VFDA recommends</li>
                 <li>Build your setup PDF and follow it</li>
-                <li>Tick your self-check: the next step opens</li>
+                <li>{bookHref !== undefined ? "Book your live install: VFDA ticks this step after it" : "Tick your checklist: it opens your next step"}</li>
               </>
             ) : (
               <>
@@ -191,10 +193,23 @@ export function PlannerChat({
         {sh && proofHref && hasPlan && (
           <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
             <span className="text-sm font-semibold">All set up?</span>
-            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, tick your self-check and the next step opens.</span>
+            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, tick your checklist. Ticking it opens your next step.</span>
             <a href={proofHref} className={buttonClass("hot", "md", "w-full")}>
-              Self-check →
+              Tick your checklist →
             </a>
+          </section>
+        )}
+        {sh && bookHref !== undefined && hasPlan && (
+          <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+            <span className="text-sm font-semibold">Last step: your live install</span>
+            <span className="text-[0.8125rem] leading-relaxed text-muted">Do the prep in your PDF, then book about 30 minutes with VFDA. VFDA ticks this step after the session.</span>
+            {bookHref ? (
+              <a href={bookHref} target="_blank" rel="noreferrer" className={buttonClass("hot", "md", "w-full")}>
+                Book your live install ↗
+              </a>
+            ) : (
+              <span className="text-sm font-semibold">Your VFDA coach will reach out to book it.</span>
+            )}
           </section>
         )}
         <p className="px-1.5 text-xs leading-relaxed text-muted">Never type patient names or health details here.</p>

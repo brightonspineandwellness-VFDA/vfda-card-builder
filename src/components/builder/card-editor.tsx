@@ -35,6 +35,8 @@ export function CardEditor({
   finished = null,
   selfCheckHref,
   selfCheckDone = false,
+  coach = false,
+  bookHref,
 }: {
   slug: string;
   clinicId?: string;
@@ -58,6 +60,9 @@ export function CardEditor({
   // Mission 02 setup guides: the self-check that opens the next step, and whether it's ticked.
   selfCheckHref?: string;
   selfCheckDone?: boolean;
+  // A-3: no checklist; the last step is the live install with VFDA (they tick it after). selfCheckDone = VFDA ticked it.
+  coach?: boolean;
+  bookHref?: string;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -92,12 +97,13 @@ export function CardEditor({
   const plannerPushFirst = planner && pushEnabled && !trelloError && !onTrello;
 
   // The numbered steps across the top. The first one not done is "now": its button is the only one that pulses.
-  type StepKey = "check" | "push" | "pdf" | "tick";
+  type StepKey = "check" | "push" | "pdf" | "tick" | "book";
   const flow: { key: StepKey; label: string; done: boolean }[] = planner
     ? [
         ...(pushEnabled && !trelloError ? [{ key: "push" as const, label: "Push to Trello", done: onTrello }] : []),
         { key: "pdf", label: "Download PDF", done: downloaded || selfCheckDone },
-        ...(selfCheckHref ? [{ key: "tick" as const, label: "Tick your checklist", done: selfCheckDone }] : []),
+        ...(selfCheckHref && !coach ? [{ key: "tick" as const, label: "Tick your checklist", done: selfCheckDone }] : []),
+        ...(coach ? [{ key: "book" as const, label: "Book your live install", done: selfCheckDone }] : []),
       ]
     : [
         { key: "check", label: "Check & finish", done: passed },
@@ -116,8 +122,11 @@ export function CardEditor({
     push: planner
       ? `Read your ${what} below and fix anything that's wrong (then press Save changes). When it looks right, press Push card to Trello.`
       : "Press Push card to Trello. It puts this card on your office's Trello board.",
-    pdf: selfCheckHref ? "Press Download PDF. It's your step-by-step setup guide." : `Press Download PDF to save your copy.`,
+    pdf: selfCheckHref || coach ? "Press Download PDF. It's your step-by-step setup guide." : `Press Download PDF to save your copy.`,
     tick: "Do the setup in your PDF. Then tick your checklist: ticking it is what opens your next step.",
+    book: bookHref
+      ? "Book your live install with VFDA (about 30 minutes). Do the prep in your PDF first. VFDA ticks this step after your session; keep going with your next steps meanwhile."
+      : "Your VFDA coach will reach out to book your live install (about 30 minutes). Do the prep in your PDF first; keep going with your next steps meanwhile.",
   };
 
   useEffect(() => {
@@ -358,7 +367,7 @@ export function CardEditor({
           </>
         ) : (
           <>
-            <strong>All done.</strong> Your next step is open on your dashboard.{" "}
+            <strong>All done.</strong> {coach ? "VFDA ticked your live install." : "Your next step is open on your dashboard."}{" "}
             <a href={home} className="font-medium text-primary underline">
               Go to your dashboard →
             </a>
@@ -455,7 +464,40 @@ export function CardEditor({
                 {stepDone("pdf") ? "Download PDF again" : "Download PDF"}
               </a>
             )}
-            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then tick your checklist."}</p>
+            <p className="text-sm text-muted">
+              {noun === "plan"
+                ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done."
+                : coach
+                  ? "Branded with Virtual Front Desk Academy. Do the prep in it before your live install."
+                  : "Branded with Virtual Front Desk Academy. Follow it, then tick your checklist."}
+            </p>
+            {coach &&
+              (selfCheckDone ? (
+                <Notice tone="success" title="Live install done" role="status">
+                  <p className="text-sm">VFDA ticked this step after your session.</p>
+                  <p className="mt-2">
+                    <a href={home} className={buttonClass("primary", "sm")}>
+                      Go to your dashboard →
+                    </a>
+                  </p>
+                </Notice>
+              ) : stepDone("pdf") ? (
+                <Notice tone="warning" title="Last step: book your live install" role="status">
+                  <p className="text-sm">
+                    About 30 minutes with VFDA, at the computer your VA will use, with your admin login ready. VFDA ticks this step after the session. Keep going
+                    with your next steps meanwhile.
+                  </p>
+                  <p className="mt-2">
+                    {bookHref ? (
+                      <a href={bookHref} target="_blank" rel="noreferrer" className={buttonClass("hot", "md", glow("book"))}>
+                        Book your live install ↗
+                      </a>
+                    ) : (
+                      <span className="text-sm font-semibold">Your VFDA coach will reach out to book it.</span>
+                    )}
+                  </p>
+                </Notice>
+              ) : null)}
             {selfCheckHref &&
               (selfCheckDone ? (
                 <Notice tone="success" title="Checklist ticked" role="status">
