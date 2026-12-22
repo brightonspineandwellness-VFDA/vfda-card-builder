@@ -87,6 +87,27 @@ export async function coachVerifyAction(clinicId: string, stepKey: string, verif
   refresh(clinicId);
 }
 
+// VFDA: mark one Mission 02 step done (or undo it) from the clinic page, without the doctor redoing it. For offices
+// going through Mission 02 a second time. Debrief chats and PDFs are kept. A-3 has its own "Live install done".
+export async function markStepAction(clinicId: string, stepKey: string, on: boolean, form: FormData) {
+  const user = await getCurrentUser();
+  const step = stage2Step(stepKey);
+  if (user?.role !== "vfda_admin" || !UUID.test(clinicId) || !step || step.mode === "coach") return;
+  const db = createAdminClient();
+  const note = String(form.get("note") ?? "").trim().slice(0, 1000) || (on ? "Marked done by VFDA" : "Reopened by VFDA");
+  await db.from("step_proofs").insert({ clinic_id: clinicId, step_key: stepKey, status: on ? "verified" : "rejected", fields: {}, files: [], ai: null, review_note: note, submitted_by: user.id, reviewed_by: user.id, reviewed_at: now() });
+  if (on) {
+    await db.from("clinic_steps").upsert({ clinic_id: clinicId, step_key: stepKey, done_by: user.id, done_at: now() });
+    // This finished Dossier B: Dossier C's 3 VFDA cards go onto the office's board, as usual.
+    const done = await getClinicSteps(db, clinicId);
+    const throughB = STAGE2.slice(0, 2).flatMap((d) => d.steps.map((x) => x.key));
+    if (throughB.includes(stepKey) && throughB.every((k) => done.has(k))) await copyDossierCCards(db, clinicId).catch((e) => console.error("copy C cards:", e));
+  } else {
+    await db.from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", stepKey);
+  }
+  refresh(clinicId);
+}
+
 // VFDA: reopen a self-checked step (the doctor ticks it again once it's fixed).
 export async function reopenStepAction(clinicId: string, stepKey: string, form: FormData) {
   const user = await getCurrentUser();
