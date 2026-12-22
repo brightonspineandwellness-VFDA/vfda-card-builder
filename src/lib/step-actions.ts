@@ -22,7 +22,7 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
   const cid = user.role === "doctor" ? user.clinicId : clinicId;
   if (!cid || !UUID.test(cid)) redirect("/");
   if (base !== "/doctor" && base !== `/admin/clinics/${cid}/doctor-view`) redirect("/");
-  if (!ALL_STEP_KEYS.has(stepKey)) redirect(base);
+  if (!ALL_STEP_KEYS.has(stepKey) && stepKey !== READINESS_KEY) redirect(base);
   if (back !== undefined && back !== `${base}/shadow`) back = undefined;
 
   const db = createAdminClient();
@@ -42,6 +42,8 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
     if (s2.mode !== "read" && user.role === "doctor") redirect(base);
     open = stage2Open(stepKey, stage1Done, done);
   }
+  // The final interview: the doctor ticks it once they've booked it (all 12 Mission 02 steps done). Mission 03 opens.
+  if (stepKey === READINESS_KEY) open = stage1Done && STAGE2_KEYS.every((k) => done.has(k));
   const si = SHADOW_KEYS.indexOf(stepKey);
   if (si >= 0) {
     // Shadow: one day at a time, after field training (all quizzes). Only the last passed day can be unpassed.

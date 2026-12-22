@@ -320,7 +320,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
         ctx.entry.builder.slug === SCRIPTS_SLUG
           ? { ...built, description: withScriptLinks(built.description) }
           : ctx.entry.builder.slug === KICKOFF_EMAIL_SLUG
-            ? { ...built, description: withoutEmailSection(built.description) }
+            ? { ...built, description: withoutEmailSection(built.description), checklists: built.checklists.filter((c) => !/welcome email/i.test(c.name)) }
             : built;
       const first = !interview.card;
       await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId });
