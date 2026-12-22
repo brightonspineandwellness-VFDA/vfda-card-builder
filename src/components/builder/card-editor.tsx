@@ -106,6 +106,10 @@ export function CardEditor({
       ];
   const now = flow.find((f) => !f.done)?.key ?? null;
   const glow = (k: StepKey) => (now === k && !pending ? "pulse-cta" : undefined);
+  // A finished step's button stays (to redo it) but goes grey, so the next step is the only bright one.
+  const stepDone = (k: StepKey) => !!flow.find((f) => f.key === k)?.done;
+  const btn = (k: StepKey, live: "primary" | "hot", size: "md" | "sm" = "md", extra = "") =>
+    buttonClass(stepDone(k) ? "secondary" : live, size, [stepDone(k) ? "opacity-60" : glow(k), extra].filter(Boolean).join(" "));
   const what = planner ? (noun === "plan" ? "plan" : noun === "Trello card" ? "card" : "setup guide") : "card";
   const hint: Record<StepKey, string> = {
     check: "Read your card below and fix anything that's wrong (then press Save changes). When it looks right, press Check & finish card.",
@@ -300,7 +304,7 @@ export function CardEditor({
                 </Notice>
               ) : (
                 <>
-                  <Button variant="primary" className={glow("push")} onClick={push} disabled={pending || !listId || pushLocked}>
+                  <Button variant={stepDone("push") ? "secondary" : "primary"} className={stepDone("push") ? "opacity-60" : glow("push")} onClick={push} disabled={pending || !listId || pushLocked}>
                     {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
                   </Button>
                   <p className="text-sm text-muted">
@@ -447,8 +451,8 @@ export function CardEditor({
                 <p className="text-sm text-muted">Push your card to Trello first (below), then download your PDF.</p>
               </>
             ) : (
-              <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary", "md", glow("pdf"))} download onClick={() => setDownloaded(true)}>
-                {downloaded ? "Download PDF again" : "Download PDF"}
+              <a href={pdfHref} className={btn("pdf", "primary")} download onClick={() => setDownloaded(true)}>
+                {stepDone("pdf") ? "Download PDF again" : "Download PDF"}
               </a>
             )}
             <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then tick your checklist."}</p>
@@ -558,7 +562,7 @@ export function CardEditor({
               ) : (
                 <>
                   {pushEnabled && !planner && (pushed || pushedUrl) && <p className="text-sm font-semibold">Step 2 of 2: download your PDF</p>}
-                  <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary", "md", glow("pdf"))} download onClick={() => setDownloaded(true)}>
+                  <a href={pdfHref} className={btn("pdf", "primary")} download onClick={() => setDownloaded(true)}>
                     {downloaded ? "Download PDF again" : "Download PDF"}
                   </a>
                   <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
