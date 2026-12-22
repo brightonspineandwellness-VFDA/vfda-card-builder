@@ -116,3 +116,24 @@
     }
   }
 }
+
+/* The one button to press next: a soft pulsing glow. Off for people who ask for less motion (a steady ring instead). */
+@keyframes cta-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(239, 68, 68, 0);
+  }
+}
+.pulse-cta {
+  animation: cta-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-cta {
+    animation: none;
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
+  }
+}

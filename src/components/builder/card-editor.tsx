@@ -33,6 +33,8 @@ export function CardEditor({
   planner = false,
   noun = "plan",
   finished = null,
+  selfCheckHref,
+  selfCheckDone = false,
 }: {
   slug: string;
   clinicId?: string;
@@ -53,6 +55,9 @@ export function CardEditor({
   noun?: string; // what a planner-style result is called: "plan", or "setup guide" for safehouse debriefs
   // The passing check for this card, if any: its safety items, mismatches and notes.
   finished?: Quality | null;
+  // Mission 02 setup guides: the self-check that opens the next step, and whether it's ticked.
+  selfCheckHref?: string;
+  selfCheckDone?: boolean;
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -82,6 +87,34 @@ export function CardEditor({
   const pushLocked = !planner && !passed && !pushedUrl && !pushed;
   // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation; the doctor isn't told).
   const pushFirst = pushEnabled && !planner && !trelloError && !pushedUrl && !pushed;
+  const onTrello = !!(pushed || pushedUrl);
+  // Setup guides with a Trello card follow the same order as core cards: Trello first, then the PDF.
+  const plannerPushFirst = planner && pushEnabled && !trelloError && !onTrello;
+
+  // The numbered steps across the top. The first one not done is "now": its button is the only one that pulses.
+  type StepKey = "check" | "push" | "pdf" | "tick";
+  const flow: { key: StepKey; label: string; done: boolean }[] = planner
+    ? [
+        ...(pushEnabled && !trelloError ? [{ key: "push" as const, label: "Push to Trello", done: onTrello }] : []),
+        { key: "pdf", label: "Download PDF", done: downloaded || selfCheckDone },
+        ...(selfCheckHref ? [{ key: "tick" as const, label: "Tick your checklist", done: selfCheckDone }] : []),
+      ]
+    : [
+        { key: "check", label: "Check & finish", done: passed },
+        ...(pushEnabled && !trelloError ? [{ key: "push" as const, label: "Push to Trello", done: onTrello }] : []),
+        { key: "pdf", label: "Download PDF", done: downloaded },
+      ];
+  const now = flow.find((f) => !f.done)?.key ?? null;
+  const glow = (k: StepKey) => (now === k && !pending ? "pulse-cta" : undefined);
+  const what = planner ? (noun === "plan" ? "plan" : noun === "Trello card" ? "card" : "setup guide") : "card";
+  const hint: Record<StepKey, string> = {
+    check: "Read your card below and fix anything that's wrong (then press Save changes). When it looks right, press Check & finish card.",
+    push: planner
+      ? `Read your ${what} below and fix anything that's wrong (then press Save changes). When it looks right, press Push card to Trello.`
+      : "Press Push card to Trello. It puts this card on your office's Trello board.",
+    pdf: selfCheckHref ? "Press Download PDF. It's your step-by-step setup guide." : `Press Download PDF to save your copy.`,
+    tick: "Do the setup in your PDF. Then tick your checklist: ticking it is what opens your next step.",
+  };
 
   useEffect(() => {
     if (!pushEnabled) return;
@@ -267,7 +300,7 @@ export function CardEditor({
                 </Notice>
               ) : (
                 <>
-                  <Button variant="primary" onClick={push} disabled={pending || !listId || pushLocked}>
+                  <Button variant="primary" className={glow("push")} onClick={push} disabled={pending || !listId || pushLocked}>
                     {pending ? "Working…" : pushedUrl ? "Push update to Trello" : "Push card to Trello"}
                   </Button>
                   <p className="text-sm text-muted">
@@ -294,7 +327,46 @@ export function CardEditor({
         </div>
   );
 
+  const stepper = (
+    <nav aria-label="Your steps" className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-2">
+        <li className="flex items-center gap-2 text-sm font-semibold text-success">
+          <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-success text-xs text-white">✓</span>
+          Build
+        </li>
+        {flow.map((f, n) => (
+          <li key={f.key} className="flex items-center gap-2 text-sm" aria-current={now === f.key ? "step" : undefined}>
+            <span aria-hidden="true" className="text-muted">→</span>
+            <span
+              aria-hidden="true"
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${f.done ? "bg-success text-white" : now === f.key ? "bg-hot text-white" : "border border-line text-muted"}`}
+            >
+              {f.done ? "✓" : n + 2}
+            </span>
+            <span className={f.done ? "font-semibold text-success" : now === f.key ? "font-bold" : "text-muted"}>{f.label}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm" role="status">
+        {now ? (
+          <>
+            <strong>Now:</strong> {hint[now]}
+          </>
+        ) : (
+          <>
+            <strong>All done.</strong> Your next step is open on your dashboard.{" "}
+            <a href={home} className="font-medium text-primary underline">
+              Go to your dashboard →
+            </a>
+          </>
+        )}
+      </p>
+    </nav>
+  );
+
   return (
+    <div className="flex flex-col gap-4">
+    {stepper}
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
       {keepOpen}
       <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-7">
@@ -367,12 +439,42 @@ export function CardEditor({
             <h2>Your {noun} PDF</h2>
             {dirty ? (
               <p className="text-sm text-muted">Save your changes first, then download the PDF.</p>
+            ) : plannerPushFirst ? (
+              <>
+                <span className={buttonClass("secondary", "md", "pointer-events-none opacity-50")} aria-disabled="true">
+                  Download PDF (after the push)
+                </span>
+                <p className="text-sm text-muted">Push your card to Trello first (below), then download your PDF.</p>
+              </>
             ) : (
-              <a href={pdfHref} className={buttonClass("primary")} download>
-                Download PDF
+              <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary", "md", glow("pdf"))} download onClick={() => setDownloaded(true)}>
+                {downloaded ? "Download PDF again" : "Download PDF"}
               </a>
             )}
-            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then tick your self-check on the dashboard."}</p>
+            <p className="text-sm text-muted">{noun === "plan" ? "Branded with Virtual Front Desk Academy, with a weekly checklist your VA ticks off as each one is done." : "Branded with Virtual Front Desk Academy. Follow it, then tick your checklist."}</p>
+            {selfCheckHref &&
+              (selfCheckDone ? (
+                <Notice tone="success" title="Checklist ticked" role="status">
+                  <p className="text-sm">This step is done. Your next step is open on your dashboard.</p>
+                  <p className="mt-2">
+                    <a href={home} className={buttonClass("primary", "sm")}>
+                      Go to your dashboard →
+                    </a>
+                  </p>
+                </Notice>
+              ) : (downloaded || (!plannerPushFirst && onTrello)) ? (
+                <Notice tone="warning" title="Last step: tick your checklist" role="status">
+                  <p className="text-sm">
+                    Your next step stays locked until you tick this one. Do the setup in your PDF, then tick each item. Not finished yet? Come back any time:
+                    it&apos;s the <strong>Tick your checklist</strong> button on your dashboard.
+                  </p>
+                  <p className="mt-2">
+                    <a href={selfCheckHref} className={buttonClass("hot", "md", glow("tick"))}>
+                      Tick your checklist →
+                    </a>
+                  </p>
+                </Notice>
+              ) : null)}
             <a href={interviewHref} className={buttonClass("ghost", "sm", "self-start")}>
               ← Back to the chat
             </a>
@@ -436,7 +538,7 @@ export function CardEditor({
               {pushFirst ? (
                 <>
                   <p className="text-sm font-semibold">Step 1 of 2: push your card to Trello</p>
-                  <Button variant="hot" onClick={push} disabled={pending || !listId}>
+                  <Button variant="hot" className={glow("push")} onClick={push} disabled={pending || !listId}>
                     {pending ? "Pushing…" : !trelloLists ? "Loading your board…" : "Push card to Trello"}
                   </Button>
                   {pushError && (
@@ -456,7 +558,7 @@ export function CardEditor({
               ) : (
                 <>
                   {pushEnabled && !planner && (pushed || pushedUrl) && <p className="text-sm font-semibold">Step 2 of 2: download your PDF</p>}
-                  <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary")} download onClick={() => setDownloaded(true)}>
+                  <a href={pdfHref} className={buttonClass(downloaded ? "secondary" : "primary", "md", glow("pdf"))} download onClick={() => setDownloaded(true)}>
                     {downloaded ? "Download PDF again" : "Download PDF"}
                   </a>
                   <p className="text-sm text-muted">Branded with Virtual Front Desk Academy on every page, ready to save, print or share with your VA.</p>
@@ -483,7 +585,7 @@ export function CardEditor({
               <p className="text-sm text-muted">
                 VFDA checks your card, then you {pushEnabled ? "push it to Trello and " : ""}download your PDF. Gaps, answers that don&apos;t match and safety items are listed on the PDF for VFDA to go over with you.
               </p>
-              <Button variant="hot" onClick={() => finish()} disabled={pending}>
+              <Button variant="hot" className={glow("check")} onClick={() => finish()} disabled={pending}>
                 {checking ? "Checking your card…" : "Check & finish card"}
               </Button>
               <span className="text-sm text-muted">Keep this page open until it&apos;s done{pushEnabled ? ", including the Trello push" : ""}.</span>
@@ -544,6 +646,7 @@ export function CardEditor({
         {trelloBlock}
       </aside>
       )}
+    </div>
     </div>
   );
 }

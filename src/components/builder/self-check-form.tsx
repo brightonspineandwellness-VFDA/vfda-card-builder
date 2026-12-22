@@ -50,7 +50,7 @@ export function SelfCheckForm({ stepKey, clinicId, items, back }: { stepKey: str
       <div className="flex flex-col gap-1.5">
         <Button
           variant="hot"
-          className="self-start"
+          className={`self-start${all && !pending ? " pulse-cta" : ""}`}
           disabled={!all || pending}
           onClick={() =>
             start(async () => {
@@ -63,7 +63,11 @@ export function SelfCheckForm({ stepKey, clinicId, items, back }: { stepKey: str
         >
           {pending ? "Saving…" : "Done: open the next step"}
         </Button>
-        {!all && <span className="text-sm text-muted">Something not done yet? Finish it first, then come back and tick it.</span>}
+        {!all && (
+          <span className="text-sm text-muted">
+            {items.length - ticked.length} of {items.length} still to tick. Something not done yet? Finish it with your setup PDF, then come back and tick it.
+          </span>
+        )}
       </div>
     </div>
   );
