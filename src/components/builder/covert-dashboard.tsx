@@ -474,7 +474,7 @@ export function CovertDashboard({
             <li
               key={a.builder.id}
               className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 && !extras.length ? "sm:[grid-column:span_2]" : ""}`}
-              style={{ background: PANEL, borderColor: live ? RED : complete ? "#22c55e" : LINE }}
+              style={{ background: PANEL, borderColor: complete ? "#22c55e" : live ? RED : LINE /* cleared wins, even with a chat still open */ }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>
@@ -529,7 +529,8 @@ export function CovertDashboard({
                     {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
                   </a>
                 ) : null}
-                {complete && (
+                {/* Only when a card was really built: an operation cleared by VFDA without one has no field manual. */}
+                {complete && a.interview?.card && (
                   <a
                     href={`${href}/card/pdf`}
                     className="mt-2 flex items-center justify-center py-1 text-center underline"
