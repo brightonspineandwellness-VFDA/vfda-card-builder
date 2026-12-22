@@ -355,7 +355,8 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
           planHref={`${base}/b/${slug}/card`}
           hasPlan={!!interview.card}
           mode={safehouse ? "safehouse" : "planner"}
-          proofHref={safehouse ? `${base}/proof/${entry.builder.slug}` : undefined}
+          proofHref={safehouse && stage2Step(slug)?.mode !== "coach" ? `${base}/proof/${entry.builder.slug}` : undefined}
+          bookHref={safehouse && stage2Step(slug)?.mode === "coach" ? process.env.READINESS_BOOKING_URL?.trim() || "" : undefined}
           sidebarTop={
             entry.builder.slug === "s2-scripts" ? (
               <ScriptsPanel
@@ -443,7 +444,9 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
   const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, testSent });
   // Mission 02 setup guides end with a self-check: the page points the doctor to it, and shows when it's ticked.
   const selfCheck = safehouse && !!SELF_CHECKS[slug] && stage2Step(slug)?.mode === "debrief";
-  const selfCheckDone = selfCheck ? (await getClinicSteps(db, clinicId)).has(slug) : false;
+  // A-3 (coach step): no checklist; it ends with booking the live install, and VFDA ticks it.
+  const coachStep = safehouse && stage2Step(slug)?.mode === "coach";
+  const selfCheckDone = selfCheck || coachStep ? (await getClinicSteps(db, clinicId)).has(slug) : false;
   if (sealedNote && !(asAdmin && editing))
     return (
       <>
@@ -459,7 +462,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
       <OptionBHeader
         back={{ href: `${base}/b/${slug}`, label: plan ? "Back to the chat" : "Back to the interview" }}
         title={sop ? sopTitle(sop, noun) : entry.builder.card_title}
-        sub={trelloCard ? "Review your card, push it to your Trello board, download the PDF, then tick your checklist." : safehouse ? "Review your setup guide, download the PDF, follow it, then tick your checklist." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
+        sub={trelloCard ? "Review your card, push it to your Trello board, download the PDF, then tick your checklist." : safehouse && stage2Step(slug)?.mode === "coach" ? "Review your setup guide, download the PDF, do the prep, then book your live install with VFDA." : safehouse ? "Review your setup guide, download the PDF, follow it, then tick your checklist." : plan ? "Review and edit your plan, then download your PDF." : "Review and edit your card, then Check & finish and download your PDF."}
         chip={<LabelChip color={entry.builder.label_color} name={entry.builder.label_name} />}
       />
       <CardEditor
@@ -490,6 +493,8 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
         selfCheckHref={selfCheck ? `${base}/proof/${slug}` : undefined}
         selfCheckDone={selfCheckDone}
+        coach={coachStep}
+        bookHref={coachStep ? process.env.READINESS_BOOKING_URL?.trim() || undefined : undefined}
       />
       {entry.builder.slug === KICKOFF_EMAIL_SLUG && (
         <KickoffEmailPanel slug={slug} clinicId={asAdmin ? clinicId : undefined} initial={savedKickoffEmail(entry.interview.messages)} downloadHref={`${base}/welcome-email`} />
