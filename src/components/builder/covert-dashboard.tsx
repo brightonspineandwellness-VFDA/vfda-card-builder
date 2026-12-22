@@ -474,7 +474,7 @@ export function CovertDashboard({
             <li
               key={a.builder.id}
               className={`relative flex min-h-[300px] flex-col gap-3.5 overflow-hidden rounded-md border p-6 ${i === 6 && core.length === 7 && !extras.length ? "sm:[grid-column:span_2]" : ""}`}
-              style={{ background: PANEL, borderColor: live ? RED : complete ? "#22c55e" : LINE }}
+              style={{ background: PANEL, borderColor: complete ? "#22c55e" : live ? RED : LINE /* cleared wins, even with a chat still open */ }}
             >
               <div className="flex justify-between" style={{ ...MONO, fontSize: 12, letterSpacing: "0.14em", color: DIM }}>
                 <span>
