@@ -23,7 +23,7 @@ import "server-only";
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
 import { getClinic, getInterviews, getOverrides, getVersions, isCore, isExtra, isHandbook, isPlanner, isSafehouse, listBuilders } from "@/lib/builders";
 import { demoOpKey } from "@/lib/test-mode";
-import { DEMO_M1, getClinicSteps, sealedKey, stage2Open, stage2Step, STAGE2_STEPS } from "@/lib/steps";
+import { DEMO_M1, OPEN_M2, getClinicSteps, sealedKey, stage2Open, stage2Step, STAGE2_STEPS } from "@/lib/steps";
 import { canPushToTrello } from "@/lib/trello";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
@@ -141,7 +141,7 @@ export const nextCore = (access: BuilderAccess[], builderId: string) => {
 // Mission 01 is done when every core card is finished, on the linked Trello board (when it can be pushed) and its
 // field manual downloaded (sealed). Same rule as the dashboard and the step ticks.
 export function stage1DoneOf(clinic: Pick<Clinic, "trello_board_id">, access: BuilderAccess[], done: Set<string>): boolean {
-  if (done.has(DEMO_M1)) return true;
+  if (done.has(DEMO_M1) || done.has(OPEN_M2)) return true;
   const core = access.filter((a) => isCore(a.builder));
   const onTrello = (a: BuilderAccess) => !clinic.trello_board_id || !canPushToTrello(a.builder) || !!a.interview?.trello_card_url;
   return core.length > 0 && core.every((a) => done.has(demoOpKey(a.builder.slug)) || (a.status === "pushed" && done.has(sealedKey(a.builder.slug)) && onTrello(a)));

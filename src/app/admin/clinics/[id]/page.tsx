@@ -16,6 +16,7 @@ import {
   resetInterview,
   sendInactivityTest,
   demoStep,
+  missionSwitchAction,
   setAllOverrides,
   setOverride,
   setUnlockMode,
@@ -26,7 +27,7 @@ import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
 import { coachVerifyAction, dossierAction, markStepAction, reopenStepAction } from "@/lib/proof-actions";
 import { stepRecords } from "@/lib/proofs";
-import { DEMO_QUIZ_KEY, getClinicSteps, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS } from "@/lib/steps";
+import { DEMO_M1, DEMO_QUIZ_KEY, getClinicSteps, OPEN_M2, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS } from "@/lib/steps";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -217,6 +218,15 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         title="Mission 02 · Build the safehouse"
         description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the final interview (readiness check) opens Mission 03.`}
       >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded border border-line p-3">
+          <span className="text-sm">
+            <span className="font-semibold">Open Mission 02 before Mission 01 is finished</span>
+            <span className="block text-muted">For returning offices: Missions 02 and 03 open, and the 7 operations keep their real progress.</span>
+          </span>
+          <ActionButton action={missionSwitchAction.bind(null, id, OPEN_M2, !done.has(OPEN_M2))} pressed={done.has(OPEN_M2)}>
+            {done.has(OPEN_M2) ? "Opened by VFDA: close again" : "Open Mission 02 now"}
+          </ActionButton>
+        </div>
         <div className="mb-2 flex flex-col gap-2 rounded border border-line p-3">
           <span className="text-sm font-semibold">Quick controls (demos and walkthrough videos)</span>
           <span className="text-sm text-muted">
@@ -326,7 +336,11 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
         description="For VFDA training and show-and-tell offices only. Each button clears the next mission so you can show how the missions open: all 7 operations → Mission 02 → Mission 03 and field training → the Shadow. Reset puts the office back to its real progress (built cards are never touched)."
       >
         <div className="flex flex-wrap gap-3">
-          <ActionButton action={demoStep.bind(null, id, "m1")}>1. Clear Mission 01</ActionButton>
+          {done.has(DEMO_M1) ? (
+            <ActionButton action={missionSwitchAction.bind(null, id, DEMO_M1, false)}>Undo 1: Mission 01 back to real progress</ActionButton>
+          ) : (
+            <ActionButton action={demoStep.bind(null, id, "m1")}>1. Clear Mission 01</ActionButton>
+          )}
           <ActionButton action={demoStep.bind(null, id, "m2")}>2. Clear Mission 02</ActionButton>
           <ActionButton action={demoStep.bind(null, id, "m3")}>3. Clear Mission 03 (hire + quizzes)</ActionButton>
           <ActionButton action={demoStep.bind(null, id, "reset")} confirm="Reset the demo? Mission 02, Mission 03 and Shadow ticks for this office are cleared.">

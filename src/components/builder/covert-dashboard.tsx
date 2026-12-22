@@ -15,7 +15,7 @@ import { ReadTick } from "@/components/builder/read-tick";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { demoOpKey } from "@/lib/test-mode";
-import { DEMO_M1, HIRE, hiredAndWelcomed, WELCOME_SENT, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, stage2Open, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { DEMO_M1, OPEN_M2, HIRE, hiredAndWelcomed, WELCOME_SENT, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, stage2Open, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -287,6 +287,8 @@ export function CovertDashboard({
     (a.status === "pushed" && steps.has(sealedKey(a.builder.slug)) && !needsPush.has(a.builder.slug) && !needsCheck.has(a.builder.slug));
   const s1 = core.filter(cleared).length;
   const s1Done = core.length > 0 && s1 === core.length;
+  // Mission 02 can also be opened by VFDA while Mission 01 is still in progress (OPEN_M2).
+  const s1Gate = s1Done || steps.has(OPEN_M2);
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
   const s2Steps = s2 === STAGE2_KEYS.length;
   // Mission 03 opens after the 12 steps AND the 15-minute readiness check with VFDA.
@@ -308,13 +310,13 @@ export function CovertDashboard({
   // (the hire, then the VA's tests and final training) take it to 95%; the 30-day Shadow is the last 5%.
   const sysTotal = core.length + STAGE2_KEYS.length + 1;
   const sys = s1 + s2 + (ready ? 1 : 0);
-  const sysDone = s1Done && s2Done;
+  const sysDone = s1Gate && s2Done;
   const pct = Math.min(
     100,
     Math.floor((sysTotal ? (sys / sysTotal) * 80 : 0) + (s3Total ? (s3 / s3Total) * 15 : 0) + (SHADOW_KEYS.length ? (shadowPassed / SHADOW_KEYS.length) * 5 : 0)),
   );
   const filled = Math.floor(pct / 5); // the bar: 20 blocks of 5% (16 system, 3 hire & onboard, 1 Shadow)
-  const stageNum = !s1Done ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
+  const stageNum = !s1Gate ? 1 : !s2Done ? 2 : !s3Done ? 3 : 0;
 
   const nextCore = core.findIndex((a) => !cleared(a));
   // A-3 (live install with VFDA) waits on VFDA's tick, so it doesn't stay the "next" step once its debrief is built.
@@ -648,14 +650,14 @@ export function CovertDashboard({
         kicker="MISSION 02 · BUILD THE SAFEHOUSE"
         title="Build the safehouse"
         sub="Everything they'll run on, secured before day one. Like they work down the hall."
-        note={s1Done ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+        note={s1Gate ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
       />
       <div id="mission-02" />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {STAGE2.map((g, gi) => {
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
           // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
-          const open = s1Done && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key) || s.mode === "coach"));
+          const open = s1Gate && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key) || s.mode === "coach"));
           // The last dossier ends with the final interview (the readiness check with Dr. Matt) before hire.
           const last = gi === STAGE2.length - 1;
           const complete = open && doneCount === g.steps.length && (!last || ready); // a locked dossier never shows as cleared
@@ -679,7 +681,7 @@ export function CovertDashboard({
                     const done = steps.has(s.key);
                     const next = s.key === nextS2?.key;
                     // One step at a time: a step opens once every step before it is verified.
-                    const stepOpen = stage2Open(s.key, s1Done, steps);
+                    const stepOpen = stage2Open(s.key, s1Gate, steps);
                     if (s.mode === "read")
                       return (
                         <div key={s.key} className="flex flex-col gap-1.5">
@@ -745,7 +747,7 @@ export function CovertDashboard({
                     </span>
                   )}
                 </div>
-              ) : s1Done ? (
+              ) : s1Gate ? (
                 // Mission 02 is open but this dossier isn't yet: show what's ahead, nothing to click.
                 <div className="flex flex-col">
                   {g.steps.map((s) => (

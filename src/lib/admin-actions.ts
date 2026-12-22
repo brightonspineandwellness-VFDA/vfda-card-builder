@@ -21,7 +21,7 @@ import { extractText } from "@/lib/extract";
 import { inviteDoctor, loadDoctors, removeDoctor, resendLink, type InviteResult } from "@/lib/people";
 import { inactivityMessage, quietSpell } from "@/lib/inactivity";
 import { dmVfda } from "@/lib/notify";
-import { DEMO_M1, DEMO_QUIZ_KEY, READINESS_KEY, SHADOW_KEYS, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { DEMO_M1, OPEN_M2, DEMO_QUIZ_KEY, READINESS_KEY, SHADOW_KEYS, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 import { boardRef, getBoard, trelloConfigured, whoAmI } from "@/lib/trello";
 
@@ -451,6 +451,19 @@ export async function demoStep(clinicId: string, step: "m1" | "m2" | "m3" | "res
       .upsert(keys.map((k) => ({ clinic_id: clinicId, step_key: k, done_by: a.userId })), { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
     if (error) return fail(error.message);
   }
+  refresh();
+  return okd;
+}
+
+// VFDA: one mission switch for this office. "demo-m1" is "1. Clear Mission 01" (undo it here); "open-m2" opens
+// Missions 02 and 03 while Mission 01 keeps its real progress (returning offices).
+export async function missionSwitchAction(clinicId: string, key: "demo-m1" | "open-m2", on: boolean): Promise<Result> {
+  const a = await admin();
+  if (!a || !UUID.test(clinicId) || (key !== DEMO_M1 && key !== OPEN_M2)) return fail("Not allowed.");
+  const { error } = on
+    ? await a.db.from("clinic_steps").upsert({ clinic_id: clinicId, step_key: key, done_by: a.userId }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true })
+    : await a.db.from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", key);
+  if (error) return fail(error.message);
   refresh();
   return okd;
 }
