@@ -65,3 +65,23 @@ Best,
 [Company Name]`;
 
 export type KickoffEmail = { subject: string; body: string; at: string };
+
+// The latest welcome email saved in the C-4 debrief (an assistant message of kind "email" holding its JSON).
+export function savedKickoffEmail(messages: { kind?: string; text: string }[]): KickoffEmail | null {
+  const m = [...messages].reverse().find((x) => x.kind === "email");
+  if (!m) return null;
+  try {
+    return JSON.parse(m.text) as KickoffEmail;
+  } catch {
+    return null;
+  }
+}
+
+// The email never goes on the C-4 Trello card or its PDF: it stays in the app (C-4 page and Mission 03's
+// "welcome email sent" step) as a Word file the doctor edits. Drops any welcome-email section the build wrote.
+export function withoutEmailSection(description: string): string {
+  const parts = description.split(/(?=^#{1,3} )/m);
+  const kept = parts.filter((p) => !/^#{1,3} [^\n]*welcome email/i.test(p));
+  if (kept.length === parts.length) return description;
+  return `${kept.join("").trimEnd()}\n\n## Welcome email\nYour welcome email to your VA is in the VFDA app (Dossier C-4, and again at "Welcome email is sent" when you hire), as a Word file to edit and send.`;
+}
