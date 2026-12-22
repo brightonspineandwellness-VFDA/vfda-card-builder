@@ -15,7 +15,7 @@ import { ReadTick } from "@/components/builder/read-tick";
 import { StepRow } from "@/components/builder/step-row";
 import type { QuizVa } from "@/lib/quiz-app";
 import { demoOpKey } from "@/lib/test-mode";
-import { DEMO_M1, HIRE, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, stage2Open, weekDone as weekDoneOf, type Step } from "@/lib/steps";
+import { DEMO_M1, HIRE, hiredAndWelcomed, WELCOME_SENT, QUIZ_WEEKS, QUIZZES_PER_WEEK, READINESS_KEY, SHADOW, SHADOW_KEYS, sealedKey, STAGE2, STAGE2_KEYS, stage2Open, weekDone as weekDoneOf, type Step } from "@/lib/steps";
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-oswald" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-mono-ops" });
@@ -292,7 +292,7 @@ export function CovertDashboard({
   // Mission 03 opens after the 12 steps AND the 15-minute readiness check with VFDA.
   const ready = steps.has(READINESS_KEY);
   const s2Done = s2Steps && ready;
-  const hired = steps.has(HIRE.key);
+  const hired = hiredAndWelcomed(steps); // hired AND welcome email sent with logins
   // A training week is cleared when a VA has taken all its quizzes.
   const weekDone = (week: number) => weekDoneOf(quizzes, week);
   const ob = QUIZ_WEEKS.filter((w) => weekDone(w.week)).length;
@@ -319,7 +319,7 @@ export function CovertDashboard({
   const nextCore = core.findIndex((a) => !cleared(a));
   // A-3 (live install with VFDA) waits on VFDA's tick, so it doesn't stay the "next" step once its debrief is built.
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key) && !(s.mode === "coach" && safehouse.get(s.key)?.interview?.card));
-  const nextS3 = !hired ? HIRE : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
+  const nextS3 = !steps.has(HIRE.key) ? HIRE : !steps.has(WELCOME_SENT.key) ? WELCOME_SENT : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   const nextName =
     stageNum === 1
       ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}`
@@ -819,7 +819,7 @@ export function CovertDashboard({
             code: "FILE R-1 · SELECTION",
             name: "Recruit your asset",
             desc: "We know the tells that separate good from great. You make the final call.",
-            weeks: [{ label: "", list: [HIRE], quizWeek: 0 }],
+            weeks: [{ label: "", list: [HIRE, WELCOME_SENT], quizWeek: 0 }],
             open: s2Done,
             active: s2Done && !hired,
             cleared: s2Done && hired,
@@ -835,7 +835,7 @@ export function CovertDashboard({
             active: s2Done && hired && ob < QUIZ_WEEKS.length,
             cleared: s2Done && hired && ob === QUIZ_WEEKS.length,
             count: ` ${ob}/${QUIZ_WEEKS.length}`,
-            lockedNote: s2Done ? "LOCKED UNTIL YOUR ASSET IS HIRED" : "LOCKED UNTIL MISSION 02 IS COMPLETE",
+            lockedNote: s2Done ? "LOCKED UNTIL YOUR ASSET IS HIRED AND HAS THEIR LOGINS" : "LOCKED UNTIL MISSION 02 IS COMPLETE",
           },
         ].map((c) => {
           return (
@@ -874,8 +874,14 @@ export function CovertDashboard({
                   {w.list.map((s) => {
                     const done = steps.has(s.key);
                     const next = c.open && s.key === nextS3?.key;
-                    return <StepRow key={s.key} step={s} done={done} next={next} open={c.open} action={tick(s.key)} />;
+                    const stepOpen = c.open && (s.key !== WELCOME_SENT.key || steps.has(HIRE.key));
+                    return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
                   })}
+                  {w.list.includes(WELCOME_SENT) && steps.has(HIRE.key) && !steps.has(WELCOME_SENT.key) && (
+                    <a href={`${base}/b/s2-modules/card`} className="mt-1 pl-[30px] no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                      YOUR WELCOME EMAIL TO YOUR VA: DOWNLOAD IT HERE →
+                    </a>
+                  )}
                   {w.quizWeek > 0 && <WeekReports vas={quizzes} week={w.quizWeek} base={base} />}
                 </div>
               ))}

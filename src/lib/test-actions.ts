@@ -5,7 +5,7 @@
 
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
-import { DEMO_M1, DEMO_QUIZ_KEY, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { DEMO_M1, DEMO_QUIZ_KEY, HIRE, WELCOME_SENT, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 import { copyDossierCCards } from "@/lib/trello";
 import { DEMO_W1_KEY, demoOpKey, isTestClinic } from "@/lib/test-mode";
@@ -46,7 +46,7 @@ export async function jumpToAction(clinicId: string, to: Checkpoint): Promise<Re
   if (at >= 3) keep.push(...dossierKeys(["B"]));
   if (at >= 4) keep.push(...dossierKeys(["C"]));
   if (at >= 5) keep.push(READINESS_KEY);
-  if (at >= 6) keep.push(HIRE.key);
+  if (at >= 6) keep.push(HIRE.key, WELCOME_SENT.key);
   if (to === "w2") keep.push(DEMO_W1_KEY);
   if (to === "shadow") keep.push(DEMO_QUIZ_KEY);
 
@@ -116,7 +116,7 @@ export async function m3PartAction(clinicId: string, part: "hire" | "w1" | "w2" 
   const quiz = [DEMO_QUIZ_KEY, DEMO_W1_KEY];
   const err =
     part === "hire"
-      ? await set([HIRE.key], on ? [HIRE.key] : [])
+      ? await set([HIRE.key, WELCOME_SENT.key], on ? [HIRE.key, WELCOME_SENT.key] : [])
       : part === "w1"
         ? await set(quiz, on ? [DEMO_W1_KEY] : [])
         : part === "w2"
