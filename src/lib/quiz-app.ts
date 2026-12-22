@@ -66,19 +66,38 @@ export async function clinicDoctorEmails(db: Db, clinicId: string): Promise<stri
 }
 
 // A clinic's VAs from the quiz app. A VFDA test build of a training program shows only on a demo clinic.
+// VFDA can hide a VA's quiz results from one office's board (e.g. a VA who left). Stored as a clinic_steps row
+// "hide-va:<VA id or name>"; the quiz app itself keeps everything.
+export const vaKey = (v: Pick<QuizVa, "id" | "name">) => `hide-va:${v.id ?? v.name}`;
+export async function hiddenVas(db: Db, clinicId: string): Promise<Set<string>> {
+  const { data } = await db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).like("step_key", "hide-va:%");
+  return new Set((data ?? []).map((r: { step_key: string }) => r.step_key));
+}
+
+// Every VA the quiz app has for this office's doctors, hidden ones included (clinic page).
+export async function clinicVasAll(db: Db, clinicId: string): Promise<{ key: string; name: string; quizzes: number; hidden: boolean }[]> {
+  try {
+    const [emails, hidden] = await Promise.all([clinicDoctorEmails(db, clinicId), hiddenVas(db, clinicId)]);
+    return (await getQuizReports(emails)).map((v) => ({ key: vaKey(v), name: v.name, quizzes: v.quizzes.length, hidden: hidden.has(vaKey(v)) }));
+  } catch {
+    return [];
+  }
+}
+
 export async function clinicQuizzes(db: Db, clinicId: string): Promise<QuizVa[]> {
   try {
     // Training/demo override: a clinic_steps row "demo-quizzes" (set by VFDA in SQL, TEST clinic only) fills
     // in 10 sample quizzes, so field training reads as done and Shadow opens. Doctors can't set it.
     // The test office's Demo VA results: "demo-quizzes-w1" fills week 1 only (to test week 2), with sample reports.
-    const [{ data: flags }, emails] = await Promise.all([
+    const [{ data: flags }, emails, hidden] = await Promise.all([
       db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).in("step_key", ["demo-quizzes", DEMO_W1_KEY]),
       clinicDoctorEmails(db, clinicId),
+      hiddenVas(db, clinicId),
     ]);
     const all = !!flags?.some((f) => f.step_key === "demo-quizzes");
     const w1 = !all && !!flags?.some((f) => f.step_key === DEMO_W1_KEY);
     const demo = all || w1;
-    const vas = (await getQuizReports(emails)).map((v) => (v.program?.test && !demo ? { ...v, program: null } : v));
+    const vas = (await getQuizReports(emails)).filter((v) => !hidden.has(vaKey(v))).map((v) => (v.program?.test && !demo ? { ...v, program: null } : v));
     if (!demo) return vas;
     const sample: QuizVa = { ...DEMO_QUIZZES[0], quizzes: DEMO_QUIZZES[0].quizzes.filter((q) => all || q.week === 1), calls: all ? DEMO_QUIZZES[0].calls : [] };
     if (!vas.length) return [sample];

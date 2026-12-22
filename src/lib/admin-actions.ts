@@ -467,3 +467,15 @@ export async function missionSwitchAction(clinicId: string, key: "demo-m1" | "op
   refresh();
   return okd;
 }
+
+// VFDA: hide (or show again) one VA's quiz results on this office's board. Nothing is deleted in the quiz app.
+export async function hideVaAction(clinicId: string, key: string, hide: boolean): Promise<Result> {
+  const a = await admin();
+  if (!a || !UUID.test(clinicId) || !/^hide-va:.{1,200}$/.test(key)) return fail("Not allowed.");
+  const { error } = hide
+    ? await a.db.from("clinic_steps").upsert({ clinic_id: clinicId, step_key: key, done_by: a.userId }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true })
+    : await a.db.from("clinic_steps").delete().eq("clinic_id", clinicId).eq("step_key", key);
+  if (error) return fail(error.message);
+  refresh();
+  return okd;
+}
