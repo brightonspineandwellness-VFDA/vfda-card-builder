@@ -529,7 +529,8 @@ export function CovertDashboard({
                     {nextOp ? `OPERATION COMPLETE. PROCEED TO ${nextOp.name}.` : "DONE WITH MISSION 1. PROCEED TO MISSION 2."}
                   </a>
                 ) : null}
-                {complete && (
+                {/* Only when a card was really built: an operation cleared by VFDA without one has no field manual. */}
+                {complete && a.interview?.card && (
                   <a
                     href={`${href}/card/pdf`}
                     className="mt-2 flex items-center justify-center py-1 text-center underline"
