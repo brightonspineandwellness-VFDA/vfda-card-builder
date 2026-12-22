@@ -174,4 +174,7 @@ export async function isSealed(db: Db, clinicId: string, slug: string): Promise<
 // show the missions opening one after another without building every card. Mission 02/03 use their normal ticks,
 // and "demo-quizzes" fills field training (quiz-app.ts), which opens the Shadow.
 export const DEMO_M1 = "demo-m1";
+// VFDA opened Mission 02 for an office whose Mission 01 isn't finished (e.g. a returning office): Missions 02 and 03
+// open, while the 7 operations keep their real progress.
+export const OPEN_M2 = "open-m2";
 export const DEMO_QUIZ_KEY = "demo-quizzes";
