@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { loadClinicAccess, stage1DoneOf } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { clinicQuizzes } from "@/lib/quiz-app";
-import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, READINESS_KEY, SHADOW_KEYS, stage2Open, stage2Step, STAGE2_KEYS, STAGE3_KEYS } from "@/lib/steps";
+import { ALL_STEP_KEYS, fieldTrainingDone, getClinicSteps, READINESS_KEY, SHADOW_KEYS, stage2Open, stage2Step, STAGE2_KEYS, STAGE3_KEYS, HIRE, WELCOME_SENT } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 import { COPIED_CARDS, getTemplate, templateCard } from "@/lib/card-templates";
 import { copyTemplateCard, trelloConfigured } from "@/lib/trello";
@@ -34,7 +34,7 @@ export async function toggleStepAction(stepKey: string, clinicId: string | undef
   // Mission 03 opens after all 12 Mission 02 steps AND the readiness check with VFDA.
   const stage2Done = STAGE2_KEYS.every((k) => done.has(k)) && done.has(READINESS_KEY);
   // A step can only be ticked once its stage is open (unticking is always allowed).
-  let open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done : stage1Done;
+  let open = STAGE3_KEYS.includes(stepKey) ? stage1Done && stage2Done && (stepKey !== WELCOME_SENT.key || done.has(HIRE.key)) : stage1Done;
   // Mission 02 opens one step at a time. Only "read" steps are ticked here; debrief steps are done by their
   // self-check and A-3 by VFDA (src/lib/proof-actions.ts), so the doctor can neither tick nor untick them here.
   const s2 = stage2Step(stepKey);

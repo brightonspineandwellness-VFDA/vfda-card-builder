@@ -62,6 +62,10 @@ export const STAGE2: StepGroup[] = [
 ];
 
 export const HIRE: Step = { key: "s3-hire", name: "We've hired our VA" };
+// Second tick in Recruit your asset (opens once hired): the C-4 welcome email went out and the VA has its logins.
+export const WELCOME_SENT: Step = { key: "s3-welcome", name: "Welcome email is sent and logins provided" };
+// Recruit your asset is cleared (and Field training opens) once both are ticked.
+export const hiredAndWelcomed = (done: Set<string>) => done.has(HIRE.key) && done.has(WELCOME_SENT.key);
 // Field training has no ticks: it shows the VA's quizzes from the quiz app (week 1: EHR and Trello,
 // week 2: phone and text), 5 a week. A week is cleared when all 5 of its quizzes are taken.
 export const QUIZ_WEEKS = [
@@ -135,7 +139,7 @@ export const stage2Open = (key: string, stage1Done: boolean, done: Set<string>) 
   const i = STAGE2_KEYS.indexOf(key);
   return i >= 0 && stage1Done && STAGE2_KEYS.slice(0, i).every((k) => done.has(k) || stage2Step(k)?.mode === "coach");
 };
-export const STAGE3_KEYS = [HIRE.key];
+export const STAGE3_KEYS = [HIRE.key, WELCOME_SENT.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);
 
 export async function getClinicSteps(db: Db, clinicId: string): Promise<Set<string>> {

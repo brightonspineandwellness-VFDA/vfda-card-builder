@@ -9,7 +9,7 @@ import { isCore } from "@/lib/builders";
 import { certificatePdf } from "@/lib/certificate-pdf";
 import { clinicQuizzes } from "@/lib/quiz-app";
 import { shareCardImage } from "@/lib/share-card";
-import { fieldTrainingDone, getClinicSteps, HIRE, QUIZ_WEEKS, SHADOW_KEYS, STAGE2_KEYS, vaBadgesOf, weekDone } from "@/lib/steps";
+import { fieldTrainingDone, getClinicSteps, hiredAndWelcomed, QUIZ_WEEKS, SHADOW_KEYS, STAGE2_KEYS, vaBadgesOf, weekDone } from "@/lib/steps";
 import { createAdminClient } from "@/lib/supabase/server";
 
 const OP_NAMES = ["Fluent", "Protocol", "Recon", "Phantom", "Rendezvous", "Checkpoint", "Endgame"];
@@ -28,7 +28,7 @@ async function progress(clinicId?: string) {
   const s1 = core.filter((a) => a.status === "pushed").length;
   const s2 = STAGE2_KEYS.filter((k) => steps.has(k)).length;
   const ob = QUIZ_WEEKS.filter((w) => weekDone(quizzes, w.week)).length;
-  const s3 = (steps.has(HIRE.key) ? 1 : 0) + ob;
+  const s3 = (hiredAndWelcomed(steps) ? 1 : 0) + ob;
   const s3Total = 1 + QUIZ_WEEKS.length;
   return {
     clinicName: loaded.clinic.name,
