@@ -310,7 +310,7 @@ export function CovertDashboard({
   // (the hire, then the VA's tests and final training) take it to 95%; the 30-day Shadow is the last 5%.
   const sysTotal = core.length + STAGE2_KEYS.length + 1;
   const sys = s1 + s2 + (ready ? 1 : 0);
-  const sysDone = s1Gate && s2Done;
+  const sysDone = s1Done && s2Done; // "100% built" only when all 7 operations are really cleared, even if VFDA opened Mission 02 early
   const pct = Math.min(
     100,
     Math.floor((sysTotal ? (sys / sysTotal) * 80 : 0) + (s3Total ? (s3 / s3Total) * 15 : 0) + (SHADOW_KEYS.length ? (shadowPassed / SHADOW_KEYS.length) * 5 : 0)),
@@ -799,7 +799,9 @@ export function CovertDashboard({
           <div>
             <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
             <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
-              Final interview passed. Your system is 100% built and your office is cleared to hire its human asset. Mission 03 is open.
+              {sysDone
+                ? "Final interview passed. Your system is 100% built and your office is cleared to hire its human asset. Mission 03 is open."
+                : `Final interview passed. Your office is cleared to hire its human asset and Mission 03 is open. Finish your remaining Mission 01 operations above (${s1}/${core.length} cleared).`}
             </div>
           </div>
           <Stamp color={GRN} size={14}>
