@@ -724,7 +724,7 @@ export function CovertDashboard({
                       </div>
                       {s2Steps && !ready && (
                         <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
-                          <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Booking it ticks this off and opens Mission 03.</span>
+                          <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Book it, then tick it here and Mission 03 opens.</span>
                           <a href={`${base}/b/s2-modules/card`} style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
                             YOUR WELCOME EMAIL TO YOUR VA: DOWNLOAD IT HERE →
                           </a>
@@ -735,6 +735,7 @@ export function CovertDashboard({
                           ) : (
                             <span style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>YOUR VFDA COACH WILL REACH OUT TO BOOK IT</span>
                           )}
+                          <ReadTick action={tick(READINESS_KEY)} label="I'VE BOOKED IT ✓" />
                         </div>
                       )}
                     </div>
