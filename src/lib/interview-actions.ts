@@ -19,6 +19,7 @@ import { appUrl, dmVfda, escapeHtml, postToSlack, sendEmail } from "@/lib/notify
 import { createAdminClient } from "@/lib/supabase/server";
 import { createSop, ensureInterview } from "@/lib/interviews";
 import { isSealed, sealedKey } from "@/lib/steps";
+import { SCRIPTS_SLUG, withScriptLinks } from "@/lib/vfda-scripts";
 import { canPushToTrello, findCardByName, getLists, getListsWith, pushCard, trelloConfigured } from "@/lib/trello";
 import { findList } from "@/lib/trello-lists";
 
@@ -306,7 +307,7 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   const template = isSafehouse(ctx.entry.builder) && BUILT_CARDS.has(ctx.entry.builder.slug) ? await getTemplate(ctx.db, ctx.entry.builder.slug) : null;
   if (template) {
     try {
-      const card = await buildCard({
+      const built = await buildCard({
         builder: { ...ctx.entry.builder, card_title: template.name },
         version: ctx.entry.version!,
         knowledge: [templateKnowledge(template), ...(await getKnowledge(ctx.db, ctx.entry.builder.id))],
@@ -314,6 +315,8 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
         ...docsOf(ctx, interview),
         messages: interview.messages,
       });
+      // B-1: VFDA's master scripts are always linked on the office's card.
+      const card = ctx.entry.builder.slug === SCRIPTS_SLUG ? { ...built, description: withScriptLinks(built.description) } : built;
       const first = !interview.card;
       await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId });
       if (first)
