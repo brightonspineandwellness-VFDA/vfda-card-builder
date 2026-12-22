@@ -6,8 +6,8 @@ import { kickoffEmailAction } from "@/lib/interview-actions";
 import type { KickoffEmail } from "@/lib/kickoff-email";
 
 // Dossier C-4: the doctor's welcome email to their VA, in VFDA's kickoff template with this office's details filled in.
-// They download it as a text file, copy it into an email and send it the day they hire. [BRACKETS] are what they fill in then.
-export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; clinicId?: string; initial: KickoffEmail | null }) {
+// They download it as a Word file, edit it and send it the day they hire. [BRACKETS] are what they fill in then.
+export function KickoffEmailPanel({ slug, clinicId, initial, downloadHref }: { slug: string; clinicId?: string; initial: KickoffEmail | null; downloadHref: string }) {
   const [email, setEmail] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -19,17 +19,6 @@ export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; c
       if (r.ok) setEmail(r.data);
       else setError(r.error);
     });
-  }
-  // A plain-text file they open anywhere and copy from.
-  function download() {
-    if (!email) return;
-    const text = `Subject: ${email.subject}\r\n\r\n${email.body.replace(/\r?\n/g, "\r\n")}\r\n`;
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "Welcome email for your VA.txt";
-    a.click();
-    URL.revokeObjectURL(url);
   }
   const blanks = email ? [...new Set(email.body.match(/\[[^\]\n]{2,60}\]/g) ?? [])] : [];
 
@@ -60,14 +49,14 @@ export function KickoffEmailPanel({ slug, clinicId, initial }: { slug: string; c
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="hot" onClick={download}>
-              Download my welcome email
-            </Button>
+            <a href={downloadHref} className="inline-flex items-center rounded-[var(--radius-control)] bg-hot px-4 py-2 text-sm font-semibold text-white no-underline hover:opacity-90">
+              Download my welcome email (Word)
+            </a>
             <Button variant="ghost" onClick={write} disabled={pending}>
               {pending ? "Rewriting…" : "Rewrite from my answers"}
             </Button>
           </div>
-          <p className="text-sm text-muted">Open the file, copy everything, paste it into a new email to your VA and send.</p>
+          <p className="text-sm text-muted">Open it in Word, fill in the [brackets] and make any changes, then paste it into a new email to your VA the day you hire. It&apos;s also waiting for you in Mission 03, next to &quot;Welcome email is sent&quot;. It isn&apos;t on your Trello card.</p>
         </>
       )}
       {error && (

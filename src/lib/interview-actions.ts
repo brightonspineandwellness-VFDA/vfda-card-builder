@@ -9,7 +9,7 @@ import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, ty
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, draftKickoffEmail, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
-import { KICKOFF_EMAIL_SLUG, KICKOFF_EMAIL_TEMPLATE, type KickoffEmail } from "@/lib/kickoff-email";
+import { KICKOFF_EMAIL_SLUG, KICKOFF_EMAIL_TEMPLATE, type KickoffEmail, withoutEmailSection } from "@/lib/kickoff-email";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
 import { BUILT_CARDS, getTemplate, templateKnowledge } from "@/lib/card-templates";
 import { getKnowledge, isChat, isCore, isPlanner, isSafehouse, type CardDraft, type Db, type Interview, type Message, type Quality } from "@/lib/builders";
@@ -316,7 +316,12 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
         messages: interview.messages,
       });
       // B-1: VFDA's master scripts are always linked on the office's card.
-      const card = ctx.entry.builder.slug === SCRIPTS_SLUG ? { ...built, description: withScriptLinks(built.description) } : built;
+      const card =
+        ctx.entry.builder.slug === SCRIPTS_SLUG
+          ? { ...built, description: withScriptLinks(built.description) }
+          : ctx.entry.builder.slug === KICKOFF_EMAIL_SLUG
+            ? { ...built, description: withoutEmailSection(built.description) }
+            : built;
       const first = !interview.card;
       await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId });
       if (first)

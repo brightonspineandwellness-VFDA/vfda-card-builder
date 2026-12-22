@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { CardEditor } from "@/components/builder/card-editor";
 import { KickoffEmailPanel } from "@/components/builder/kickoff-email-panel";
-import { KICKOFF_EMAIL_SLUG, type KickoffEmail } from "@/lib/kickoff-email";
+import { KICKOFF_EMAIL_SLUG, savedKickoffEmail } from "@/lib/kickoff-email";
 import { Chat } from "@/components/builder/chat";
 import { PlannerChat } from "@/components/builder/planner-chat";
 import { CovertDashboard, ShadowView } from "@/components/builder/covert-dashboard";
@@ -486,7 +486,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
       />
       {entry.builder.slug === KICKOFF_EMAIL_SLUG && (
-        <KickoffEmailPanel slug={slug} clinicId={asAdmin ? clinicId : undefined} initial={savedKickoffEmail(entry.interview.messages)} />
+        <KickoffEmailPanel slug={slug} clinicId={asAdmin ? clinicId : undefined} initial={savedKickoffEmail(entry.interview.messages)} downloadHref={`${base}/welcome-email`} />
       )}
     </>
   );
@@ -512,15 +512,6 @@ export async function ShadowPageView({ clinicId, base, asAdmin }: View) {
 }
 
 // C-4's saved welcome email, if it was written (kept with the chat as an "email" entry).
-function savedKickoffEmail(messages: { kind?: string; text: string }[]): KickoffEmail | null {
-  const m = [...messages].reverse().find((x) => x.kind === "email");
-  if (!m) return null;
-  try {
-    return JSON.parse(m.text) as KickoffEmail;
-  } catch {
-    return null;
-  }
-}
 
 // After a Mission 02 self-check: where the doctor goes next, so the "Done" page never dead-ends.
 function NextStep({ stepKey, base, access }: { stepKey: string; base: string; access: BuilderAccess[] }) {

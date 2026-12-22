@@ -187,13 +187,13 @@ function SafehouseRow({
   // Chips on the right. Once the debrief is built, its chat and setup PDF stay one click away, next to the self-check.
   type Chip = { label: string; color: string; href?: string; solid?: boolean; external?: boolean };
   const chips: Chip[] = done
-    ? [...(built && debriefHref ? [{ label: "DEBRIEF & PDF", color: DIM, href: debriefHref }] : []), { label: "DONE", color: GRN }]
+    ? [...(built && debriefHref ? [{ label: "DEBRIEF", color: DIM, href: debriefHref }] : []), { label: "DONE", color: GRN }]
     : !open
       ? []
       : !built
         ? [{ label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: debriefHref, solid: true }]
         : [
-            { label: "DEBRIEF & PDF", color: "#c3cad6", href: debriefHref },
+            { label: "DEBRIEF", color: "#c3cad6", href: debriefHref },
             coach
               ? { label: bookUrl ? "BOOK LIVE INSTALL ↗" : "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: bookUrl, external: true }
               : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}`, solid: true },
@@ -724,7 +724,7 @@ export function CovertDashboard({
                       </div>
                       {s2Steps && !ready && (
                         <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
-                          <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Then Mission 03 opens.</span>
+                          <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Booking it ticks this off and opens Mission 03.</span>
                           <a href={`${base}/b/s2-modules/card`} style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
                             YOUR WELCOME EMAIL TO YOUR VA: DOWNLOAD IT HERE →
                           </a>
@@ -746,6 +746,12 @@ export function CovertDashboard({
                         DOSSIER COMPLETE
                       </Stamp>
                     </span>
+                  )}
+                  {/* One download per dossier: all its setup PDFs in one file. */}
+                  {complete && g.steps.some((s) => s.mode !== "read" && safehouse.get(s.key)?.interview?.card) && (
+                    <a href={`${base}/dossier/${g.code}/pdf`} className="mt-3 self-start no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                      DOWNLOAD DOSSIER {g.code} (ALL SETUP PDFS) ↓
+                    </a>
                   )}
                 </div>
               ) : s1Gate ? (
@@ -882,9 +888,10 @@ export function CovertDashboard({
                     const stepOpen = c.open && (s.key !== WELCOME_SENT.key || steps.has(HIRE.key));
                     return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
                   })}
-                  {w.list.includes(WELCOME_SENT) && steps.has(HIRE.key) && !steps.has(WELCOME_SENT.key) && (
-                    <a href={`${base}/b/s2-modules/card`} className="mt-1 pl-[30px] no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
-                      YOUR WELCOME EMAIL TO YOUR VA: DOWNLOAD IT HERE →
+                  {/* The C-4 welcome email, as a Word file to edit and send, next to "Welcome email is sent". */}
+                  {w.list.includes(WELCOME_SENT) && steps.has(HIRE.key) && safehouse.get("s2-modules")?.interview?.messages?.some((m) => m.kind === "email") && (
+                    <a href={`${base}/welcome-email`} className="mt-1 pl-[30px] no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                      DOWNLOAD YOUR WELCOME EMAIL (WORD FILE) ↓
                     </a>
                   )}
                   {w.quizWeek > 0 && <WeekReports vas={quizzes} week={w.quizWeek} base={base} />}
