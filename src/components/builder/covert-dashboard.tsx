@@ -185,18 +185,18 @@ function SafehouseRow({
   const coach = step.mode === "coach";
   const debriefHref = entry ? `${base}/b/${entry.builder.slug}` : undefined;
   // Chips on the right. Once the debrief is built, its chat and setup PDF stay one click away, next to the self-check.
-  type Chip = { label: string; color: string; href?: string; solid?: boolean; external?: boolean };
+  type Chip = { label: string; color: string; href?: string; solid?: boolean; external?: boolean; pulse?: boolean };
   const chips: Chip[] = done
     ? [...(built && debriefHref ? [{ label: "DEBRIEF", color: DIM, href: debriefHref }] : []), { label: "DONE", color: GRN }]
     : !open
       ? []
       : !built
-        ? [{ label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: debriefHref, solid: true }]
+        ? [{ label: started ? "CONTINUE DEBRIEF" : "START DEBRIEF", color: RED, href: debriefHref, solid: true, pulse: next }]
         : [
             { label: "DEBRIEF", color: "#c3cad6", href: debriefHref },
             coach
               ? { label: bookUrl ? "BOOK LIVE INSTALL ↗" : "LIVE INSTALL WITH VFDA", color: "#fbbf24", href: bookUrl, external: true }
-              : { label: "SELF-CHECK", color: RED, href: `${base}/proof/${step.key}`, solid: true },
+              : { label: "TICK YOUR CHECKLIST →", color: RED, href: `${base}/proof/${step.key}`, solid: true, pulse: true },
           ];
   const nameColor = done ? "#aab3c2" : next ? "#ffffff" : open ? "#c3cad6" : DIM;
   const chip = (c: Chip) => {
@@ -212,7 +212,7 @@ function SafehouseRow({
       whiteSpace: "nowrap" as const,
     };
     return c.href ? (
-      <a key={c.label} href={c.href} {...(c.external ? { target: "_blank", rel: "noreferrer" } : {})} className="shrink-0 no-underline hover:opacity-85" style={style}>
+      <a key={c.label} href={c.href} {...(c.external ? { target: "_blank", rel: "noreferrer" } : {})} className={`shrink-0 no-underline hover:opacity-85${c.pulse ? " pulse-cta" : ""}`} style={style}>
         {c.label}
       </a>
     ) : (
@@ -233,6 +233,11 @@ function SafehouseRow({
         {step.name}
       </span>
       <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
+      {!coach && built && !done && open && (
+        <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#fbbf24" }}>
+          Your setup PDF is ready. Do the setup, then tick your checklist. Ticking it opens your next step.
+        </span>
+      )}
       {coach && built && !done && open && (
         <span className="w-full pl-[30px]" style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.08em", color: DIM }}>
           KEEP GOING WITH THE NEXT STEPS. VFDA TICKS THIS ONE AFTER YOUR INSTALL SESSION.
@@ -792,7 +797,12 @@ export function CovertDashboard({
                   </a>
                 ) : (
                   <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: `1px solid ${RED}`, color: "#f87171", ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
-                    {last && doneCount === g.steps.length ? "LAST: YOUR FINAL INTERVIEW WITH DR. MATT" : "EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE"}
+                    {(() => {
+                      if (last && doneCount === g.steps.length) return "LAST: YOUR FINAL INTERVIEW WITH DR. MATT";
+                      // A built setup guide whose checklist isn't ticked is what's holding the next step: name it.
+                      const waiting = g.steps.find((s) => s.mode === "debrief" && !steps.has(s.key) && stage2Open(s.key, s1Gate, steps) && safehouse.get(s.key)?.interview?.card);
+                      return waiting ? `NEXT STEP OPENS WHEN YOU TICK THE CHECKLIST ON ${waiting.name.toUpperCase()}` : "EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE";
+                    })()}
                   </div>
                 )}
               </div>

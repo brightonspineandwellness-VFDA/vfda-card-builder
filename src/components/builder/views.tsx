@@ -416,7 +416,8 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
 }
 
 export async function CardPageView({ clinicId, base, asAdmin, editing, testSent, slug }: View & { slug: string }) {
-  const loaded = await loadClinicAccess(createAdminClient(), clinicId);
+  const db = createAdminClient();
+  const loaded = await loadClinicAccess(db, clinicId);
   const entry = loaded ? resolveEntry(loaded.access, slug) : null;
   if (!loaded || !entry?.version) notFound();
   const sop = entry.builder.repeatable && entry.interview ? entry.interview : null;
@@ -440,6 +441,9 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
     );
   }
   const sealedNote = await SealedNotice({ entry, clinicId, base, asAdmin, slug, editing, testSent });
+  // Mission 02 setup guides end with a self-check: the page points the doctor to it, and shows when it's ticked.
+  const selfCheck = safehouse && !!SELF_CHECKS[slug] && stage2Step(slug)?.mode === "debrief";
+  const selfCheckDone = selfCheck ? (await getClinicSteps(db, clinicId)).has(slug) : false;
   if (sealedNote && !(asAdmin && editing))
     return (
       <>
@@ -484,6 +488,8 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         planner={plan}
         noun={trelloCard ? "Trello card" : safehouse ? "setup guide" : "plan"}
         finished={qualityPassed(entry.interview) ? entry.interview.quality : null}
+        selfCheckHref={selfCheck ? `${base}/proof/${slug}` : undefined}
+        selfCheckDone={selfCheckDone}
       />
       {entry.builder.slug === KICKOFF_EMAIL_SLUG && (
         <KickoffEmailPanel slug={slug} clinicId={asAdmin ? clinicId : undefined} initial={savedKickoffEmail(entry.interview.messages)} downloadHref={`${base}/welcome-email`} />
@@ -580,6 +586,13 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
     <>
       {banner}
       {header}
+      <Notice tone="info" title="This checklist opens your next step">
+        <p>
+          Tick each item once it&apos;s really done in your office. When all of them are ticked, press <strong>Done: open the next step</strong>. Not
+          finished yet? Use your setup PDF, then come back: you&apos;ll find this page under <strong>Tick your checklist</strong> on your dashboard. Stuck on an
+          item? Ask your VFDA coach in Slack.
+        </p>
+      </Notice>
       <p className="text-muted">{check.intro}</p>
       <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <a className={linkClass} href={`${base}/b/${debrief.builder.slug}/card`}>
