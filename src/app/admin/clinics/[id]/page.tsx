@@ -24,7 +24,7 @@ import {
 import { requireRole } from "@/lib/auth";
 import { loadDoctors } from "@/lib/people";
 import { createAdminClient } from "@/lib/supabase/server";
-import { coachVerifyAction, dossierAction, reopenStepAction } from "@/lib/proof-actions";
+import { coachVerifyAction, dossierAction, markStepAction, reopenStepAction } from "@/lib/proof-actions";
 import { stepRecords } from "@/lib/proofs";
 import { DEMO_QUIZ_KEY, getClinicSteps, HIRE, READINESS_KEY, SHADOW_KEYS, STAGE2, STAGE2_KEYS } from "@/lib/steps";
 
@@ -271,6 +271,20 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
                       <input name="note" placeholder="Why (optional)" className="w-40" />
                       <button formAction={reopenStepAction.bind(null, id, s.key)} className="rounded border border-line px-3 py-1.5 text-sm">
                         Reopen
+                      </button>
+                    </form>
+                  )}
+                  {s.mode === "read" && isDone && (
+                    <form className="flex items-center gap-2">
+                      <button formAction={markStepAction.bind(null, id, s.key, false)} className="rounded border border-line px-3 py-1.5 text-sm">
+                        Reopen
+                      </button>
+                    </form>
+                  )}
+                  {s.mode !== "coach" && !isDone && (
+                    <form className="flex items-center gap-2">
+                      <button formAction={markStepAction.bind(null, id, s.key, true)} className="rounded bg-primary px-3 py-1.5 text-sm text-primary-fg" title="Done without the doctor redoing it (chats and PDFs kept)">
+                        Mark done
                       </button>
                     </form>
                   )}
