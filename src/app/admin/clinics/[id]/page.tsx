@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionButton, ActionForm, DeleteClinic } from "@/components/admin/forms";
+import { clinicVasAll } from "@/lib/quiz-app";
 import { LabelChip } from "@/components/builder/label-chip";
 import { Loading, SignedInPage } from "@/components/signed-in-page";
 import { ButtonLink, Card, EmptyState, Field, linkClass, PageHeader, StatusBadge, Table, td, th } from "@/components/ui";
@@ -16,6 +17,7 @@ import {
   resetInterview,
   sendInactivityTest,
   demoStep,
+  hideVaAction,
   missionSwitchAction,
   setAllOverrides,
   setOverride,
@@ -52,7 +54,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
   const loaded = await loadClinicAccess(db, id);
   if (!loaded) notFound();
   const { clinic, access } = loaded;
-  const [doctors, done, records] = await Promise.all([loadDoctors(db, id), getClinicSteps(db, id), stepRecords(db, id)]);
+  const [doctors, done, records, vas] = await Promise.all([loadDoctors(db, id), getClinicSteps(db, id), stepRecords(db, id), clinicVasAll(db, id)]);
   const auto = clinic.unlock_mode === "auto";
   const s2Count = STAGE2_KEYS.filter((k) => done.has(k)).length;
 
@@ -330,6 +332,27 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
           </section>
         </div>
       </Card>
+
+      {vas.length > 0 && (
+        <Card
+          title="VAs on this board"
+          description="VAs from the quiz app linked to this office's doctors. Hide one (e.g. a VA who left) and their quiz and call reports leave the doctor's board and stop counting toward field training. Nothing is deleted in the quiz app; Show brings them back."
+        >
+          <div className="flex flex-col divide-y divide-line">
+            {vas.map((v) => (
+              <section key={v.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span>
+                  <span className="font-semibold">{v.name}</span> <span className="text-muted">· {v.quizzes} quiz{v.quizzes === 1 ? "" : "zes"}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <StatusBadge label={v.hidden ? "Hidden" : "On the board"} tone={v.hidden ? undefined : "success"} />
+                  <ActionButton action={hideVaAction.bind(null, id, v.key, !v.hidden)}>{v.hidden ? "Show" : "Hide from this board"}</ActionButton>
+                </span>
+              </section>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card
         title="Training demo"
