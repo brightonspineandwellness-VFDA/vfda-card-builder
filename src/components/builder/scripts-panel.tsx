@@ -50,7 +50,7 @@ export function ScriptsPanel({ clinicId, base, phoneUrl, outboundUrl, textUrl, u
       <span className="text-sm font-semibold">Your scripts</span>
       {(phoneUrl || outboundUrl || textUrl) && (
         <>
-          <span className="text-[0.8125rem] leading-relaxed text-muted">Start from VFDA&apos;s proven scripts (opens in Google Docs: File → Download to keep a copy).</span>
+          <span className="text-[0.8125rem] leading-relaxed text-muted">Your choice: use VFDA&apos;s proven scripts, or upload your office&apos;s own. VFDA&apos;s are linked here and on your Phone &amp; Text Scripts card in Trello (Google Docs: File → Download to keep a copy).</span>
           {phoneUrl && (
             <a href={phoneUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "md", "w-full")}>
               VFDA inbound phone script ↗
@@ -69,7 +69,7 @@ export function ScriptsPanel({ clinicId, base, phoneUrl, outboundUrl, textUrl, u
         </>
       )}
       <span className="text-[0.8125rem] leading-relaxed text-muted">
-        Already have your own office&apos;s scripts? Upload them (PDF, Word or text). I&apos;ll use them, fill any gaps from VFDA&apos;s, and build your Trello card.
+        Using your own? Upload them (PDF, Word or text) and I&apos;ll fill any gaps from VFDA&apos;s. Using ours? No upload needed: just tell me in the chat.
       </span>
       <form ref={form} action={upload}>
         <input
