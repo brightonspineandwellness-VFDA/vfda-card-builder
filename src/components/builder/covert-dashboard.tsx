@@ -332,9 +332,13 @@ export function CovertDashboard({
   // A-3 (live install with VFDA) waits on VFDA's tick, so it doesn't stay the "next" step once its debrief is built.
   const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key) && !(s.mode === "coach" && safehouse.get(s.key)?.interview?.card));
   const nextS3 = !steps.has(HIRE.key) ? HIRE : !steps.has(WELCOME_SENT.key) ? WELCOME_SENT : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
+  // Finished and pushed but its field manual not downloaded yet: the next objective is that download, not the debrief.
+  const nextNeedsPdf = stageNum === 1 && core[nextCore]?.status === "pushed" && !needsPush.has(core[nextCore].builder.slug) && !needsCheck.has(core[nextCore].builder.slug);
   const nextName =
     stageNum === 1
-      ? `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}`
+      ? nextNeedsPdf
+        ? `Download the Operation ${nextCore + 1} field manual`
+        : `Operation ${nextCore + 1}. ${opOf(core[nextCore], nextCore).name}`
       : stageNum === 2
         ? (nextS2?.name ?? "Final interview with Dr. Matt")
         : stageNum === 3
@@ -342,7 +346,7 @@ export function CovertDashboard({
           : shadowDone
             ? "Mission complete"
             : "30-day Shadow";
-  const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}` : null;
+  const nextHref = stageNum === 1 && core[nextCore]?.status !== "locked" ? `${base}/b/${core[nextCore].builder.slug}${nextNeedsPdf ? "/card/pdf" : ""}` : null;
 
   const tick = (key: string) => toggleStepAction.bind(null, key, clinicId, base);
   const mission = (n: number, name: string, done: number, of: number) => {
@@ -566,6 +570,10 @@ export function CovertDashboard({
                     FINISH THE DEBRIEF
                   </a>
                 ) : done ? (
+                  <>
+                  <p className="mb-2 text-center" style={{ margin: "0 0 8px", fontSize: 13, lineHeight: 1.4, color: "#f87171" }}>
+                    One step left: download your field manual to clear this operation.
+                  </p>
                   <SealDownload
                     href={`${href}/card/pdf`}
                     className="flex h-12 items-center justify-center rounded"
@@ -573,6 +581,7 @@ export function CovertDashboard({
                   >
                     DOWNLOAD FIELD MANUAL ↓
                   </SealDownload>
+                  </>
                 ) : (
                   <a
                     href={href}

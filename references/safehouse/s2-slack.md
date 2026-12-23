@@ -10,7 +10,7 @@ Runs under: VFDA Master Interviewer V2.1 + VFDA Mandatory Standards V1.0 (loaded
 
 ## FILL BEFORE GOING LIVE (VFDA admin)
 
-- `[VFDA_INVITE_EMAIL]` — the email in VFDA's Slack that receives clinic channel invites
+- `[VFDA_INVITE_EMAIL]` — filled by the app: drmattherba@gmail.com and brightonspineandwellness@gmail.com (the only two addresses a clinic invites). The card always lists both.
 - `[VFDA_ORG_NAME]` — VFDA's Slack organization name as it appears on invites
 - **VFDA creates its 4 channels per office before the doctor starts this item**: (office name)-vfda-training, -vfda-support, -vfda-shadow, -vfda-ops. Invite the doctor's email as an external organization with **Can only post**, so VFDA keeps control. To cut access (program ends, no recurring plan): channel Settings → Slack Connect → remove the organization.
 - Confirm VFDA's own Slack workspace is on a **paid plan**. Slack Connect channels require every organization in the channel to be on a paid plan.

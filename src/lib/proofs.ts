@@ -23,7 +23,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
       "The must-have logins are in it: EHR, scheduling or booking, texting, phone system and email",
       "Two-factor codes no longer go only to my phone (or I've decided the workaround)",
       "My VA will have their own logins wherever the system allows it",
-      "The 1-Password card is on our Trello board",
+      "The Digital Keys (password manager) card is on our Trello board",
     ],
   },
   "s2-slack": {
@@ -53,7 +53,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
     intro: INTRO,
     items: [
       "Patients are texted only from the office number, never a personal phone",
-      "My VA has their own login, saved in our password manager",
+      "My VA has their own login (or, where the platform can't do that yet, the shared login), saved in our password manager",
       "The shared inbox works (I sent a test text and saw the reply)",
       "Appointment reminders and missed-call text-back are turned on",
       "Our text scripts are loaded as templates",
