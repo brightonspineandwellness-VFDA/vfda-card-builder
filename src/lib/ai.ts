@@ -394,6 +394,7 @@ The card:
 - No invented numbers or rules: never add a time limit, reply time, count, threshold, frequency, age rule, who-books or
   who-attends rule, or a printing/uploading step that isn't in the doctor's answers, <uploaded_doc>, <practice> or VFDA's
   template for this card. When the card needs one and nobody gave it, write "[VFDA Review: what's missing]" instead.
+- The VA works the office's stated hours: never mention or flag where the VA lives or the VA's own time zone.
 - Never say an agreement, contract, BAA or law covers something (e.g. "the VFDA client agreement covers remote access")
   unless the doctor said so.
 - Differences the doctor already settled in this chat (they said which version is right) are not open: don't list them as
@@ -985,10 +986,13 @@ Rules:
   workspace, phone/VOIP system such as Weave), the EOD report channel, pay details, first contact, address and email.
 - "Start Time": give the first-day date and time, then the VA's regular schedule by day with the time zone.
 - "Lunch Break": the lunch window and any set breaks, in the office's time zone, named as the office's (e.g. "Eastern Time,
-  the office's time zone"). Never call it "your local time": the VA may live in another time zone.
+  the office's time zone"). Never call it "your local time". Never mention where the VA lives or the VA's own time zone:
+  the VA works the office's stated hours.
 - Daily Report: keep exactly the template's three items, word for word. Replace its VFDA note with one line saying where
   to post it (e.g. the office's EOD report Slack channel). Don't add any other questions, formats or extra lines there.
 - Logins: name the office's real tools (e.g. "1Password", "Weave"). Keep the password manager line to the one they use.
+  List only logins the doctor named in this chat or on the office's cards; never add a system they didn't name (e.g. a
+  Google Business Profile login when none was given).
 - "Connecting to the Office Computer": fill the ScreenConnect web address and computer name if the office gave them; the
   username and temporary password always stay as [BRACKETS].
 - "How We Communicate": list every Slack channel the office set up and what it's for, the go-to person and backup (with
