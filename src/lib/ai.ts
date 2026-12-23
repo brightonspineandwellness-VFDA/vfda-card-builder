@@ -957,7 +957,8 @@ Rules:
   time if one was given), lunch and breaks, time zone, the office's tools (password manager, ScreenConnect, Slack
   workspace, phone/VOIP system such as Weave), the EOD report channel, pay details, first contact, address and email.
 - "Start Time": give the first-day date and time, then the VA's regular schedule by day with the time zone.
-- "Lunch Break": the lunch window and any set breaks, in the office's time zone (say which).
+- "Lunch Break": the lunch window and any set breaks, in the office's time zone, named as the office's (e.g. "Eastern Time,
+  the office's time zone"). Never call it "your local time": the VA may live in another time zone.
 - Daily Report: keep exactly the template's three items, word for word. Replace its VFDA note with one line saying where
   to post it (e.g. the office's EOD report Slack channel). Don't add any other questions, formats or extra lines there.
 - Logins: name the office's real tools (e.g. "1Password", "Weave"). Keep the password manager line to the one they use.
@@ -967,6 +968,9 @@ Rules:
   their days if limited), and the urgent rule. Keep the 911 and no-patient-details lines word for word.
 - "Good to Know": closed days or holidays, camera and dress for calls, and who greets the VA on day one, only as the office
   gave them. Drop any line (or the whole section) the office didn't give; never leave a VFDA note in the email.
+- The contact block at the end ("reach out to us directly"): the doctor's name, the doctor's own email if the office gave
+  one, and the office's main phone number. Never put the front desk or VA inbox there (that's the inbox the VA will run);
+  if the doctor's own email isn't known, keep [Email Address]. Use the office phone from <practice> when it's there.
 - Anything not known stays as the template's [BRACKET] (for example [VA Name], [Start Date], the onboarding meeting date
   and link, a phone number). Never invent names, dates, links, numbers, emails or prices.
 - Never include passwords, PINs, codes or patient details.
