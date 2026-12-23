@@ -10,9 +10,9 @@ const SAMPLE = "Sample data for VFDA testing. Real reports come from the VA Quiz
 const QUIZ_TOPICS = [
   "Logging in to the EHR",
   "Finding a patient's next visit",
-  "Trello: reading a card",
-  "Trello: moving a card through the lists",
-  "EHR and Trello review",
+  "Checking a patient in",
+  "Rescheduling a visit",
+  "EHR review",
   "Answering the phone",
   "Booking a new patient",
   "Cost and insurance questions",
@@ -31,7 +31,7 @@ export async function demoQuizPdf(n: number): Promise<Uint8Array> {
     { caption: "RESULT", text: score >= 80 ? "Passed" : "Retake", tone: score >= 80 ? "success" : "danger" },
   ]);
   pdf.heading("What the VA got right");
-  pdf.bullets(["Followed the office's steps in order", "Used the office's own wording from the Trello card", "Knew when to send a question to the doctor"]);
+  pdf.bullets(["Followed the office's steps in order", "Used the office's own wording from its training card", "Knew when to send a question to the doctor"]);
   pdf.heading("What to go over with the VA");
   pdf.bullets(score === 100 ? ["Nothing missed on this quiz."] : ["One question missed: when to escalate a billing question. Point them back to the card."]);
   return pdf.save();
