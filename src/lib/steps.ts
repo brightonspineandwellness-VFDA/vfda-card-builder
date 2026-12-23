@@ -66,10 +66,10 @@ export const HIRE: Step = { key: "s3-hire", name: "We've hired our VA" };
 export const WELCOME_SENT: Step = { key: "s3-welcome", name: "Welcome email is sent and logins provided" };
 // Recruit your asset is cleared (and Field training opens) once both are ticked.
 export const hiredAndWelcomed = (done: Set<string>) => done.has(HIRE.key) && done.has(WELCOME_SENT.key);
-// Field training has no ticks: it shows the VA's quizzes from the quiz app (week 1: EHR and Trello,
+// Field training has no ticks: it shows the VA's quizzes from the quiz app (week 1: EHR,
 // week 2: phone and text), 5 a week. A week is cleared when all 5 of its quizzes are taken.
 export const QUIZ_WEEKS = [
-  { week: 1, label: "Week 1 · EHR and Trello" },
+  { week: 1, label: "Week 1 · EHR" },
   { week: 2, label: "Week 2 · Phone and text" },
 ];
 export const QUIZZES_PER_WEEK = 5;
