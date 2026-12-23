@@ -735,9 +735,6 @@ export function CovertDashboard({
                       {s2Steps && !ready && (
                         <div className="flex flex-col gap-1 pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#aab3c2" }}>
                           <span>15 minutes before you hire. Share your screen and Dr. Matt goes through every safehouse step with you. Book it, then tick it here and Mission 03 opens.</span>
-                          <a href={`${base}/b/s2-modules/card`} style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
-                            YOUR WELCOME EMAIL TO YOUR VA: DOWNLOAD IT HERE →
-                          </a>
                           {readinessUrl ? (
                             <a href={readinessUrl} target="_blank" rel="noreferrer" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: RED }}>
                               BOOK YOUR FINAL INTERVIEW ↗
@@ -904,9 +901,14 @@ export function CovertDashboard({
                     const stepOpen = c.open && (s.key !== WELCOME_SENT.key || steps.has(HIRE.key));
                     return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
                   })}
-                  {/* The C-4 welcome email, as a Word file to edit and send, next to "Welcome email is sent". */}
-                  {w.list.includes(WELCOME_SENT) && steps.has(HIRE.key) && safehouse.get("s2-modules")?.interview?.messages?.some((m) => m.kind === "email") && (
-                    <a href={`${base}/welcome-email`} className="mt-1 pl-[30px] no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                  {/* The C-4 welcome email, as a Word file to edit and send, in Recruit your asset from the moment it opens
+                      (after the final interview). An older C-4 without a saved email goes to its page, which writes it. */}
+                  {w.list.includes(WELCOME_SENT) && (
+                    <a
+                      href={safehouse.get("s2-modules")?.interview?.messages?.some((m) => m.kind === "email") ? `${base}/welcome-email` : `${base}/b/s2-modules/card`}
+                      className="mt-1 pl-[30px] no-underline hover:opacity-85"
+                      style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}
+                    >
                       DOWNLOAD YOUR WELCOME EMAIL (WORD FILE) ↓
                     </a>
                   )}
