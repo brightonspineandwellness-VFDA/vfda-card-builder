@@ -287,7 +287,12 @@ ${transcript(input.messages)}
 
 Write your next message to the doctor.`;
   const keys = new Set(v.sections.map((s) => s.key));
-  const turn = await askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 4000 });
+  // Long templates (e.g. the RE-exam walkthrough) can push a reply past a small limit; one retry covers a bad read.
+  const ask = () => askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 12000 });
+  const turn = await ask().catch((e) => {
+    console.error("interviewTurn retry:", aiErrorMessage(e));
+    return ask();
+  });
   const done = [...new Set([...input.sectionsDone, ...turn.sections_done])].filter((k) => keys.has(k));
   return { ...turn, reply: turn.reply.trim(), sections_done: done, all_done: done.length === keys.size };
 }
