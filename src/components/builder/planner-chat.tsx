@@ -3,7 +3,7 @@
 // A planner's chat (Social Media and Marketing: Flux, Kova): one free-flowing
 // conversation for one month's plan. No parts to tick off: the planner leads
 // (month, questions, outline, posts in batches), then "Build my plan PDF".
-// mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my setup PDF", then the self-check).
+// mode "safehouse": a Mission 02 debrief (quick gap questions, then "Build my Trello card" or "Build my setup guide", then the self-check).
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
@@ -44,6 +44,7 @@ export function PlannerChat({
   mode = "planner",
   proofHref,
   bookHref,
+  trelloCard = false,
   sidebarTop,
 }: {
   slug: string;
@@ -57,10 +58,12 @@ export function PlannerChat({
   hasPlan: boolean;
   mode?: "planner" | "safehouse";
   proofHref?: string;
+  trelloCard?: boolean; // safehouse step that ends with a Trello card: same words as the card page
   bookHref?: string; // A-3: ends with booking the live install ("" = no booking link set: the coach reaches out)
   sidebarTop?: ReactNode; // extra panel at the top of the sidebar (Secret handshake: download / upload scripts)
 }) {
   const sh = mode === "safehouse";
+  const thing = trelloCard ? "Trello card" : "setup guide"; // matches the card page button
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -162,7 +165,7 @@ export function PlannerChat({
               <>
                 <li>Answer a few quick questions</li>
                 <li>See your gaps and what VFDA recommends</li>
-                <li>Build your setup PDF and follow it</li>
+                <li>{trelloCard ? "Build your Trello card, push it and download the PDF" : "Build your setup guide and download the PDF"}</li>
                 <li>{bookHref !== undefined ? "Book your live install: VFDA ticks this step after it" : "Tick your checklist: it opens your next step"}</li>
               </>
             ) : (
@@ -176,7 +179,7 @@ export function PlannerChat({
           </ol>
         </section>
         <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
-          <span className="text-sm font-semibold">{sh ? (hasPlan ? "Your setup PDF" : "When the questions are done") : hasPlan ? "Your plan PDF" : "When the month is written"}</span>
+          <span className="text-sm font-semibold">{sh ? (hasPlan ? `Your ${thing}` : "When the questions are done") : hasPlan ? "Your plan PDF" : "When the month is written"}</span>
           <span className="text-[0.8125rem] leading-relaxed text-muted">
             {sh
               ? hasPlan
@@ -187,7 +190,7 @@ export function PlannerChat({
                 : "Everything you approved here goes into a branded PDF, with a weekly checklist your VA ticks off."}
           </span>
           <a href={planHref} className={buttonClass(hasPlan || started ? "primary" : "secondary", "md", "w-full")}>
-            {sh ? (hasPlan ? "Review my setup PDF →" : "Build my setup PDF →") : hasPlan ? "Review my plan →" : "Build my plan PDF →"}
+            {sh ? (hasPlan ? `Review my ${thing} →` : `Build my ${thing} →`) : hasPlan ? "Review my plan →" : "Build my plan PDF →"}
           </a>
         </section>
         {sh && proofHref && hasPlan && (
