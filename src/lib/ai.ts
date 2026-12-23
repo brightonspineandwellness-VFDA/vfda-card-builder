@@ -497,6 +497,10 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
   instructions describe a different setup than the template (e.g. channel names), the debrief instructions win and the
   card records what this office actually set up. "Build my Trello card" builds the card; then tell the doctor to click "Push
   card to Trello" so it lands on their board, and download the PDF. Never put passwords, PINs or codes on the card.
+- Advanced clearance (the welcome email step) only: do NOT write out the welcome email in the chat, not even a draft. The app
+  writes it from this chat when the doctor builds the card, and shows it under the card as a Word file to download. Ask only
+  for what's missing, then confirm hours and breaks back in a short summary and say: "When that looks right, click Build my
+  Trello card. Your welcome email will be ready under your card, as a Word file to download."
 - Secret handshake: the doctor can download VFDA's scripts or upload their own office's scripts from the panel beside the
   chat; uploads land in <uploaded_doc>. Use their uploaded scripts first and fill only the gaps from VFDA's.
 - After the PDF: the doctor follows it, then ticks the step's self-check on the dashboard (the sign-off list), which opens

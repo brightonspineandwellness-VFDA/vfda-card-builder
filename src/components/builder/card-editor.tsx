@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { KeepOpen } from "@/components/builder/keep-open";
 import { Button, buttonClass, Field, Notice } from "@/components/ui";
@@ -157,14 +158,18 @@ export function CardEditor({
     setPassed(false);
   };
 
+  const router = useRouter();
   function build() {
     setMessage(null);
     setBuilding(true);
     start(async () => {
       const r = await buildCardAction(slug, clinicId);
       setBuilding(false);
-      if (r.ok) load(r.data);
-      else setMessage({ tone: "danger", text: r.error });
+      if (r.ok) {
+        load(r.data);
+        // Re-read the page so anything built with the card (C-4's welcome email) shows under it.
+        router.refresh();
+      } else setMessage({ tone: "danger", text: r.error });
     });
   }
 
