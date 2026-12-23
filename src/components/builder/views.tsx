@@ -355,6 +355,7 @@ export async function BuilderView({ clinicId, base, asAdmin, editing, testSent, 
           planHref={`${base}/b/${slug}/card`}
           hasPlan={!!interview.card}
           mode={safehouse ? "safehouse" : "planner"}
+          trelloCard={safehouse && canPushToTrello(entry.builder)}
           proofHref={safehouse && stage2Step(slug)?.mode !== "coach" ? `${base}/proof/${entry.builder.slug}` : undefined}
           bookHref={safehouse && stage2Step(slug)?.mode === "coach" ? process.env.READINESS_BOOKING_URL?.trim() || "" : undefined}
           sidebarTop={

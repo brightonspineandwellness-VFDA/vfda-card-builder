@@ -510,7 +510,7 @@ export function CardEditor({
                     </a>
                   </p>
                 </Notice>
-              ) : (downloaded || (!plannerPushFirst && onTrello)) ? (
+              ) : downloaded ? (
                 <Notice tone="warning" title="Last step: tick your checklist" role="status">
                   <p className="text-sm">
                     Your next step stays locked until you tick this one. Do the setup in your PDF, then tick each item. Not finished yet? Come back any time:
