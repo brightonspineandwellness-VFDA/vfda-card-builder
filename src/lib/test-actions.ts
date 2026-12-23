@@ -55,6 +55,11 @@ export async function jumpToAction(clinicId: string, to: Checkpoint): Promise<Re
     if (error) return fail(error.message);
     const { error: e2 } = await db.from("interviews").delete().eq("clinic_id", clinicId);
     if (e2) return fail(e2.message);
+    // Day one: self-check records, Dead Drop files and Shadow drills go too, so nothing from a past run shows as done.
+    for (const table of ["step_proofs", "clinic_documents", "shadow_paths"]) {
+      const { error: e3 } = await db.from(table).delete().eq("clinic_id", clinicId);
+      if (e3) return fail(e3.message);
+    }
   } else {
     const { error } = await db.from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", MANAGED);
     if (error) return fail(error.message);
