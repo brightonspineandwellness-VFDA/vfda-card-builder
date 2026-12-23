@@ -182,7 +182,7 @@ export async function resetInterview(clinicId: string, builderId: string, seq = 
   if (error) return fail(error.message);
   // The operation starts over: drop its sealed (PDF downloaded) and clearance-request marks too.
   const { data: b } = await a.db.from("builders").select("slug").eq("id", builderId).maybeSingle();
-  if (b?.slug) await a.db.from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", [`sealed:${b.slug}`, `clearance-req:${b.slug}`]);
+  if (b?.slug) await a.db.from("clinic_steps").delete().eq("clinic_id", clinicId).in("step_key", [`sealed:${b.slug}`, `clearance-req:${b.slug}`, `pdf:${b.slug}`]);
   refresh();
   return okd;
 }

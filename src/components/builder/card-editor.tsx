@@ -37,6 +37,7 @@ export function CardEditor({
   selfCheckDone = false,
   coach = false,
   bookHref,
+  pdfDone = false,
 }: {
   slug: string;
   clinicId?: string;
@@ -63,6 +64,7 @@ export function CardEditor({
   // A-3: no checklist; the last step is the live install with VFDA (they tick it after). selfCheckDone = VFDA ticked it.
   coach?: boolean;
   bookHref?: string;
+  pdfDone?: boolean; // this setup guide's PDF was downloaded on an earlier visit
 }) {
   const [card, setCard] = useState<CardDraft | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -87,7 +89,7 @@ export function CardEditor({
   // Push errors show under the push button (the page-level message is off-screen from the sidebar).
   const [pushError, setPushError] = useState<string | null>(null);
   // The PDF was downloaded on this page: show the next step.
-  const [downloaded, setDownloaded] = useState(false);
+  const [downloaded, setDownloaded] = useState(pdfDone);
   // Core cards push only after passing Check & finish (the server refuses otherwise). Plans and safehouse guides have no check.
   const pushLocked = !planner && !passed && !pushedUrl && !pushed;
   // Board linked and not on Trello yet: push first, PDF second (downloading the PDF seals an operation; the doctor isn't told).
