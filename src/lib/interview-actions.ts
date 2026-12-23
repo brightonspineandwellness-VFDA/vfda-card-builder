@@ -308,6 +308,15 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
   const template = isSafehouse(ctx.entry.builder) && BUILT_CARDS.has(ctx.entry.builder.slug) ? await getTemplate(ctx.db, ctx.entry.builder.slug) : null;
   if (template) {
     try {
+      // C-4: the welcome email is written alongside the card, so it's waiting under the card (and in Mission 03) without a
+      // second button. If it fails, the card still builds and the panel writes the email when it opens.
+      const emailing =
+        ctx.entry.builder.slug === KICKOFF_EMAIL_SLUG
+          ? draftKickoffEmail({ template: KICKOFF_EMAIL_TEMPLATE, messages: interview.messages, practice: practiceOf(ctx), card: interview.card }).catch((e) => {
+              console.error("kickoffEmail (with card):", aiErrorMessage(e));
+              return null;
+            })
+          : Promise.resolve(null);
       const built = await buildCard({
         builder: { ...ctx.entry.builder, card_title: template.name },
         version: ctx.entry.version!,
@@ -324,7 +333,11 @@ export async function buildCardAction(slug: string, clinicId?: string): Promise<
             ? { ...built, description: withoutEmailSection(built.description), checklists: built.checklists.filter((c) => !/welcome email/i.test(c.name)) }
             : built;
       const first = !interview.card;
-      await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId });
+      const drafted = await emailing;
+      const messages: Message[] | undefined = drafted
+        ? [...interview.messages.filter((m) => m.kind !== "email"), { role: "assistant", kind: "email", text: JSON.stringify({ ...drafted, at: now() }), at: now() }]
+        : undefined;
+      await save(ctx.db, interview.id, { card, status: "pushed", pushed_at: interview.pushed_at ?? now(), pushed_by: ctx.userId, ...(messages ? { messages } : {}) });
       if (first)
         void postToSlack(`Safehouse card built: *${ctx.entry.builder.name}: ${card.title}* for *${ctx.clinicName}* by ${ctx.userName}.\nTranscript and card: ${appUrl()}/admin/clinics/${ctx.clinicId}/b/${slug}`);
       return { ok: true, data: card };

@@ -500,7 +500,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         pdfDone={pdfDone}
         bookHref={coachStep ? process.env.READINESS_BOOKING_URL?.trim() || undefined : undefined}
       />
-      {entry.builder.slug === KICKOFF_EMAIL_SLUG && (
+      {entry.builder.slug === KICKOFF_EMAIL_SLUG && !!entry.interview.card && (
         <KickoffEmailPanel slug={slug} clinicId={asAdmin ? clinicId : undefined} initial={savedKickoffEmail(entry.interview.messages)} downloadHref={`${base}/welcome-email`} />
       )}
     </>
