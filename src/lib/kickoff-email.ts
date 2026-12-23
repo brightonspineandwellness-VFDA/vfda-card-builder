@@ -18,7 +18,7 @@ Time: [Start Time, Time Zone]
 (VFDA note: put the office hours here, and what times the VA will be scheduled.)
 
 Lunch Break
-Take a break between [Lunch Time Range] (your local time).
+Take a break between [Lunch Time Range] ([office time zone]).
 
 First few days - Focus
 Get familiar with our systems, SOPs, and tools. We'll provide access to everything you need for a smooth start.
