@@ -5,11 +5,31 @@ import { INTERVIEW_COLS, type Db, type Interview } from "@/lib/builders";
 
 const now = () => new Date().toISOString();
 
+// Mission 02 openers that used to ask what Mission 01's cards already say (which EHR, texting platform, inbox, computer).
+// Every office reaches Mission 02 with those cards done, so these ask the doctor to confirm instead of answering again.
+// They override the first question stored in the builder (Builders admin) for these steps only.
+const SAFEHOUSE_OPENERS: Record<string, string> = {
+  "s2-texting":
+    "First: your earlier cards should already name how your office texts patients (e.g. Weave or your EHR's texting). Confirm it, or tell me what's different, and give me the office number you text from.",
+  "s2-ehr-logins":
+    "First: your earlier cards already name your EHR. Confirm that's the one your VA will log into, and tell me what your VA should NOT be able to do in it (for example billing, deleting patients or changing fees).",
+  "s2-email":
+    "First: which inbox will your VA manage? If your earlier cards already name the front desk address, just confirm it, and say whether your own inbox is off-limits.",
+  "s2-connectwise":
+    "First: which computer will your VA connect to, and where is it? If your earlier cards already say, just confirm it (and tell me if anyone else uses that computer during the day).",
+  "s2-slack":
+    "First: how does your team talk to each other during the day right now (texts, group chat, calls, Slack)? If your earlier cards already say, just confirm it.",
+};
+
 const openingOf = (entry: BuilderAccess, deadDropFiles = 0) => {
   // Planners just ask their first question (which month).
   if (entry.builder.kind === "planner") return entry.version?.sections[0]?.question ?? "Which month is this plan for?";
   // Drop "(I've pre-filled it from ...)" asides: the opening is written before anything is read, so it can't show a pre-fill.
-  const first = (entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.").replace(/\s*\(I've pre-filled[^)]*\)/gi, "");
+  const first = (
+    (entry.builder.kind === "safehouse" ? SAFEHOUSE_OPENERS[entry.builder.slug] : undefined) ??
+    entry.version?.sections[0]?.question ??
+    "Let's get started. Tell me how your office handles this today."
+  ).replace(/\s*\(I've pre-filled[^)]*\)/gi, "");
   // Safehouse debriefs (Mission 02): free-flowing, so just their first question (it says "First: ...").
   const q = entry.builder.kind === "safehouse" ? first : `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
   return deadDropFiles

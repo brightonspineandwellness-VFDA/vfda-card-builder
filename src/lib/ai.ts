@@ -593,7 +593,15 @@ const fillLinks = (text: string | null | undefined) => {
   // VFDA's Slack address that receives clinic channel invites (A-2): set VFDA_INVITE_EMAIL in Vercel.
   // Defaults to Dr. Matt's two addresses (the only ones a clinic invites).
   const invite = process.env.VFDA_INVITE_EMAIL?.trim() || VFDA_INVITES;
-  return (text ?? "").replace(/\[VFDA_BOOKING_LINK\]/g, booking || "[VFDA_BOOKING_LINK]").replace(/\[VFDA_INVITE_EMAIL\]/g, invite);
+  return (text ?? "")
+    .replace(/\[VFDA_BOOKING_LINK\]/g, booking || "[VFDA_BOOKING_LINK]")
+    .replace(/\[VFDA_INVITE_EMAIL\]/g, invite)
+    // A-3's stored instructions (Builders admin) said the VFDA client agreement covers remote access. It doesn't say that:
+    // swap the line for the safe version wherever it still appears.
+    .replace(
+      /Remind the doctor their PHI handling rules \(in the VFDA client agreement\) cover remote access, and to check with their IT\/compliance person about any agreements they need with the remote-access vendor\./g,
+      "Tell the doctor to check with their IT/compliance person which agreements they need (for example with the remote-access vendor), and flag it for VFDA review. Never say any agreement (including the VFDA client agreement) covers remote access.",
+    );
 };
 
 const todayText = () =>
