@@ -68,13 +68,17 @@ export async function runQualityCheck(input: {
   const judged = r.sections.filter((s) => keys.has(s.key));
   const critical = r.critical_gaps.map((x) => x.trim()).filter(Boolean).slice(0, 10);
   const invented = r.invented.map((x) => x.trim()).filter(Boolean).slice(0, 10);
-  const conflicts = r.conflicts.map((x) => x.trim()).filter(Boolean).slice(0, 6);
+  // The model sometimes lists a correction and then says so ("this is a correction, not a conflict"): drop those.
+  const notConflict = /\bcorrection\b|not a (real |true )?conflict|no (real |actual )?conflict|isn't a conflict|consistent with/i;
+  const conflicts = r.conflicts.map((x) => x.trim()).filter((x) => x && !notConflict.test(x)).slice(0, 6);
 
   // 3. Finished. Gaps, mismatches and safety items go on the PDF and to VFDA; they never block.
   const notes = [
     ...judged
       .filter((s) => s.verdict === "thin" || s.verdict === "missing" || s.verdict === "flagged_for_vfda")
-      .map((s) => `${titleOf(s.key)}: ${s.problem || "VFDA will help you fill this in."}`),
+      .map((s) => `${titleOf(s.key)}: ${s.problem || "VFDA will help you fill this in."}`)
+      // Not findings: a "problem" that says the section is fine.
+      .filter((n) => !/\b(no (gaps?|issues?|problems?)|nothing (is )?missing|is complete|fully covered)\b/i.test(n)),
     ...invented.map((x) => `Added by the builder, not from your answers (check it's right for your office): ${x}`),
   ].slice(0, 12);
   const placeholders = [i.card.description, ...i.card.checklists.flatMap((c) => [c.name, ...c.items])].filter((t) => PLACEHOLDER.test(t)).length;

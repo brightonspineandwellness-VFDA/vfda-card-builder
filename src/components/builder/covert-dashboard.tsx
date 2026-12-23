@@ -823,8 +823,8 @@ export function CovertDashboard({
             <div style={{ ...OSW, fontWeight: 700, fontSize: 30 }}>Cleared for recruitment</div>
             <div className="mt-1" style={{ fontSize: 15, color: DIM }}>
               {sysDone
-                ? "Final interview passed. Your system is 100% built and your office is cleared to hire its human asset. Mission 03 is open."
-                : `Final interview passed. Your office is cleared to hire its human asset and Mission 03 is open. Finish your remaining Mission 01 operations above (${s1}/${core.length} cleared).`}
+                ? "Final interview booked. Your system is 100% built and your office is cleared to hire its human asset. Mission 03 is open."
+                : `Final interview booked. Your office is cleared to hire its human asset and Mission 03 is open. Finish your remaining Mission 01 operations above (${s1}/${core.length} cleared).`}
             </div>
           </div>
           <Stamp color={GRN} size={14}>

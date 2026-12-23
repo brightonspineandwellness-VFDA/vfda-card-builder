@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, nextCore, resolveEntry, runNoun, sopKey, sopTitle, type BuilderAccess } from "@/lib/access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { aiErrorMessage, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, draftKickoffEmail, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
+import { aiErrorMessage, aiServiceDown, buildCard, buildPlan, checkScope, cleanCard, cleanPlan, draftKickoffEmail, interviewTurn, plannerTurn, type PracticeContext } from "@/lib/ai";
 import { KICKOFF_EMAIL_SLUG, KICKOFF_EMAIL_TEMPLATE, type KickoffEmail, withoutEmailSection } from "@/lib/kickoff-email";
 import { loadDeadDrop, withDeadDrop, type DeadDropDoc } from "@/lib/dead-drop";
 import { BUILT_CARDS, getTemplate, templateKnowledge } from "@/lib/card-templates";
@@ -273,8 +273,20 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
     console.error("sendMessage:", aiErrorMessage(e));
     // VFDA admins see the reason, so a failing card can be fixed without the server logs.
     const why = ctx.isAdmin ? ` (VFDA only: ${aiErrorMessage(e).slice(0, 300)})` : "";
+    if (aiServiceDown(e)) {
+      // Billing, key or quota: every clinic is blocked, so tell VFDA right away (at most once an hour).
+      await alertServiceDown(aiErrorMessage(e));
+      return fail(`Our AI service is down right now and VFDA has been told. Your answer wasn't lost: try again later today.${why}`);
+    }
     return fail(`Something went wrong on our side. Your answer wasn't lost: send it again in a moment.${why}`);
   }
+}
+
+let lastDownAlert = 0;
+async function alertServiceDown(reason: string) {
+  if (Date.now() - lastDownAlert < 60 * 60 * 1000) return;
+  lastDownAlert = Date.now();
+  await dmVfda(`:rotating_light: The AI service is failing for every clinic (billing, key or quota). Doctors can't send interview answers until it's fixed.\n${reason.slice(0, 300)}`).catch((e) => console.error("alertServiceDown:", e));
 }
 
 export async function uploadDoc(slug: string, form: FormData, clinicId?: string): Promise<ActionResult<ChatState>> {

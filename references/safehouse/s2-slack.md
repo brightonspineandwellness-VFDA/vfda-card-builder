@@ -128,7 +128,7 @@ VFDA stays in its own Slack. Shared channels show up in both Slacks; VFDA can't 
 1. Open the channel.
 2. Click the channel name at the top → **Settings** tab.
 3. Under **Slack Connect**, click **Add people**.
-4. Enter **[VFDA_INVITE_EMAIL]** → click **Add**.
+4. Enter **drmattherba@gmail.com** and **brightonspineandwellness@gmail.com** (add both) → click **Add**.
 5. Choose **An external organization** → **Next**.
 6. Choose **Can post & invite** (so VFDA can add its assistant) → **Send**.
 7. VFDA accepts on its side. A small two-building icon shows once it's connected.
