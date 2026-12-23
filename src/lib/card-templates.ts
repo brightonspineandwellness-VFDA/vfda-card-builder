@@ -26,7 +26,7 @@ const isReview = (name: string) => name.trim().toUpperCase() === "REVIEW AND APP
 export function templateKnowledge(t: CardTemplate) {
   return {
     name: `VFDA Trello template for this step's card: ${t.name}.json`,
-    content: `This is VFDA's own card for this step (Team Flow 2025 board). The office's card must match its title, layout, sections and checklists, rewritten in this office's words with this office's tools, names, links and rules. Where the template says "please attach" or leaves a blank, fill it from the office's answers or mark it "[VFDA Review: what's missing]". Never put passwords, PINs or codes on the card: logins live in 1Password.\n\n${JSON.stringify({ ...t, checklists: t.checklists.filter((c) => !isReview(c.name)) }, null, 2)}`,
+    content: `This is VFDA's own card for this step (Team Flow 2025 board). The office's card must match its title, layout, sections and checklists, rewritten in this office's words with this office's tools, names, links and rules. Where the template says "please attach" or leaves a blank, fill it from the office's answers or mark it "[VFDA Review: what's missing]". Never put passwords, PINs or codes on the card: logins live in the office's password manager. Name the one this office uses (from its answers or its other cards, e.g. Keeper); where VFDA's template says 1Password, write the office's own tool, title included. Say 1Password only if that's theirs; if it isn't known yet, say "the password manager".\n\n${JSON.stringify({ ...t, checklists: t.checklists.filter((c) => !isReview(c.name)) }, null, 2)}`,
   };
 }
 

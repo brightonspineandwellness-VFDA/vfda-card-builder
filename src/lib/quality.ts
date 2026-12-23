@@ -67,16 +67,19 @@ export async function runQualityCheck(input: {
   const keys = new Set(v.sections.map((s) => s.key));
   const judged = r.sections.filter((s) => keys.has(s.key));
   const critical = r.critical_gaps.map((x) => x.trim()).filter(Boolean).slice(0, 10);
-  const invented = r.invented.map((x) => x.trim()).filter(Boolean).slice(0, 10);
+  // Not findings: "invented" items the model itself says are fine or come from the office's other cards.
+  const notInvented = /\b(not invented|no invented|nothing invented|which is fine|is fine|consistent with|from (another|the office's other|its other) card|(confirmed|stated|given) (on|in) (another|card|the office))/i;
+  const invented = r.invented.map((x) => x.trim()).filter((x) => x && !notInvented.test(x)).slice(0, 10);
   // The model sometimes lists a correction and then says so ("this is a correction, not a conflict"): drop those.
-  const notConflict = /\bcorrection\b|not a (real |true )?conflict|no (real |actual )?conflict|isn't a conflict|consistent with/i;
+  const notConflict = /\bcorrection\b|not a (real |true )?conflict|no (real |actual )?conflict|isn't a conflict|consistent with|\b(are|is) consistent\b/i;
   const conflicts = r.conflicts.map((x) => x.trim()).filter((x) => x && !notConflict.test(x)).slice(0, 6);
 
   // 3. Finished. Gaps, mismatches and safety items go on the PDF and to VFDA; they never block.
   const notes = [
     ...judged
-      .filter((s) => s.verdict === "thin" || s.verdict === "missing" || s.verdict === "flagged_for_vfda")
-      .map((s) => `${titleOf(s.key)}: ${s.problem || "VFDA will help you fill this in."}`)
+      // A verdict with no problem written is noise on a section the doctor answered: only real problems become notes.
+      .filter((s) => s.verdict === "missing" || ((s.verdict === "thin" || s.verdict === "flagged_for_vfda") && s.problem?.trim()))
+      .map((s) => `${titleOf(s.key)}: ${s.problem?.trim() || "VFDA will help you fill this in."}`)
       // Not findings: a "problem" that says the section is fine.
       .filter((n) => !/\b(no (gaps?|issues?|problems?)|nothing (is )?missing|is complete|fully covered)\b/i.test(n)),
     ...invented.map((x) => `Added by the builder, not from your answers (check it's right for your office): ${x}`),

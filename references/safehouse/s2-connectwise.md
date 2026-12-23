@@ -70,7 +70,7 @@ End with the biggest risk in one line (usually: "The computer goes to sleep and 
 - **Turn the screen away from patients**, or turn the monitor off while the VA works.
 - **Separate Windows user for the VA** on that computer, if their IT setup allows, so the VA's logins and browser stay separate.
 - If an outside IT company manages the computers, loop them in **before** the live session; they may need to approve the install.
-- Compliance: the VA will see PHI on that computer. Remind the doctor their PHI handling rules (in the VFDA client agreement) cover remote access, and to check with their IT/compliance person about any agreements they need with the remote-access vendor. Don't give legal advice.
+- Compliance: the VA will see PHI on that computer. Tell the doctor to check with their IT/compliance person which agreements they need (for example with the remote-access vendor), and flag it for VFDA review. Never say any agreement (including the VFDA client agreement) covers remote access. Don't give legal advice.
 
 ## STEP 4 · PREP CHECKLIST (DOWNLOAD) + BOOK LIVE SESSION
 

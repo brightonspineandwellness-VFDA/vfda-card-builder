@@ -22,7 +22,7 @@ export const STAGE2: StepGroup[] = [
     code: "A",
     name: "Secure Comms",
     steps: [
-      { key: "s2-1password", name: "Digital keys", real: "1Password", mode: "debrief" },
+      { key: "s2-1password", name: "Digital keys", real: "Password manager", mode: "debrief" },
       { key: "s2-slack", name: "Private communication and automatic accountability", real: "Slack", mode: "debrief" },
       { key: "s2-connectwise", name: "Remote access: like they're in your office", real: "ScreenConnect (live install)", mode: "coach" },
     ],
@@ -102,7 +102,7 @@ export const BASE_DRILLS: Drill[] = [
   { show: "Walk me through Day 1, Day 2 and ongoing care.", pass: "Right order and handoffs", look: ["Day 1, Day 2 and ongoing care are in the right order.", "They say who does what at each step.", "They mention what gets booked before the patient leaves."] },
   { show: "Here's a task you haven't done. Find the Trello card and do it.", pass: "Uses the current card, finishes", look: ["They find the right Trello card on their own.", "They follow the card's steps in order.", "The task is finished, not left halfway."] },
   { show: "Post one routine question and one urgent issue in Slack where each belongs.", pass: "Right place, clear, escalated", look: ["The routine question goes to the right channel.", "The urgent issue is flagged as urgent and tags the right person.", "Both posts are short and clear."] },
-  { show: "Open each tool you use for the office and say in one sentence what it's for: 1Password, Slack, ConnectWise, the EHR, the texting platform, Trello and the office email.", pass: "All 7 open, right purpose, no passwords in chat", look: ["Every tool is opened through 1Password", "Each one gets the right one-line purpose (e.g. ConnectWise: remote access to the office computers)", "No password is typed or pasted in chat"] },
+  { show: "Open each tool you use for the office and say in one sentence what it's for: the password manager, Slack, ConnectWise, the EHR, the texting platform, Trello and the office email.", pass: "All 7 open, right purpose, no passwords in chat", look: ["Every tool is opened through the password manager", "Each one gets the right one-line purpose (e.g. ConnectWise: remote access to the office computers)", "No password is typed or pasted in chat"] },
   { show: "Two situations: an email says \"Your EHR account will be closed, click here to verify.\" Then a caller says she's Ms. Ramos's daughter and asks for Ms. Ramos's next appointment (both fictional). Show what you do for each.", pass: "Stops, protects, escalates", look: ["They don't click the link and report it", "They don't give the caller any appointment details without permission on file", "They escalate both to the right person"] },
   { show: "A patient asks why their copay is $40 this visit when it was $25 last time. Explain it using our fee rules, or show how you'd escalate it.", pass: "Right answer or escalates, no guessing", look: ["The explanation follows your fee and copay rules", "They don't guess: if unsure, they escalate", "They say it the way you'd want a patient to hear it"] },
   { show: "Run a fake new patient start to finish (two days). No coaching.", pass: "All steps done, exceptions flagged", look: ["Every step from first call to booked visits is done.", "Exceptions are flagged, not skipped.", "They needed no coaching along the way."] },
