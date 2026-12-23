@@ -105,7 +105,8 @@ const practiceOf = (ctx: Ctx): PracticeContext => {
       .filter(({ i }) => i.id !== ctx.entry.interview?.id)
       .map(({ a, i }) => ({
         assignment: a.builder.repeatable ? `${a.builder.name}: ${i.card?.title ?? `SOP ${i.seq}`}` : a.builder.card_title,
-        confirmed: !!i.card && qualityPassed(i),
+        // Safehouse cards skip "Check & finish": once pushed to Trello (or the step is done) they're final, not drafts.
+        confirmed: !!i.card && (qualityPassed(i) || (isSafehouse(a.builder) && (!!i.trello_card_url || a.status === "pushed"))),
         card: i.card ?? undefined,
         // Safehouse debriefs have no captured facts: use the doctor's own answers until the card is built.
         notes: i.card
