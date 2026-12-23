@@ -233,6 +233,11 @@ function SafehouseRow({
         {step.name}
       </span>
       <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
+      {!built && !done && open && next && step.brief?.length ? (
+        <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#c3cad6" }}>
+          {step.brief.join(" ")}
+        </span>
+      ) : null}
       {!coach && built && !done && open && (
         <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#fbbf24" }}>
           Your setup PDF is ready. Do the setup, then tick your checklist. Ticking it opens your next step.
@@ -344,7 +349,7 @@ export function CovertDashboard({
     const cur = stageNum === n;
     return { n, name, done, of, pct: of ? Math.round((done / of) * 100) : 0, stamp: done === of && of > 0 ? "CLEARED" : cur ? "IN PROGRESS" : "SEALED", color: done === of && of > 0 ? GRN : cur ? RED : DIM, cur };
   };
-  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Build the safehouse", s2, STAGE2_KEYS.length), mission(3, "Recruit your asset", s3, s3Total)];
+  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Build the safehouse", s2 + (ready ? 1 : 0), STAGE2_KEYS.length + 1), mission(3, "Recruit your asset", s3, s3Total)];
 
   return (
     <div
@@ -656,7 +661,7 @@ export function CovertDashboard({
         kicker="MISSION 02 · BUILD THE SAFEHOUSE"
         title="Build the safehouse"
         sub="Everything they'll run on, secured before day one. Like they work down the hall."
-        note={s1Gate ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+        note={s1Gate ? `${s2 + (ready ? 1 : 0)}/${STAGE2_KEYS.length + 1} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
       />
       <div id="mission-02" />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
@@ -899,9 +904,14 @@ export function CovertDashboard({
                     const stepOpen = c.open && (s.key !== WELCOME_SENT.key || steps.has(HIRE.key));
                     return <StepRow key={s.key} step={s} done={done} next={next} open={stepOpen} action={tick(s.key)} />;
                   })}
-                  {/* The C-4 welcome email, as a Word file to edit and send, next to "Welcome email is sent". */}
-                  {w.list.includes(WELCOME_SENT) && steps.has(HIRE.key) && safehouse.get("s2-modules")?.interview?.messages?.some((m) => m.kind === "email") && (
-                    <a href={`${base}/welcome-email`} className="mt-1 pl-[30px] no-underline hover:opacity-85" style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}>
+                  {/* The C-4 welcome email, as a Word file to edit and send, in Recruit your asset from the moment it opens
+                      (after the final interview). An older C-4 without a saved email goes to its page, which writes it. */}
+                  {w.list.includes(WELCOME_SENT) && (
+                    <a
+                      href={safehouse.get("s2-modules")?.interview?.messages?.some((m) => m.kind === "email") ? `${base}/welcome-email` : `${base}/b/s2-modules/card`}
+                      className="mt-1 pl-[30px] no-underline hover:opacity-85"
+                      style={{ ...MONO, fontSize: 11, letterSpacing: "0.1em", color: GRN }}
+                    >
                       DOWNLOAD YOUR WELCOME EMAIL (WORD FILE) ↓
                     </a>
                   )}

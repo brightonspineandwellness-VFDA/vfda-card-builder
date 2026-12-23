@@ -263,7 +263,8 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: "md" | "
   return cx(
     "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] border font-semibold no-underline transition-colors",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-    "disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55",
+    // Disabled buttons go grey (not a faded red), so they never look like the next thing to press.
+    "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-muted disabled:text-muted disabled:opacity-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-55",
     size === "md" ? "min-h-11 px-4 py-2 text-[0.9375rem]" : "min-h-8 px-3 py-1 text-sm",
     variant === "primary" && "border-primary bg-primary text-primary-fg hover:border-primary-hover hover:bg-primary-hover",
     variant === "accent" && "border-accent bg-accent text-primary-fg hover:opacity-90",
