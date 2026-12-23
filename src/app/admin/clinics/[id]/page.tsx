@@ -461,7 +461,7 @@ function TestControls({ id, clinicName, access, done }: { id: string; clinicName
             <ActionButton
               key={j.to}
               action={jumpToAction.bind(null, id, j.to)}
-              confirm={j.to === "m1" ? `Reset ${clinicName} completely? Every chat and card in the app for this office is deleted.` : undefined}
+              confirm={j.to === "m1" ? `Reset ${clinicName} completely? Every chat, card, tick, self-check and Dead Drop file in the app for this office is deleted. Its Trello cards stay.` : undefined}
             >
               {j.label}
             </ActionButton>
