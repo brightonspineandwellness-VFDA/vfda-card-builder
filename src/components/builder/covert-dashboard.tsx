@@ -233,6 +233,11 @@ function SafehouseRow({
         {step.name}
       </span>
       <span className="flex flex-wrap gap-1.5">{chips.map(chip)}</span>
+      {!built && !done && open && next && step.brief?.length ? (
+        <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#c3cad6" }}>
+          {step.brief.join(" ")}
+        </span>
+      ) : null}
       {!coach && built && !done && open && (
         <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#fbbf24" }}>
           Your setup PDF is ready. Do the setup, then tick your checklist. Ticking it opens your next step.
@@ -344,7 +349,7 @@ export function CovertDashboard({
     const cur = stageNum === n;
     return { n, name, done, of, pct: of ? Math.round((done / of) * 100) : 0, stamp: done === of && of > 0 ? "CLEARED" : cur ? "IN PROGRESS" : "SEALED", color: done === of && of > 0 ? GRN : cur ? RED : DIM, cur };
   };
-  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Build the safehouse", s2, STAGE2_KEYS.length), mission(3, "Recruit your asset", s3, s3Total)];
+  const missions = [mission(1, "Build the framework", s1, core.length), mission(2, "Build the safehouse", s2 + (ready ? 1 : 0), STAGE2_KEYS.length + 1), mission(3, "Recruit your asset", s3, s3Total)];
 
   return (
     <div
@@ -656,7 +661,7 @@ export function CovertDashboard({
         kicker="MISSION 02 · BUILD THE SAFEHOUSE"
         title="Build the safehouse"
         sub="Everything they'll run on, secured before day one. Like they work down the hall."
-        note={s1Gate ? `${s2}/${STAGE2_KEYS.length} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
+        note={s1Gate ? `${s2 + (ready ? 1 : 0)}/${STAGE2_KEYS.length + 1} OBJECTIVES CLEARED` : "SEALED UNTIL MISSION 01 IS COMPLETE"}
       />
       <div id="mission-02" />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">

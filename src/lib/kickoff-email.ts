@@ -1,6 +1,8 @@
 // VFDA's Stage 5 kickoff email (the welcome email the doctor sends their VA on the day they hire). Dossier C-4 fills it
 // in with the office's own details so the doctor can copy it and send it. The structure stays exactly as VFDA wrote it.
 export const KICKOFF_EMAIL_SLUG = "s2-modules";
+// Sections beyond VFDA's original kickoff email (Trello invite, the office computer, how we communicate, good to know)
+// carry what the office set up in Mission 02, so the VA has it all on day one.
 
 export const KICKOFF_EMAIL_TEMPLATE = `Subject: Welcome to Your First Day at [Your Office]
 
@@ -45,7 +47,24 @@ Your Logins (Please check your inbox)
 - 1Password or LastPass: Secure access to all logins (setup required)
 - ScreenConnect: Remote desktop access (you'll set your password on first login)
 - Slack: Our main communication channel (check for invite)
+- Trello: Your training cards and daily tasks (check for invite)
 - VOIP System: Download app + login (info sent separately)
+(VFDA note: name the vault the VA's logins are in and the systems they'll find there.)
+
+Connecting to the Office Computer
+- Go to: [ScreenConnect web address]
+- Username: [ScreenConnect username]
+- Temporary password: [temporary password] (you'll set a new one on first login; save it in the password manager right away)
+- Connect to: [computer name]
+This temporary password is the only one we'll ever send by email. Every other login lives in the password manager. Never post a password or code in Slack, Trello, text or email.
+
+How We Communicate
+(VFDA note: list each Slack channel and what it's for, the VA's go-to person and backup, and the office's urgent rule.)
+- Patient emergency on a call: tell the caller to hang up and call 911, then message us. Never wait for a reply first.
+- No patient names or health details in shared channels, ever.
+
+Good to Know
+(VFDA note: days the office is closed, camera and dress for calls, and who greets the VA on day one. Leave out any the office didn't give.)
 
 Your First Onboarding Meeting
 Date/Time: [Insert Date & Time]

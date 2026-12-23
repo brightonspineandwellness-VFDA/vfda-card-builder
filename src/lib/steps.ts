@@ -56,7 +56,7 @@ export const STAGE2: StepGroup[] = [
         ],
       },
       { key: "s2-decision-wheel", name: "Rules of engagement", real: "Decision wheel", mode: "read", brief: ["How you correct your asset decides whether they improve or shut down. Read your decision wheel card before you correct them."] },
-      { key: "s2-modules", name: "Advanced clearance", real: "Hiring videos + welcome email", mode: "debrief" },
+      { key: "s2-modules", name: "Advanced clearance", real: "Hiring videos + welcome email", mode: "debrief", brief: ["Watch VFDA's hiring videos, then a few quick questions. You get your Trello card and the welcome email you send your VA the day you hire."] },
     ],
   },
 ];

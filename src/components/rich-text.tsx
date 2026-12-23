@@ -2,7 +2,9 @@ import { Fragment, type ReactNode } from "react";
 
 // Plain text with blank-line paragraphs, single line breaks, **bold** and
 // Markdown pipe tables (the planners' calendars). Never renders HTML from the text.
-function inline(line: string): ReactNode[] {
+function inline(raw: string): ReactNode[] {
+  // `code` marks (e.g. channel names) read as bold, never as literal backticks.
+  const line = raw.replace(/`([^`\n]+)`/g, "**$1**").replace(/`/g, "");
   return line.split(/(\*\*[^*]+\*\*)/g).map((part, n) =>
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={n}>{part.slice(2, -2)}</strong> : <Fragment key={n}>{part}</Fragment>,
   );

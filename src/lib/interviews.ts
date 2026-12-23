@@ -8,7 +8,8 @@ const now = () => new Date().toISOString();
 const openingOf = (entry: BuilderAccess, deadDropFiles = 0) => {
   // Planners just ask their first question (which month).
   if (entry.builder.kind === "planner") return entry.version?.sections[0]?.question ?? "Which month is this plan for?";
-  const first = entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.";
+  // Drop "(I've pre-filled it from ...)" asides: the opening is written before anything is read, so it can't show a pre-fill.
+  const first = (entry.version?.sections[0]?.question ?? "Let's get started. Tell me how your office handles this today.").replace(/\s*\(I've pre-filled[^)]*\)/gi, "");
   // Safehouse debriefs (Mission 02): free-flowing, so just their first question (it says "First: ...").
   const q = entry.builder.kind === "safehouse" ? first : `First question: ${entry.version?.sections[0]?.title ?? ""}\n\n${first}`.replace("First question: \n\n", "");
   return deadDropFiles
