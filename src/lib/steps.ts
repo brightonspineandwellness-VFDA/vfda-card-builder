@@ -165,6 +165,8 @@ export function vaBadgesOf(fieldTrainingCleared: boolean, done: Set<string>): Va
 
 // A finished operation is locked for the doctor once its PDF has been downloaded (VFDA can reopen it).
 export const sealedKey = (slug: string) => `sealed:${slug}`;
+// A Mission 02 setup guide's PDF was downloaded: the card page's step bar remembers it across visits.
+export const pdfKey = (slug: string) => `pdf:${slug}`;
 export async function isSealed(db: Db, clinicId: string, slug: string): Promise<boolean> {
   const { data, error } = await db.from("clinic_steps").select("step_key").eq("clinic_id", clinicId).eq("step_key", sealedKey(slug)).maybeSingle();
   return !error && !!data;

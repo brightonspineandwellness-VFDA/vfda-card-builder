@@ -18,7 +18,7 @@ import { canPushToTrello, findCardUrls, trelloConfigured } from "@/lib/trello";
 import { COPIED_CARDS, getTemplate } from "@/lib/card-templates";
 import { cardHash, QUALITY_RULES, qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
-import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed, STAGE2_KEYS, stage2Open, stage2Step } from "@/lib/steps";
+import { BRIEFINGS, fieldTrainingDone, getClinicSteps, isSealed, pdfKey, STAGE2_KEYS, stage2Open, stage2Step } from "@/lib/steps";
 import { loadDeadDrop } from "@/lib/dead-drop";
 import { clinicQuizzes } from "@/lib/quiz-app";
 import { shadowPlan } from "@/lib/shadow";
@@ -446,7 +446,9 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
   const selfCheck = safehouse && !!SELF_CHECKS[slug] && stage2Step(slug)?.mode === "debrief";
   // A-3 (coach step): no checklist; it ends with booking the live install, and VFDA ticks it.
   const coachStep = safehouse && stage2Step(slug)?.mode === "coach";
-  const selfCheckDone = selfCheck || coachStep ? (await getClinicSteps(db, clinicId)).has(slug) : false;
+  const doneSteps = safehouse ? await getClinicSteps(db, clinicId) : null;
+  const selfCheckDone = selfCheck || coachStep ? !!doneSteps?.has(slug) : false;
+  const pdfDone = !!doneSteps?.has(pdfKey(slug));
   if (sealedNote && !(asAdmin && editing))
     return (
       <>
@@ -494,6 +496,7 @@ export async function CardPageView({ clinicId, base, asAdmin, editing, testSent,
         selfCheckHref={selfCheck ? `${base}/proof/${slug}` : undefined}
         selfCheckDone={selfCheckDone}
         coach={coachStep}
+        pdfDone={pdfDone}
         bookHref={coachStep ? process.env.READINESS_BOOKING_URL?.trim() || undefined : undefined}
       />
       {entry.builder.slug === KICKOFF_EMAIL_SLUG && (

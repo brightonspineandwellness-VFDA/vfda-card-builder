@@ -3,7 +3,7 @@ import "server-only";
 import { getCurrentUser } from "@/lib/auth";
 import { loadClinicAccess, resolveEntry, runNoun, sopTitle } from "@/lib/access";
 import { isChat, isCore, isSafehouse } from "@/lib/builders";
-import { sealedKey } from "@/lib/steps";
+import { pdfKey, sealedKey } from "@/lib/steps";
 import { cardPdf } from "@/lib/card-pdf";
 import { qualityPassed } from "@/lib/quality";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -49,6 +49,10 @@ export async function cardPdfResponse(slug: string, clinicId?: string) {
   // A cleared operation is locked for the doctor once they download its PDF (VFDA can reopen it).
   if (isCore(entry.builder) && entry.status === "pushed" && !draft) {
     await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: sealedKey(entry.builder.slug), done_by: user.id }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
+  }
+  // A setup guide: remember the download so the card page shows the next step on the doctor's next visit.
+  if (isSafehouse(entry.builder)) {
+    await db.from("clinic_steps").upsert({ clinic_id: cid, step_key: pdfKey(entry.builder.slug), done_by: user.id }, { onConflict: "clinic_id,step_key", ignoreDuplicates: true });
   }
   return new Response(new Blob([bytes as BlobPart], { type: "application/pdf" }), {
     headers: {
