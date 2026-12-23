@@ -271,7 +271,9 @@ export async function sendMessage(slug: string, text: string, clinicId?: string)
     return { ok: true, data };
   } catch (e) {
     console.error("sendMessage:", aiErrorMessage(e));
-    return fail("Something went wrong on our side. Your answer wasn't lost: send it again in a moment.");
+    // VFDA admins see the reason, so a failing card can be fixed without the server logs.
+    const why = ctx.isAdmin ? ` (VFDA only: ${aiErrorMessage(e).slice(0, 300)})` : "";
+    return fail(`Something went wrong on our side. Your answer wasn't lost: send it again in a moment.${why}`);
   }
 }
 
