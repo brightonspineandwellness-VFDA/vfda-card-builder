@@ -58,6 +58,11 @@ async function askStructured<S extends z.ZodType>(
   return message.parsed_output;
 }
 
+// Billing, auth and quota errors: every clinic is down until VFDA fixes the account, so retrying doesn't help.
+export const aiServiceDown = (e: unknown) =>
+  e instanceof Anthropic.APIError &&
+  (e.status === 401 || e.status === 403 || e.status === 429 || /credit balance|billing|authentication|api key|quota/i.test(e.message));
+
 export const aiErrorMessage = (e: unknown) =>
   e instanceof Anthropic.APIError ? `Claude API error ${e.status ?? ""}: ${e.message}` : e instanceof Error ? e.message : String(e);
 
@@ -289,7 +294,9 @@ Write your next message to the doctor.`;
   const keys = new Set(v.sections.map((s) => s.key));
   // Long templates (e.g. the RE-exam walkthrough) can push a reply past a small limit; one retry covers a bad read.
   const ask = () => askStructured(TurnSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 12000 });
+  // Retry once for a cut-off or a passing server error; never for a billing/auth/quota error or a bad request.
   const turn = await ask().catch((e) => {
+    if (aiServiceDown(e) || (e instanceof Anthropic.APIError && e.status !== undefined && e.status < 500)) throw e;
     console.error("interviewTurn retry:", aiErrorMessage(e));
     return ask();
   });
@@ -384,6 +391,17 @@ The card:
   (e.g. VFDA-02) for critical gaps. If nothing is outstanding, the section is exactly: "No outstanding items requiring VFDA
   assistance were identified during this interview. Standard VFDA review and approval remain applicable."
 - Never add medical, legal or billing advice. Never invent tools, names, prices or policies.
+- No invented numbers or rules: never add a time limit, reply time, count, threshold, frequency, age rule, who-books or
+  who-attends rule, or a printing/uploading step that isn't in the doctor's answers, <uploaded_doc>, <practice> or VFDA's
+  template for this card. When the card needs one and nobody gave it, write "[VFDA Review: what's missing]" instead.
+- The VA works the office's stated hours: never mention or flag where the VA lives or the VA's own time zone.
+- Never say an agreement, contract, BAA or law covers something (e.g. "the VFDA client agreement covers remote access")
+  unless the doctor said so.
+- Differences the doctor already settled in this chat (they said which version is right) are not open: don't list them as
+  "Differs from"; add one line saying the other card needs updating to the doctor's answer. When you name another card,
+  name the card the line actually comes from.
+- Mission 02 cards (except Remote access) always end their checklists with "Test it yourself": at least one quick test the
+  office runs itself to prove the setup works (e.g. send a test email to the inbox and label it).
 - VFDA's end-of-day (EOD) report: VFDA provides and trains the EOD report format. Never ask the doctor what the EOD report contains or how it's formatted, and never flag it as missing. On a card, write only "Send VFDA's end-of-day report" (plus any timing or recipient the doctor already gave).
 - Don't add a "REVIEW AND APPROVAL" checklist: the app adds VFDA's own when the card is pushed.
 - Proof (Mission 02 steps): VFDA no longer collects proof. Leave out every proof step from the template or instructions:
@@ -496,7 +514,11 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
 - Contradictions: if the doctor says something here that conflicts with what another card in <practice> has the VA doing
   (for example, blocking access the VA needs for a task on another card, or different hours), point it out in one short
   line quoting both, and ask which is right. Use their answer and note the difference on the card for VFDA review.
-- One question at a time. Keep the debrief short; the instructions give the target length.
+- One topic at a time, but ask 2-3 short related questions together in one message when they're quick to answer. Keep the
+  debrief short; the instructions give the target length.
+- Known facts: tools (EHR, phones, texting, email), hours (office, doctors, staff, VA start AND finish times, breaks) and
+  names already in <practice> are answered. Open with them as a one-line confirmation ("Your cards say ChiroTouch: right?")
+  instead of asking. When you quote another card, name the card the fact is actually on.
 - Never ask twice: before each question, check this transcript and <practice>. If the doctor already answered it (here or
   in an earlier debrief), use that answer and move on. Don't re-ask to "double-check" something they stated plainly.
 - You can't contact anyone or look anything up outside this chat (no vendor support, no emails, no calls). Never say you'll
@@ -524,7 +546,8 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
   include the office's missed-call text-back and after-hours text, word for word: ask for them here if they're missing.
 - Patient messaging keys (texting platform): the missed-call and after-hours texts are on the scripts card in <practice>.
   Reuse them word for word and only ask if the scripts card doesn't have them.
-- After the PDF: the doctor follows it, then ticks the step's self-check on the dashboard (the sign-off list), which opens
+- After the PDF: the doctor follows it, then ticks the step's self-check (the "Tick your checklist" page, reached from the
+  card page or the dashboard), which opens
   the next step. No uploads. Before hiring, Dr. Matt does a 15-minute readiness check with them on every safehouse step.
   If the instructions mention submitting proof or screenshots, ignore that part: it's been replaced by the self-check.
   You can't mark anything done yourself.
@@ -963,10 +986,13 @@ Rules:
   workspace, phone/VOIP system such as Weave), the EOD report channel, pay details, first contact, address and email.
 - "Start Time": give the first-day date and time, then the VA's regular schedule by day with the time zone.
 - "Lunch Break": the lunch window and any set breaks, in the office's time zone, named as the office's (e.g. "Eastern Time,
-  the office's time zone"). Never call it "your local time": the VA may live in another time zone.
+  the office's time zone"). Never call it "your local time". Never mention where the VA lives or the VA's own time zone:
+  the VA works the office's stated hours.
 - Daily Report: keep exactly the template's three items, word for word. Replace its VFDA note with one line saying where
   to post it (e.g. the office's EOD report Slack channel). Don't add any other questions, formats or extra lines there.
 - Logins: name the office's real tools (e.g. "1Password", "Weave"). Keep the password manager line to the one they use.
+  List only logins the doctor named in this chat or on the office's cards; never add a system they didn't name (e.g. a
+  Google Business Profile login when none was given).
 - "Connecting to the Office Computer": fill the ScreenConnect web address and computer name if the office gave them; the
   username and temporary password always stay as [BRACKETS].
 - "How We Communicate": list every Slack channel the office set up and what it's for, the go-to person and backup (with
