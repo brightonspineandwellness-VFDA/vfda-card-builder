@@ -595,9 +595,9 @@ export async function ProofPageView({ clinicId, base, asAdmin, stepKey }: View &
     <>
       {banner}
       {header}
-      <Notice tone="info" title="This checklist opens your next step">
+      <Notice tone="info" title="This checklist clears this step">
         <p>
-          Tick each item once it&apos;s really done in your office. When all of them are ticked, press <strong>Done: open the next step</strong>. Not
+          Tick each item once it&apos;s really done in your office. When all of them are ticked, press <strong>Done: clear this step</strong>. Not
           finished yet? Use your setup PDF, then come back: you&apos;ll find this page under <strong>Tick your checklist</strong> on your dashboard. Stuck on an
           item? Ask your VFDA coach in Slack.
         </p>

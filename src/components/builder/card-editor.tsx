@@ -87,6 +87,8 @@ export function CardEditor({
   const [conflicts, setConflicts] = useState<string[]>(finished?.conflicts ?? []);
   const [failed, setFailed] = useState<Quality | null>(lastCheck);
   const [checking, setChecking] = useState(false);
+  // Only a real push says "creating it on your Trello board"; the refresh after a build is just saving.
+  const [pushing, setPushing] = useState(false);
   // Push errors show under the push button (the page-level message is off-screen from the sidebar).
   const [pushError, setPushError] = useState<string | null>(null);
   // The PDF was downloaded on this page: show the next step.
@@ -125,8 +127,8 @@ export function CardEditor({
     push: planner
       ? `Read your ${what} below and fix anything that's wrong (then press Save changes). When it looks right, press Push card to Trello.`
       : "Press Push card to Trello. It puts this card on your office's Trello board.",
-    pdf: selfCheckHref || coach ? "Press Download PDF. It's your step-by-step setup guide." : `Press Download PDF to save your copy.`,
-    tick: "Do the setup in your PDF. Then tick your checklist: ticking it is what opens your next step.",
+    pdf: coach || (selfCheckHref && what === "setup guide") ? "Press Download PDF. It's your step-by-step setup guide." : selfCheckHref ? "Press Download PDF. It's your card, step by step." : `Press Download PDF to save your copy.`,
+    tick: "Do the setup in your PDF. Then tick your checklist: ticking it is what clears this step.",
     book: bookHref
       ? "Book your live install with VFDA (about 30 minutes). Do the prep in your PDF first. VFDA ticks this step after your session; keep going with your next steps meanwhile."
       : "Your VFDA coach will reach out to book your live install (about 30 minutes). Do the prep in your PDF first; keep going with your next steps meanwhile.",
@@ -212,11 +214,16 @@ export function CardEditor({
   function push() {
     setMessage(null);
     setPushError(null);
+    setPushing(true);
     start(async () => {
-      if (dirty && !(await saveNow())) return;
-      const r = await pushCardAction(slug, listId, clinicId);
-      if (r.ok) setPushed(r.data);
-      else setPushError(r.error);
+      try {
+        if (dirty && !(await saveNow())) return;
+        const r = await pushCardAction(slug, listId, clinicId);
+        if (r.ok) setPushed(r.data);
+        else setPushError(r.error);
+      } finally {
+        setPushing(false);
+      }
     });
   }
 
@@ -228,7 +235,7 @@ export function CardEditor({
           ? `Building your ${planner ? noun : "card"}. This takes about a minute${planner && noun === "plan" ? " or two" : ""}.`
           : checking
             ? "Checking your card against VFDA's standard. This takes about a minute."
-            : pushEnabled
+            : pushEnabled && pushing
               ? "Saving your card and creating it on your Trello board. This can take up to a minute."
               : "Saving your changes."
       }
@@ -518,7 +525,7 @@ export function CardEditor({
               ) : downloaded ? (
                 <Notice tone="warning" title="Last step: tick your checklist" role="status">
                   <p className="text-sm">
-                    Your next step stays locked until you tick this one. Do the setup in your PDF, then tick each item. Not finished yet? Come back any time:
+                    This step isn&apos;t cleared until you tick this one. Do the setup in your PDF, then tick each item. Not finished yet? Come back any time:
                     it&apos;s the <strong>Tick your checklist</strong> button on your dashboard.
                   </p>
                   <p className="mt-2">

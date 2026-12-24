@@ -16,7 +16,7 @@ export function SelfCheckForm({ stepKey, clinicId, items, back }: { stepKey: str
   if (done)
     return (
       <Notice tone="success" title="Step complete">
-        <p>The next step is open.</p>
+        <p>This step is cleared.</p>
         <p className="mt-2">
           <a href={back} className="font-medium text-primary underline">
             Back to Mission 02
@@ -61,7 +61,7 @@ export function SelfCheckForm({ stepKey, clinicId, items, back }: { stepKey: str
             })
           }
         >
-          {pending ? "Saving…" : "Done: open the next step"}
+          {pending ? "Saving…" : "Done: clear this step"}
         </Button>
         {!all && (
           <span className="text-sm text-muted">

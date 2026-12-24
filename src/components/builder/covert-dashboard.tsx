@@ -240,7 +240,7 @@ function SafehouseRow({
       ) : null}
       {!coach && built && !done && open && (
         <span className="w-full pl-[30px]" style={{ fontSize: 13.5, lineHeight: 1.45, color: "#fbbf24" }}>
-          Your setup PDF is ready. Do the setup, then tick your checklist. Ticking it opens your next step.
+          Your setup PDF is ready. Do the setup, then tick your checklist. Ticking it clears this step.
         </span>
       )}
       {coach && built && !done && open && (
@@ -330,7 +330,22 @@ export function CovertDashboard({
 
   const nextCore = core.findIndex((a) => !cleared(a));
   // A-3 (live install with VFDA) waits on VFDA's tick, so it doesn't stay the "next" step once its debrief is built.
-  const nextS2 = STAGE2.flatMap((g) => g.steps).find((s) => !steps.has(s.key) && !(s.mode === "coach" && safehouse.get(s.key)?.interview?.card));
+  // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
+  // A pending live install only lets the very next dossier open (B); C needs it done.
+  const dossierOpen = (gi: number) =>
+    s1Gate && STAGE2.slice(0, gi).every((d, di) => d.steps.every((s) => steps.has(s.key) || (di === gi - 1 && s.mode === "coach")));
+  // What a locked dossier is waiting on: the live install with VFDA, or the dossier before it.
+  const lockedUntil = (gi: number) => {
+    if (gi === 0) return "LOCKED UNTIL MISSION 01 IS COMPLETE";
+    const coachPending = STAGE2.slice(0, gi).some((d) => d.steps.some((s) => s.mode === "coach" && !steps.has(s.key)));
+    const othersDone = STAGE2.slice(0, gi).every((d) => d.steps.every((s) => s.mode === "coach" || steps.has(s.key)));
+    if (coachPending && othersDone) return "OPENS AFTER YOUR LIVE INSTALL WITH VFDA";
+    return `LOCKED UNTIL ${STAGE2[gi - 1].name.toUpperCase()}`;
+  };
+  const coachWaiting = STAGE2.flatMap((g) => g.steps).find((s) => s.mode === "coach" && !steps.has(s.key) && safehouse.get(s.key)?.interview?.card);
+  const nextS2 =
+    STAGE2.flatMap((g, gi) => (dossierOpen(gi) ? g.steps : [])).find((s) => !steps.has(s.key) && !(s.mode === "coach" && safehouse.get(s.key)?.interview?.card)) ??
+    (coachWaiting ? { ...coachWaiting, name: `Your live install with VFDA (${coachWaiting.name})` } : undefined);
   const nextS3 = !steps.has(HIRE.key) ? HIRE : !steps.has(WELCOME_SENT.key) ? WELCOME_SENT : { key: "", name: `${QUIZ_WEEKS.find((w) => !weekDone(w.week))?.label ?? "Field training"} quizzes` };
   // Finished and pushed but its field manual not downloaded yet: the next objective is that download, not the debrief.
   const nextNeedsPdf = stageNum === 1 && core[nextCore]?.status === "pushed" && !needsPush.has(core[nextCore].builder.slug) && !needsCheck.has(core[nextCore].builder.slug);
@@ -676,9 +691,7 @@ export function CovertDashboard({
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
         {STAGE2.map((g, gi) => {
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
-          // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
-          // A pending live install only lets the very next dossier open (B); C needs it done.
-          const open = s1Gate && STAGE2.slice(0, gi).every((d, di) => d.steps.every((s) => steps.has(s.key) || (di === gi - 1 && s.mode === "coach")));
+          const open = dossierOpen(gi);
           // The last dossier ends with the final interview (the readiness check with Dr. Matt) before hire.
           const last = gi === STAGE2.length - 1;
           const complete = open && doneCount === g.steps.length && (!last || ready); // a locked dossier never shows as cleared
@@ -800,7 +813,11 @@ export function CovertDashboard({
               <div className="mt-auto">
                 {!open ? (
                   <div className="flex min-h-[48px] items-center justify-center rounded px-3 text-center" style={{ border: "1px dashed #2a313c", color: DIM, ...MONO, fontSize: 12, letterSpacing: "0.06em" }}>
-                    {gi === 0 ? "LOCKED UNTIL MISSION 01 IS COMPLETE" : `LOCKED UNTIL ${STAGE2[gi - 1].name.toUpperCase()}`}
+                    {lockedUntil(gi)}
+                  </div>
+                ) : complete && nextD && !dossierOpen(gi + 1) ? (
+                  <div className="flex min-h-[48px] items-center justify-center rounded px-3 py-2 text-center" style={{ border: "1px solid #22c55e", color: GRN, ...MONO, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", lineHeight: 1.4 }}>
+                    {`DOSSIER COMPLETE. ${nextD.name.toUpperCase()} ${lockedUntil(gi + 1).replace(/^LOCKED UNTIL/, "OPENS WHEN")}.`}
                   </div>
                 ) : complete ? (
                   <a

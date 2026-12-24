@@ -166,7 +166,7 @@ export function PlannerChat({
                 <li>Answer a few quick questions</li>
                 <li>See your gaps and what VFDA recommends</li>
                 <li>{trelloCard ? "Build your Trello card, push it and download the PDF" : "Build your setup guide and download the PDF"}</li>
-                <li>{bookHref !== undefined ? "Book your live install: VFDA ticks this step after it" : "Tick your checklist: it opens your next step"}</li>
+                <li>{bookHref !== undefined ? "Book your live install: VFDA ticks this step after it" : "Tick your checklist: it clears this step"}</li>
               </>
             ) : (
               <>
@@ -196,7 +196,7 @@ export function PlannerChat({
         {sh && proofHref && hasPlan && (
           <section className="flex flex-col gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-5">
             <span className="text-sm font-semibold">All set up?</span>
-            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, tick your checklist. Ticking it opens your next step.</span>
+            <span className="text-[0.8125rem] leading-relaxed text-muted">When you&apos;ve followed the PDF, tick your checklist. Ticking it clears this step.</span>
             <a href={proofHref} className={buttonClass("hot", "md", "w-full")}>
               Tick your checklist →
             </a>
