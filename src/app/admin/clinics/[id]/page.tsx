@@ -218,7 +218,7 @@ async function Clinic({ params }: { params: Promise<{ id: string }> }) {
       <span id="mission-02" />
       <Card
         title="Mission 02 · Build the safehouse"
-        description={`${s2Count}/12 steps done. Each step opens when the one before it is done. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the final interview (readiness check) opens Mission 03.`}
+        description={`${s2Count}/12 steps done. Dossier A opens after Mission 01; inside A and B the steps go in any order. B opens once A's debriefs are done (the live install can still be pending); C needs A and B done, live install included, and runs in order. Debrief steps finish with the doctor's self-check; you mark remote access done after the live install, and the final interview (readiness check) opens Mission 03.`}
       >
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded border border-line p-3">
           <span className="text-sm">

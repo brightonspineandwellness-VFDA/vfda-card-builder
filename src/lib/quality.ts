@@ -68,10 +68,15 @@ export async function runQualityCheck(input: {
   const judged = r.sections.filter((s) => keys.has(s.key));
   const critical = r.critical_gaps.map((x) => x.trim()).filter(Boolean).slice(0, 10);
   // Not findings: "invented" items the model itself says are fine or come from the office's other cards.
-  const notInvented = /\b(not invented|no invented|nothing invented|which is fine|is fine|consistent with|from (another|the office's other|its other) card|(confirmed|stated|given) (on|in) (another|card|the office))/i;
+  // Facts borrowed from the office's other cards and VFDA's own template text aren't invented either.
+  const notInvented =
+    /\b(not invented|no invented|nothing invented|which is fine|is fine|consistent with|from (another|the office's other|its other) card|(confirmed|stated|given) (on|in) (another|card|the office)|came from (the|another|its|an?) [\w&' -]{0,40}card|from the [\w&' -]{1,40} card\b|vfda('s)? (template|standard|default|wording|method)|from (the )?template|template (text|wording|default))/i;
   const invented = r.invented.map((x) => x.trim()).filter((x) => x && !notInvented.test(x)).slice(0, 10);
   // The model sometimes lists a correction and then says so ("this is a correction, not a conflict"): drop those.
-  const notConflict = /\bcorrection\b|not a (real |true )?conflict|no (real |actual )?conflict|isn't a conflict|consistent with|\b(are|is) consistent\b/i;
+  // Not conflicts either: an answer the doctor later corrected, something simply not mentioned, more detail on the
+  // same fact, or a question still open.
+  const notConflict =
+    /\bcorrection\b|not a (real |true )?conflict|no (real |actual )?conflict|isn't a conflict|consistent with|\b(are|is) consistent\b|later corrected|(doctor|they|he|she) corrected|was corrected|corrected (this|it|that)|not mentioned|never (said|mentioned|stated|says)|(doesn't|does not|didn't|did not) (say|mention|specify|state)|no [\w ]{0,30} (is |was )?mentioned|more detail|adds? detail|more specific|still open|open question|not yet (decided|answered)/i;
   const conflicts = r.conflicts.map((x) => x.trim()).filter((x) => x && !notConflict.test(x)).slice(0, 6);
 
   // 3. Finished. Gaps, mismatches and safety items go on the PDF and to VFDA; they never block.

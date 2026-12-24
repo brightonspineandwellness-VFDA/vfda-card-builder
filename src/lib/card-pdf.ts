@@ -1,4 +1,5 @@
 import "server-only";
+import { noCodes } from "@/lib/no-codes";
 
 // A finished card as a branded PDF: the VFDA logo and "Virtual Front Desk
 // Academy" on every page, the card's description, then its checklists with
@@ -91,10 +92,10 @@ export async function cardPdf(input: {
       color: rgb(0.72, 0.11, 0.11),
       gap: 8,
     });
-  if (input.card.description.trim()) description(pdf, input.card.description);
+  if (input.card.description.trim()) description(pdf, noCodes(input.card.description));
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
   if (input.planner && lists.length) pdf.heading(input.safehouse ? "Checklist: tick each one when it's done" : "VA checklist: tick each one when it's done", { keep: 60 });
-  for (const c of lists) checklist(pdf, c.name, c.items);
+  for (const c of lists) checklist(pdf, c.name, c.items.map(noCodes));
   if (input.review) reviewSection(pdf, input.review);
   if (!input.planner) checklist(pdf, REVIEW.name, REVIEW.items);
   return pdf.save();

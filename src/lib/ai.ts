@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { Builder, BuilderVersion, CardDraft, Message, Section } from "@/lib/builders";
 import { MANDATORY_STANDARDS, MASTER_INTERVIEWER } from "@/lib/vfda-references.generated";
 import { retrieve, RETRIEVE_OVER_CHARS } from "@/lib/retrieve";
+import { noCodes } from "@/lib/no-codes";
 
 // What this practice already confirmed on its other cards (same clinic only), so
 // builders don't ask again. "confirmed" = that card passed VFDA's completeness check.
@@ -109,10 +110,11 @@ function knowledgeBlock(files: { name: string; content: string }[], query: strin
 
 function practiceBlock(p: PracticeContext) {
   // Every assignment gets a fair share, so the seven long Mission 01 cards can't crowd out the Mission 02 debriefs.
-  const BUDGET = 60_000;
+  // Big enough that a full scripts card (description + every checklist) reaches the next debrief uncut.
+  const BUDGET = 150_000;
   let left = BUDGET;
   const parts: string[] = [];
-  const share = Math.max(4_000, Math.min(12_000, Math.floor(BUDGET / Math.max(1, p.prior.length))));
+  const share = Math.max(8_000, Math.min(24_000, Math.floor(BUDGET / Math.max(1, p.prior.length))));
   const rank = (a: PracticeContext["prior"][number]) => (p.safehouseFirst && a.safehouse ? 3 : 0) + (a.confirmed ? 2 : a.card ? 1 : 0);
   for (const a of [...p.prior].sort((x, y) => rank(y) - rank(x))) {
     if (left <= 0) break;
@@ -180,6 +182,11 @@ const APP_ADAPTER = `How the VFDA references apply inside this app (the Card Bui
 - Non-answers: "test", "asdf", "idk", "ok", a single throwaway word, or anything a VA couldn't act on never complete a
   section. Say the card needs real detail for their VA and ask again, more specifically (counts toward the three follow-ups).
   If after that the doctor truly doesn't know, flag it for VFDA assistance and continue, as the Master Interviewer says.
+- Confirmations: don't end answers with a stock check like "Here's the VA-ready version. Does this fully capture how you
+  want your VA to communicate?". When you restate something, do it once, briefly, then move to the next open part. Never
+  re-confirm a part the doctor already answered plainly. This overrides any builder instruction to confirm each answer.
+- "Done", "that's all", "wrap up", "nothing else": the doctor is finished. Don't ask another question. Flag anything still
+  missing for VFDA assistance in one line and give the close (the three steps on the card page) in that same message.
 - "Skip": accept only when the doctor says in their own words that the practice doesn't do it (not applicable), or that
   it needs VFDA help. A bare "skip" on an essential part is not enough: ask once what they mean.
 - The final document: you do NOT generate a .docx, links or files, and you don't write the card in the chat. When every
@@ -396,8 +403,8 @@ The card:
 - End the description with "## VFDA Review & Assistance Required", per the Master Interviewer's integrated review, with
   "### Critical gaps (resolve before implementation)", "### Outstanding essential decisions", "### VA transition
   requirements" and "### Optional improvements" (omit empty subsections). Each item: what's missing, why it matters when not
-  obvious, and the decision or help needed. Apply only the Mandatory Standards relevant to this card; cite the standard
-  (e.g. VFDA-02) for critical gaps. If nothing is outstanding, the section is exactly: "No outstanding items requiring VFDA
+  obvious, and the decision or help needed. Apply only the Mandatory Standards relevant to this card. Never write the
+  standard codes (VFDA-01 to VFDA-12) on the card: say the issue in plain words. If nothing is outstanding, the section is exactly: "No outstanding items requiring VFDA
   assistance were identified during this interview. Standard VFDA review and approval remain applicable."
 - Never add medical, legal or billing advice. Never invent tools, names, prices or policies.
 - No invented numbers or rules: never add a time limit, reply time, count, threshold, frequency, age rule, who-books or
@@ -481,12 +488,15 @@ ${transcript(input.messages)}
 // Backticks (e.g. around channel names) show literally on Trello and in PDFs: drop them.
 const noTicks = (s: string) => s.replace(/`([^`\n]+)`/g, "$1").replace(/`/g, "");
 
+// Card titles never end in a stray comma, period or colon (some builder titles in admin do).
+const cleanTitle = (t: string) => noTicks(t).trim().replace(/[\s,.;:]+$/, "").slice(0, 300);
+
 export function cleanCard(card: CardDraft): CardDraft {
   return {
-    title: noTicks(card.title).trim().slice(0, 300),
-    description: noTicks(card.description).trim().slice(0, 16000),
+    title: cleanTitle(card.title),
+    description: noCodes(noTicks(card.description)).trim().slice(0, 16000),
     checklists: card.checklists
-      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noTicks(i).trim().slice(0, 500)).filter(Boolean).slice(0, 150) }))
+      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noCodes(noTicks(i)).trim().slice(0, 500)).filter(Boolean).slice(0, 150) }))
       .filter((c) => c.name && c.items.length)
       .slice(0, 40),
   };
@@ -542,6 +552,14 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
 - Compliance and agreements: never say an agreement, contract, BAA or law (including the VFDA client agreement) covers
   something unless the doctor said so. Say what the doctor should check with their compliance person or the vendor,
   flag it for VFDA review, and give no legal advice.
+- "Done", "that's all", "wrap up", "nothing else": the doctor is finished. Don't ask another question or another round of
+  confirmations. Use sensible defaults for anything minor, flag what's still open for VFDA review, give the short gap report
+  and tell them to click the build button, all in that same message.
+- Self-checks: only describe the self-check items the app shows; never promise a field to type names or notes. The team
+  Slack drills self-check asks for two different people to have run the drills, not their names.
+- Remote access power: never list both "set the PC to never sleep" and a nightly shutdown. If the office shuts the PC down
+  at night, recommend leaving it on overnight (sleep and shutdown off, updates outside office hours) so the VA can always
+  connect; if the doctor keeps the shutdown, drop "never sleep" and name the morning power-on owner and backup instead.
 - Write each message as final text: never correct yourself mid-message ("... or rather ..."). Don't name calendar dates
   the doctor didn't give; use weekdays ("Tuesday or Thursday morning").
 - If the app's opening question asks something <practice> already answers (e.g. which EHR or texting platform), and the
@@ -748,16 +766,17 @@ ${transcript(input.messages)}
     effort: "low",
     maxTokens: 32000,
   });
-  return cleanPlan(plan);
+  // Safehouse cards keep the builder's own title (admin-editable), never the model's.
+  return cleanPlan(safehouse ? { ...plan, title: input.builder.card_title } : plan);
 }
 
 // Plans never go to Trello, so they may be longer than a card.
 export function cleanPlan(plan: CardDraft): CardDraft {
   return {
-    title: noTicks(plan.title).trim().slice(0, 300),
-    description: noTicks(plan.description).trim().slice(0, 120_000),
+    title: cleanTitle(plan.title),
+    description: noCodes(noTicks(plan.description)).trim().slice(0, 120_000),
     checklists: plan.checklists
-      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noTicks(i).trim().slice(0, 1000)).filter(Boolean).slice(0, 200) }))
+      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noCodes(noTicks(i)).trim().slice(0, 1000)).filter(Boolean).slice(0, 200) }))
       .filter((c) => c.name && c.items.length)
       .slice(0, 60),
   };
@@ -1035,8 +1054,8 @@ Rules:
 - "Good to Know": closed days or holidays, camera and dress for calls, and who greets the VA on day one, only as the office
   gave them. Drop any line (or the whole section) the office didn't give; never leave a VFDA note in the email.
 - The contact block at the end ("reach out to us directly"): the doctor's name, the doctor's own email if the office gave
-  one, and the office's main phone number. Never put the front desk or VA inbox there (that's the inbox the VA will run);
-  if the doctor's own email isn't known, keep [Email Address]. Use the office phone from <practice> when it's there.
+  one, and the doctor's own phone if the office gave one. Never put the front desk or VA inbox there, or the office's main
+  line (the VA answers that line): if the doctor's own email or phone isn't known, keep [Email Address] or [Phone Number].
 - Anything not known stays as the template's [BRACKET] (for example [VA Name], [Start Date], the onboarding meeting date
   and link, a phone number). Never invent names, dates, links, numbers, emails or prices.
 - Never include passwords, PINs, codes or patient details.
@@ -1058,5 +1077,10 @@ ${transcript(input.messages)}
 
 Fill in the email.`;
   const r = await askStructured(KickoffSchema, { model: CHAT_MODEL, system, content: [{ type: "text", text }], maxTokens: 6000 });
-  return { subject: noTicks(r.subject).trim(), body: noTicks(r.body).trim() };
+  // An email address the office never gave (e.g. a made-up drname@office.com) goes back to the template's bracket.
+  const known = text.toLowerCase();
+  const body = noTicks(r.body)
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (addr) => (known.includes(addr.toLowerCase()) ? addr : "[Email Address]"))
+    .trim();
+  return { subject: noTicks(r.subject).trim(), body };
 }
