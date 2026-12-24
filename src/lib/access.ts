@@ -23,7 +23,7 @@ import "server-only";
 import type { Builder, BuilderVersion, Clinic, Db, Interview } from "@/lib/builders";
 import { getClinic, getInterviews, getOverrides, getVersions, isCore, isExtra, isHandbook, isPlanner, isSafehouse, listBuilders } from "@/lib/builders";
 import { demoOpKey } from "@/lib/test-mode";
-import { DEMO_M1, OPEN_M2, getClinicSteps, sealedKey, stage2Open, stage2Step, STAGE2_STEPS } from "@/lib/steps";
+import { DEMO_M1, OPEN_M2, getClinicSteps, sealedKey, STAGE2, stage2GroupOf, stage2Open, stage2Step, STAGE2_STEPS } from "@/lib/steps";
 import { canPushToTrello } from "@/lib/trello";
 
 export type CardStatus = "pushed" | "in_progress" | "open" | "locked";
@@ -166,6 +166,15 @@ export async function loadClinicAccess(db: Db, clinicId: string) {
     if (!step) return { open: false, waitingOn: "Not part of Mission 02" };
     if (!s1) return { open: false, waitingOn: "Opens when Mission 01 is complete" };
     if (stage2Open(slug, s1, done)) return { open: true, waitingOn: "" };
+    const group = stage2GroupOf(slug);
+    const gi = group ? STAGE2.indexOf(group) : -1;
+    // The first earlier dossier that isn't done (a pending live install only counts as done for the very next one).
+    const blocking = STAGE2.slice(0, Math.max(gi, 0)).find((pg, pi) => !pg.steps.every((s) => done.has(s.key) || (pi === gi - 1 && s.mode === "coach")));
+    if (blocking) {
+      const install = blocking.steps.find((s) => s.mode === "coach" && !done.has(s.key));
+      const rest = blocking.steps.some((s) => s.mode !== "coach" && !done.has(s.key));
+      return { open: false, waitingOn: install && !rest ? `Opens when your ${install.real ?? install.name} is done with VFDA` : `Opens when Dossier ${blocking.code} (${blocking.name}) is done` };
+    }
     const before = STAGE2_STEPS[STAGE2_STEPS.indexOf(step) - 1];
     return { open: false, waitingOn: `Opens when "${before?.name ?? "the step before"}" is done` };
   };

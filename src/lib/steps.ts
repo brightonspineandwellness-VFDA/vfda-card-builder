@@ -132,12 +132,24 @@ export const STAGE2_KEYS = STAGE2.flatMap((g) => g.steps.map((s) => s.key));
 export const READINESS_KEY = "s2-readiness";
 export const STAGE2_STEPS = STAGE2.flatMap((g) => g.steps);
 export const stage2Step = (key: string) => STAGE2_STEPS.find((s) => s.key === key) ?? null;
-// Mission 02 opens one step at a time: a step is open once Mission 01 is done and every step before it is verified.
-// "coach" steps (A-3, the live install with VFDA) don't hold the next ones back: the office keeps going while the
-// install is booked, and VFDA ticks it after the session (the dossier isn't cleared until then).
+// Mission 02 opens a dossier at a time: every step in Dossier A opens with Mission 02, and every step in Dossier B
+// opens once all of A is done, so the doctor can work a dossier's steps in any order (B builds on A's logins and
+// Slack). Dossier C stays one step at a time (the reads, then the welcome email, which pulls from every card).
+// "coach" steps (A-3, the live install with VFDA) don't hold the very next dossier back: the office works B while the
+// install is booked. They must be ticked done (by VFDA, after the session) before any later dossier opens: C needs it.
+const SEQUENTIAL_DOSSIERS = new Set(["C"]);
+export const stage2GroupOf = (key: string) => STAGE2.find((g) => g.steps.some((s) => s.key === key)) ?? null;
+const clearsGate = (k: string, done: Set<string>) => done.has(k) || stage2Step(k)?.mode === "coach";
 export const stage2Open = (key: string, stage1Done: boolean, done: Set<string>) => {
-  const i = STAGE2_KEYS.indexOf(key);
-  return i >= 0 && stage1Done && STAGE2_KEYS.slice(0, i).every((k) => done.has(k) || stage2Step(k)?.mode === "coach");
+  const g = stage2GroupOf(key);
+  if (!g || !stage1Done) return false;
+  const gi = STAGE2.indexOf(g);
+  // Only the dossier right before this one lets a pending live install through; older dossiers must be fully done.
+  if (!STAGE2.slice(0, gi).every((pg, pi) => pg.steps.every((s) => (pi === gi - 1 ? clearsGate(s.key, done) : done.has(s.key)))))
+    return false;
+  if (!SEQUENTIAL_DOSSIERS.has(g.code)) return true;
+  const si = g.steps.findIndex((s) => s.key === key);
+  return g.steps.slice(0, si).every((s) => clearsGate(s.key, done));
 };
 export const STAGE3_KEYS = [HIRE.key, WELCOME_SENT.key];
 export const ALL_STEP_KEYS = new Set([...STAGE2_KEYS, ...STAGE3_KEYS, ...SHADOW_KEYS]);
