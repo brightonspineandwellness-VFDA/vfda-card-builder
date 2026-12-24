@@ -1,4 +1,5 @@
 import "server-only";
+import { noCodes } from "@/lib/no-codes";
 
 // Trello REST API (https://developer.atlassian.com/cloud/trello/rest/).
 // TRELLO_API_KEY + TRELLO_TOKEN: a token for a Trello account that is a member
@@ -117,7 +118,7 @@ export async function pushCard(input: {
   card: CardDraft;
   coverColor: LabelColor;
 }): Promise<{ id: string; url: string; updated: boolean; coverIssue: string | null }> {
-  const fields = { name: input.card.title, desc: input.card.description, idList: input.listId };
+  const fields = { name: input.card.title, desc: noCodes(input.card.description), idList: input.listId };
 
   let card: { id: string; url: string } | null = null;
   let updated = false;
@@ -159,7 +160,7 @@ export async function pushCard(input: {
   const lists = input.card.checklists.filter((c) => c.name.trim().toUpperCase() !== REVIEW.name);
   for (const list of [...lists, REVIEW]) {
     const cl = await call<{ id: string }>("POST", "/checklists", { idCard: done.id, name: list.name });
-    for (const item of list.items) await call("POST", `/checklists/${cl.id}/checkItems`, { name: item, pos: "bottom" });
+    for (const item of list.items) await call("POST", `/checklists/${cl.id}/checkItems`, { name: noCodes(item), pos: "bottom" });
   }
   return { id: done.id, url: done.url, updated, coverIssue };
 }

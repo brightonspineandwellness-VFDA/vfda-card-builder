@@ -76,7 +76,7 @@ export const SELF_CHECKS: Record<string, SelfCheck> = {
   "s2-using-slack": {
     intro: INTRO,
     items: [
-      "I ran all 5 drills with at least one team member",
+      "I ran all 5 drills with at least one team member (two different people posted)",
       "Both of our phones got the urgent notification",
       "Questions were answered in threads, and the practice EOD got a reply",
       "The How to Slack card is on our Trello board",

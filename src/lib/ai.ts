@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { Builder, BuilderVersion, CardDraft, Message, Section } from "@/lib/builders";
 import { MANDATORY_STANDARDS, MASTER_INTERVIEWER } from "@/lib/vfda-references.generated";
 import { retrieve, RETRIEVE_OVER_CHARS } from "@/lib/retrieve";
+import { noCodes } from "@/lib/no-codes";
 
 // What this practice already confirmed on its other cards (same clinic only), so
 // builders don't ask again. "confirmed" = that card passed VFDA's completeness check.
@@ -181,6 +182,9 @@ const APP_ADAPTER = `How the VFDA references apply inside this app (the Card Bui
 - Non-answers: "test", "asdf", "idk", "ok", a single throwaway word, or anything a VA couldn't act on never complete a
   section. Say the card needs real detail for their VA and ask again, more specifically (counts toward the three follow-ups).
   If after that the doctor truly doesn't know, flag it for VFDA assistance and continue, as the Master Interviewer says.
+- Confirmations: don't end answers with a stock check like "Here's the VA-ready version. Does this fully capture how you
+  want your VA to communicate?". When you restate something, do it once, briefly, then move to the next open part. Never
+  re-confirm a part the doctor already answered plainly. This overrides any builder instruction to confirm each answer.
 - "Done", "that's all", "wrap up", "nothing else": the doctor is finished. Don't ask another question. Flag anything still
   missing for VFDA assistance in one line and give the close (the three steps on the card page) in that same message.
 - "Skip": accept only when the doctor says in their own words that the practice doesn't do it (not applicable), or that
@@ -399,8 +403,8 @@ The card:
 - End the description with "## VFDA Review & Assistance Required", per the Master Interviewer's integrated review, with
   "### Critical gaps (resolve before implementation)", "### Outstanding essential decisions", "### VA transition
   requirements" and "### Optional improvements" (omit empty subsections). Each item: what's missing, why it matters when not
-  obvious, and the decision or help needed. Apply only the Mandatory Standards relevant to this card; cite the standard
-  (e.g. VFDA-02) for critical gaps. If nothing is outstanding, the section is exactly: "No outstanding items requiring VFDA
+  obvious, and the decision or help needed. Apply only the Mandatory Standards relevant to this card. Never write the
+  standard codes (VFDA-01 to VFDA-12) on the card: say the issue in plain words. If nothing is outstanding, the section is exactly: "No outstanding items requiring VFDA
   assistance were identified during this interview. Standard VFDA review and approval remain applicable."
 - Never add medical, legal or billing advice. Never invent tools, names, prices or policies.
 - No invented numbers or rules: never add a time limit, reply time, count, threshold, frequency, age rule, who-books or
@@ -490,9 +494,9 @@ const cleanTitle = (t: string) => noTicks(t).trim().replace(/[\s,.;:]+$/, "").sl
 export function cleanCard(card: CardDraft): CardDraft {
   return {
     title: cleanTitle(card.title),
-    description: noTicks(card.description).trim().slice(0, 16000),
+    description: noCodes(noTicks(card.description)).trim().slice(0, 16000),
     checklists: card.checklists
-      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noTicks(i).trim().slice(0, 500)).filter(Boolean).slice(0, 150) }))
+      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noCodes(noTicks(i)).trim().slice(0, 500)).filter(Boolean).slice(0, 150) }))
       .filter((c) => c.name && c.items.length)
       .slice(0, 40),
   };
@@ -551,6 +555,11 @@ const SAFEHOUSE_ADAPTER = `How this works inside the VFDA Card Builder (safehous
 - "Done", "that's all", "wrap up", "nothing else": the doctor is finished. Don't ask another question or another round of
   confirmations. Use sensible defaults for anything minor, flag what's still open for VFDA review, give the short gap report
   and tell them to click the build button, all in that same message.
+- Self-checks: only describe the self-check items the app shows; never promise a field to type names or notes. The team
+  Slack drills self-check asks for two different people to have run the drills, not their names.
+- Remote access power: never list both "set the PC to never sleep" and a nightly shutdown. If the office shuts the PC down
+  at night, recommend leaving it on overnight (sleep and shutdown off, updates outside office hours) so the VA can always
+  connect; if the doctor keeps the shutdown, drop "never sleep" and name the morning power-on owner and backup instead.
 - Write each message as final text: never correct yourself mid-message ("... or rather ..."). Don't name calendar dates
   the doctor didn't give; use weekdays ("Tuesday or Thursday morning").
 - If the app's opening question asks something <practice> already answers (e.g. which EHR or texting platform), and the
@@ -765,9 +774,9 @@ ${transcript(input.messages)}
 export function cleanPlan(plan: CardDraft): CardDraft {
   return {
     title: cleanTitle(plan.title),
-    description: noTicks(plan.description).trim().slice(0, 120_000),
+    description: noCodes(noTicks(plan.description)).trim().slice(0, 120_000),
     checklists: plan.checklists
-      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noTicks(i).trim().slice(0, 1000)).filter(Boolean).slice(0, 200) }))
+      .map((c) => ({ name: noTicks(c.name).trim().slice(0, 200), items: c.items.map((i) => noCodes(noTicks(i)).trim().slice(0, 1000)).filter(Boolean).slice(0, 200) }))
       .filter((c) => c.name && c.items.length)
       .slice(0, 60),
   };
