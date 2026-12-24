@@ -700,7 +700,7 @@ export function CovertDashboard({
                   {g.steps.map((s) => {
                     const done = steps.has(s.key);
                     const next = s.key === nextS2?.key;
-                    // One step at a time: a step opens once every step before it is verified.
+                    // A and B: every step opens with its dossier. C: one step at a time.
                     const stepOpen = stage2Open(s.key, s1Gate, steps);
                     if (s.mode === "read")
                       return (
@@ -814,6 +814,7 @@ export function CovertDashboard({
                     {(() => {
                       if (last && doneCount === g.steps.length) return "LAST: YOUR FINAL INTERVIEW WITH DR. MATT";
                       // A built setup guide whose checklist isn't ticked is what's holding the next step: name it.
+                      if (g.code !== "C") return "WORK THESE IN ANY ORDER. TICK EACH CHECKLIST TO CLEAR THE DOSSIER";
                       const waiting = g.steps.find((s) => s.mode === "debrief" && !steps.has(s.key) && stage2Open(s.key, s1Gate, steps) && safehouse.get(s.key)?.interview?.card);
                       return waiting ? `NEXT STEP OPENS WHEN YOU TICK THE CHECKLIST ON ${waiting.name.toUpperCase()}` : "EACH STEP OPENS WHEN THE ONE BEFORE IT IS DONE";
                     })()}
