@@ -677,7 +677,8 @@ export function CovertDashboard({
         {STAGE2.map((g, gi) => {
           const doneCount = g.steps.filter((s) => steps.has(s.key)).length;
           // Dossiers open one after another: A when Mission 01 is complete, then each when the one before it is.
-          const open = s1Gate && STAGE2.slice(0, gi).every((d) => d.steps.every((s) => steps.has(s.key) || s.mode === "coach"));
+          // A pending live install only lets the very next dossier open (B); C needs it done.
+          const open = s1Gate && STAGE2.slice(0, gi).every((d, di) => d.steps.every((s) => steps.has(s.key) || (di === gi - 1 && s.mode === "coach")));
           // The last dossier ends with the final interview (the readiness check with Dr. Matt) before hire.
           const last = gi === STAGE2.length - 1;
           const complete = open && doneCount === g.steps.length && (!last || ready); // a locked dossier never shows as cleared

@@ -167,9 +167,14 @@ export async function loadClinicAccess(db: Db, clinicId: string) {
     if (!s1) return { open: false, waitingOn: "Opens when Mission 01 is complete" };
     if (stage2Open(slug, s1, done)) return { open: true, waitingOn: "" };
     const group = stage2GroupOf(slug);
-    const prev = group ? STAGE2[STAGE2.indexOf(group) - 1] : null;
-    const prevOpen = !prev || prev.steps.every((s) => done.has(s.key) || s.mode === "coach");
-    if (!prevOpen && prev) return { open: false, waitingOn: `Opens when Dossier ${prev.code} (${prev.name}) is done` };
+    const gi = group ? STAGE2.indexOf(group) : -1;
+    // The first earlier dossier that isn't done (a pending live install only counts as done for the very next one).
+    const blocking = STAGE2.slice(0, Math.max(gi, 0)).find((pg, pi) => !pg.steps.every((s) => done.has(s.key) || (pi === gi - 1 && s.mode === "coach")));
+    if (blocking) {
+      const install = blocking.steps.find((s) => s.mode === "coach" && !done.has(s.key));
+      const rest = blocking.steps.some((s) => s.mode !== "coach" && !done.has(s.key));
+      return { open: false, waitingOn: install && !rest ? `Opens when your ${install.real ?? install.name} is done with VFDA` : `Opens when Dossier ${blocking.code} (${blocking.name}) is done` };
+    }
     const before = STAGE2_STEPS[STAGE2_STEPS.indexOf(step) - 1];
     return { open: false, waitingOn: `Opens when "${before?.name ?? "the step before"}" is done` };
   };

@@ -135,8 +135,8 @@ export const stage2Step = (key: string) => STAGE2_STEPS.find((s) => s.key === ke
 // Mission 02 opens a dossier at a time: every step in Dossier A opens with Mission 02, and every step in Dossier B
 // opens once all of A is done, so the doctor can work a dossier's steps in any order (B builds on A's logins and
 // Slack). Dossier C stays one step at a time (the reads, then the welcome email, which pulls from every card).
-// "coach" steps (A-3, the live install with VFDA) don't hold the next dossier back: the office keeps going while the
-// install is booked, and VFDA ticks it after the session (the dossier isn't cleared until then).
+// "coach" steps (A-3, the live install with VFDA) don't hold the very next dossier back: the office works B while the
+// install is booked. They must be ticked done (by VFDA, after the session) before any later dossier opens: C needs it.
 const SEQUENTIAL_DOSSIERS = new Set(["C"]);
 export const stage2GroupOf = (key: string) => STAGE2.find((g) => g.steps.some((s) => s.key === key)) ?? null;
 const clearsGate = (k: string, done: Set<string>) => done.has(k) || stage2Step(k)?.mode === "coach";
@@ -144,7 +144,9 @@ export const stage2Open = (key: string, stage1Done: boolean, done: Set<string>) 
   const g = stage2GroupOf(key);
   if (!g || !stage1Done) return false;
   const gi = STAGE2.indexOf(g);
-  if (!STAGE2.slice(0, gi).every((pg) => pg.steps.every((s) => clearsGate(s.key, done)))) return false;
+  // Only the dossier right before this one lets a pending live install through; older dossiers must be fully done.
+  if (!STAGE2.slice(0, gi).every((pg, pi) => pg.steps.every((s) => (pi === gi - 1 ? clearsGate(s.key, done) : done.has(s.key)))))
+    return false;
   if (!SEQUENTIAL_DOSSIERS.has(g.code)) return true;
   const si = g.steps.findIndex((s) => s.key === key);
   return g.steps.slice(0, si).every((s) => clearsGate(s.key, done));
